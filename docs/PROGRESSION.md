@@ -1,0 +1,58 @@
+# Progression revision
+
+This revision keeps the earlier campaign IDs and save keys. It adds 13 boards and preserves legal routing alternatives, the loop variants, and the unfinished-ring feedback.
+
+| Chapter | What changed |
+| --- | --- |
+| Opening | `o-electron` and `o-solid` start on the wave brush so reading the missing solid leg matters. Optional `o-place` gives the player a wave starter before `o-second-dot` takes that support away. Both use the same free-placement preview. |
+| Antiparticles and Crossing | `a-arrow` reuses the opening gap with arrows and gives the player one task, choosing the direction of the drag. `a-flip` adds a visible external photon leg, so an exchange alone leaves a particle unaccounted for. It accepts straight and crossed matter routes, and two emission sites. `a-diagonals` forces crossing through opposite arrow directions rather than a geometric rule or an early second particle family. `a-electron-pair` now leaves the lower matter leg open as well as the lower photon. |
+| Weak and Mixed Forces | `w-dashed` contrasts dashed with solid on the original gap. `w-first-dash` puts that choice on one incomplete side of the W diagram. `w-swap` then asks the player to choose W on the paired rails before `w-split` returns to the full decay. `w-charged-rails` and `w-neutral` contrast the photon and Z. `w-sideways` remains a continuation exercise. `w-radiation-choice` follows the two single-site radiation boards with a two-site allocation. The photon needs the charged line, so Z must go on the neutrino line. |
+| Strong Force | `s-capacities` contrasts a three-curl fork with a four-curl vertex. `s-rail` now starts with solid selected. `s-mixed` exposes both an electron and a quark attachment, so the player must reserve the quark site for the curl. `s-branch` keeps that scaffold and leaves a fork arm to complete. |
+| Quark Color | `c-tag` remains a conservation example. `c-retag` uses the same endpoint gesture but makes copying blue fail because the connecting gluon carries the color change. `c-fork-example` first shows which color curl leaves a completed vertex, then `c-fork` asks players to infer it at both ends. `c-backward` remains a synthesis. |
+| Generation and Flavor | `f-strands` varies strand count with the same dot pattern. `f-dots` varies the dot pattern with the same strand count. Both precede `f-pilot`, which now starts with a same-count but wrong-flavor brush. `f-bottom` changes the target stub to bottom without forcing a same-generation W rule. |
+
+## First blind playtest
+
+- At `o-electron` and `o-solid`, watch whether players choose the brush from the incomplete vertex or try both.
+- At `o-second-dot`, look for a deliberate placement in empty space without an authored target or instruction from a facilitator. Test both tap-to-aim and dragging on a phone.
+- Before a stroke on `w-swap` or `w-neutral`, ask what the player expects the two rails to have in common. At `w-radiation-choice`, note whether they route by particle type or by proximity.
+- On `c-backward`, ask which end supplied the color pair. On `f-pilot` and `f-bottom`, ask which mark the player compared first.
+
+## Practice boards
+
+The 18 [Practice Puzzles](https://chatgpt.com/space/page_609af8667858819193a2f49a03996996) use stable IDs and are inserted after the closest teaching boards in the expanded campaign. Existing clears are preserved. Earlier inserted practice boards do not interrupt a returning player's saved place.
+
+| Chapter | Placement in the expanded campaign |
+| --- | --- |
+| Opening | O-P1 after `o-solid`, O-P2 after `o-second-dot`, and O-P3 after `o-loop-rail`. |
+| Antiparticles and Crossing | A-P1 through A-P3 after `a-electron-pair`. |
+| Weak and Mixed Forces | W-P1 after `w-neutral`, W-P2 after `w-sideways`, and W-P3 after the scaffolded radiation boards. |
+| Strong Force | S-P1 and S-P2 after `s-rail`, and S-P3 after `s-branch`. |
+| Quark Color | C-P1 after `c-choose`, C-P2 after `c-retag`, and C-P3 after `c-backward`. |
+| Generation and Flavor | F-P1 through F-P3 after `f-pilot`, before the bottom-quark variation. |
+
+The automated input fixtures exercise each playable board in campaign order. They also cover alternate layouts and deliberate counterexamples, not what a new player will infer.
+
+## Review follow-up
+
+- **Opening.** Check now highlights unfinished player-created rings on `o-p3`, just as on the scaffolded loop. Crossed solutions remain legal.
+- **Weak.** `w-muon` leaves a muon continuation as well as the exchange open. `w-charged-rails` still prepares the neutral-bridge contrast. `w-radiate` asks for the missing W segment as well as the photon, while `w-p3` still accepts all three radiation sites. After `w-p2` clears, the replay briefly shows the other legal force on the charged side of the player's chosen route.
+- **Strong.** A pip marks the spare slot on four-way rings. Flexible rings with three legal legs have a filled center even while the rest of the diagram is incomplete. All-three-way and mixed trees both clear.
+- **Color.** `c-p2` needs both the missing color tag and its gluon emission. `c-backward` needs the reversed green–blue gesture. The useful first tag contrast and started versus unstarted fork pair are unchanged.
+- **Flavor.** `f-p2` is optional rehearsal, reachable from its hollow chapter marker. The finale requires both the bottom-quark leg and the W exchange. The first two flavor boards still teach strands and dots separately.
+
+## Interaction review follow-up
+
+- The objective is one connected diagram. Check now diagnoses separate pieces even when all ends are filled, and distinguishes unfinished connections from mismatches. An incorrect opening continuation gets marked at the tip itself.
+- Drag and two-tap drawing share the same snap and free placement. A crossing has a visible gap rather than a ring, and dropping a new ring on a line gives feedback without changing the draft. Blank color terminals open their own swatches.
+- The required opening ends at Level 13. Level 14 keeps one preprinted ring and all three valid cycles as optional construction practice. Fifteen existing boards have hollow optional markers, including the warm-up, the redundant rotated examples, and the existing flavor rehearsal. IDs and save keys are unchanged.
+
+### Next first-time test
+
+Show comparable new players Level 14 with either the single preprinted junction or the old four loose tips after they clear Levels 12–13. Before any stroke, ask what would count as finished. After their first Check, ask what they would change and why. Record whether they infer that they need one connected interaction, place a ring deliberately on their first try, and explain the cycle using the one-wave/two-solid rule. Check that they transfer the connected-diagram goal to Levels 25 and 46. Compare players who use optional Levels 2, 9, 21 and 34 with players who skip them on the matching required Levels 5, 10, 22 and 35. On a phone, also check the color picker on 54 and 56 and the strand/dot contrast on 61–62. Automated clears verify that the interactions work, not that these cues are understood.
+
+### First-time playtest follow-up
+
+Three first-time AI players all cleared the required opening and the directed and strong-force samples. They could place junctions, but sometimes tried treating a continuation tip as a junction. An early wrong stroke could require undoing correct branches before replacing it. On the standalone Level 56 sample, all three tried tapping the filled color terminal to reconsider their choice. All hit a connected-draft rejection that did not mark a location.
+
+The game now draws an open cap at continuation tips, explains the role of a point when it is selected, and lets players replace, reverse, or remove a single drawn line. Tagged terminals reopen their swatches without discarding other edits. Check highlights the shared region where otherwise plausible constraints conflict. Correct drafts show **Solved** and make **Next** visible during the replay. No geometry, valid alternative, or campaign position changed in this follow-up.

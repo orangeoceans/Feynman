@@ -1,0 +1,504 @@
+extends RefCounted
+## A read-only sketch of a solved diagram, not a simulation of its interactions.
+
+const B := preload("res://src/game/boards.gd")
+const Diagram := preload("res://src/game/diagram.gd")
+const Notation := preload("res://src/game/notation.gd")
+const P := preload("res://src/game/particles.gd")
+const Paper := preload("res://src/game/paper.gd")
+const SPEED := 0.67
+const LEAD := 0.12
+const HOLD := 0.15
+const LANDING := 0.26
+const EXCHANGE_SPAN := 0.30
+const CONTACT_BEAT := 0.22
+const CONTACT_RAMP := 0.02
+const CONTACT_FADE := 0.045
+const MIN_CONTACT := 0.012
+const NETWORK_SPAN := 0.48
+const PHOTON_WAVELENGTHS := 3
+const PHOTON_STEPS := PHOTON_WAVELENGTHS * Notation.WAVE_STEPS
+const BOSON_HALF_SPAN := 36.0
+const MASS_SCALE_MEV := 0.511
+const MASS_WEIGHT := 0.22
+const FERMION_WEIGHT := 0.50
+
+enum { TRAVEL, EXCHANGE, NETWORK }
+
+class Track:
+	var from: String
+	var to: String
+	var kind: String
+	var points := PackedVector2Array()
+	var lengths := PackedFloat32Array()
+	var distance := 0.0
+	var chord_distance := 0.0
+	var antiparticle := false
+	var mode := TRAVEL
+	var contact := false
+	var lands := false
+	var begin := 0.0
+	var end := 0.0
+
+	func measure() -> void:
+		distance = 0.0
+		lengths.clear()
+		lengths.append(0.0)
+		for i in range(1, points.size()):
+			distance += points[i - 1].distance_to(points[i])
+			lengths.append(distance)
+
+	func at(fraction: float) -> Vector2:
+		return _point_at(_sample_at(fraction))
+
+	func reverse() -> void:
+		var start := from
+		from = to
+		to = start
+		points.reverse()
+		if kind in P.COLOR_CURLS:
+			kind = kind[1] + kind[0]
+		measure()
+
+	func packet_length() -> float:
+		if P.matter(kind):
+			return 0.0
+		if kind == B.WAVE:
+			return distance - lengths[maxi(0, points.size() - 1 - PHOTON_STEPS)]
+		return minf(2.0 * BOSON_HALF_SPAN, distance)
+
+	func contact_clear_time() -> float:
+		return maxf(CONTACT_FADE, (end - begin) * packet_length() / maxf(distance, 0.01))
+
+	func bright_segment(phase: float, after_contact := 0.0, counterflow := false) -> PackedVector2Array:
+		# On a synced exchange the leading edge makes contact before the packet clears.
+		var clearance := packet_length()
+		var head := (distance if contact else distance + clearance) * phase
+		var travelled := head + clearance * after_contact
+		var tail := travelled - clearance
+		var first := _sample_at((distance - travelled if counterflow else tail) / maxf(distance, 0.01))
+		var last := _sample_at((distance - tail if counterflow else travelled) / maxf(distance, 0.01))
+		if kind == B.WAVE:
+			# Count wave crests directly so the highlight stays three wavelengths long.
+			var tip := float(points.size() - 1)
+			var width := minf(PHOTON_STEPS, tip)
+			if travelled > distance and clearance > 0.0:
+				last = tip + width * (travelled - distance) / clearance
+			first = clampf(last - width, 0.0, tip)
+			last = minf(last, tip)
+		var path := PackedVector2Array([_point_at(first)])
+		for i in range(floori(first) + 1, ceili(last)):
+			path.append(points[i])
+		path.append(_point_at(last))
+		if counterflow:
+			path.reverse()
+		return path
+
+	func _sample_at(fraction: float) -> float:
+		if fraction >= 1.0:
+			return points.size() - 1
+		if fraction <= 0.0 or distance < 0.01:
+			return 0.0
+		var offset := fraction * distance
+		var i := clampi(lengths.bsearch(offset), 1, points.size() - 1)
+		return i - 1 + inverse_lerp(lengths[i - 1], lengths[i], offset)
+
+	func _point_at(sample: float) -> Vector2:
+		var i := floori(sample)
+		return points[i].lerp(points[mini(i + 1, points.size() - 1)], sample - i)
+
+	func progress_at(elapsed: float) -> float:
+		return clampf(inverse_lerp(begin, end, elapsed), 0.0, 1.0)
+
+	func alpha_at(elapsed: float) -> float:
+		if elapsed < begin or begin == end:
+			return 0.0
+		if contact:
+			return 1.0 - smoothstep(0.0, contact_clear_time(), elapsed - end)
+		if mode != TRAVEL:
+			var phase := progress_at(elapsed)
+			return smoothstep(0.0, 0.10, phase) * (1.0 - smoothstep(0.84, 1.0, phase))
+		if elapsed <= end:
+			return 1.0
+		return 1.0 - smoothstep(LANDING * 0.65, LANDING, elapsed - end) if lands else 0.0
+
+
+var tracks: Array[Track] = []
+var duration := 0.0
+var play_time := 0.0
+var _contacts: Array[Vector3] = []
+var _board: Dictionary
+
+
+func _init(draft: Diagram) -> void:
+	_board = draft.board
+	var ids := draft.nodes.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var p: Vector2 = draft.nodes[a].at
+		var q: Vector2 = draft.nodes[b].at
+		return a < b if p == q else (p.y < q.y if p.x == q.x else p.x < q.x))
+	var rank := {}
+	var incident := {}
+	for id: String in ids:
+		rank[id] = rank.size()
+		incident[id] = []
+	var used := {}
+	# Ports just break a stroke into pieces. Play one mark through each chain.
+	for role in [false, true]:
+		for id: String in ids:
+			if (draft.nodes[id].role == B.PORT) != role:
+				continue
+			for index: int in draft.analysis.links[id]:
+				if used.has(index):
+					continue
+				var track := _chain(draft, id, index, rank, used)
+				tracks.append(track)
+				incident[track.from].append(track)
+				if track.to != track.from:
+					incident[track.to].append(track)
+	_schedule(draft, ids, incident)
+
+
+func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: Dictionary) -> Track:
+	var track := Track.new()
+	track.from = start
+	var from := start
+	var along_arrow: bool = draft.edges[index][0] == start
+	while not used.has(index):
+		used[index] = true
+		var edge: Array = draft.edges[index]
+		var to: String = edge[1] if edge[0] == from else edge[0]
+		var a: Vector2 = draft.nodes[edge[0]].at
+		var b: Vector2 = draft.nodes[edge[1]].at
+		track.chord_distance += a.distance_to(b)
+		var kind := draft.stroke_kind(index, true)
+		var path := Notation.trace_path(a, b, kind, _board)
+		if from != edge[0]:
+			path.reverse()
+		for point in path:
+			if track.points.is_empty() or point != track.points[-1]:
+				track.points.append(point)
+		if track.kind in ["", B.SOLID, P.DASH]:
+			track.kind = kind
+			if track.kind in P.COLOR_CURLS and from != edge[0]:
+				track.kind = track.kind[1] + track.kind[0]
+		track.to = to
+		var links: Array = draft.analysis.links[to]
+		if draft.nodes[to].role != B.PORT or links.size() != 2:
+			break
+		from = to
+		index = links[1] if links[0] == index else links[0]
+	if track.kind in [B.SOLID, P.DASH]:
+		var choices := P.choices(track.kind, _board.get("species", []))
+		if choices.size() == 1:
+			track.kind = choices[0]
+		elif track.kind == P.DASH:
+			track.kind = P.NU_E
+	var backwards: bool = rank[track.from] > rank[track.to]
+	if backwards:
+		track.reverse()
+	else:
+		track.measure()
+	track.antiparticle = _board.get("directed", false) and P.matter(track.kind) and along_arrow == backwards
+	return track
+
+
+func _schedule(draft: Diagram, ids: Array, incident: Dictionary) -> void:
+	_orient_radiation_forks(draft, incident)
+	var cycles: Array[Track] = []
+	for track in tracks:
+		var internal: bool = draft.nodes[track.from].role == B.JUNCTION and draft.nodes[track.to].role == B.JUNCTION
+		var delta := track.points[-1] - track.points[0]
+		if _is_cycle(track, incident):
+			cycles.append(track)
+			track.mode = NETWORK
+		elif internal and not P.matter(track.kind) and absf(delta.x) <= maxf(35.0, absf(delta.y) * 0.25) \
+				and _through_rail(incident[track.from], track.from, track) \
+				and _through_rail(incident[track.to], track.to, track):
+			track.mode = EXCHANGE
+	_stage_matter_loop(cycles, incident)
+	var times := {}
+	var longest := Vector2.ZERO
+	for id: String in ids:
+		longest = longest.max(_event_time(id, incident, times))
+	var span := clampf(longest.y / 780.0, 0.78, 1.24)
+	var scale := minf(span / maxf(longest.y, 1.0), 1.8 / maxf(longest.x, 1.0))
+	var pulse := 0
+	for track in tracks:
+		track.begin = LEAD + times[track.from].x * scale
+		track.end = LEAD + times[track.to].x * scale
+		if track.mode == NETWORK:
+			track.begin = minf(track.begin, LEAD + span * 0.52) + 0.06 * (pulse % 4)
+			track.end = track.begin + _pulse_span(track, NETWORK_SPAN)
+			pulse += 1
+		elif track.mode == TRAVEL and draft.nodes[track.from].role == B.TERMINAL:
+			# Leave a terminal just in time rather than slowing the incoming particle.
+			track.begin = maxf(track.begin, track.end - _leg_time(track).x * scale)
+		track.lands = track.mode == TRAVEL and P.matter(track.kind) and draft.nodes[track.to].role == B.TERMINAL
+	duration = LEAD
+	for track in tracks:
+		if track.mode == EXCHANGE and not _sync_exchange(track, incident):
+			track.begin = maxf(LEAD, track.end - 0.07)
+			track.end = track.begin + _pulse_span(track, EXCHANGE_SPAN)
+		var hold_time := LANDING if track.lands else HOLD
+		if track.contact:
+			hold_time = maxf(hold_time, track.contact_clear_time())
+		duration = maxf(duration, track.end + hold_time)
+	_merge_contacts()
+	play_time = playback_at(duration)
+
+
+static func pace(kind: String) -> float:
+	var baseline := 1.0 + (FERMION_WEIGHT if P.matter(kind) else 0.0)
+	return baseline + MASS_WEIGHT * log(1.0 + P.rest_mass(kind) / MASS_SCALE_MEV)
+
+
+func _leg_time(track: Track) -> Vector2:
+	var distance := maxf(track.distance, 94.0)
+	if not P.matter(track.kind):
+		# Compare screen distance, not the extra length drawn by each wiggle.
+		distance = maxf(track.chord_distance, 94.0)
+		var tail := track.packet_length() * track.chord_distance / maxf(track.distance, 0.01)
+		return Vector2((distance + tail) * pace(track.kind), distance)
+	return Vector2(distance * pace(track.kind), distance)
+
+
+func _pulse_span(track: Track, span: float) -> float:
+	return span * sqrt(pace(track.kind)) * (1.0 + track.packet_length() / maxf(track.distance, 1.0))
+
+
+func _event_time(id: String, incident: Dictionary, times: Dictionary) -> Vector2:
+	if not times.has(id):
+		var arrival := Vector2.ZERO
+		for track: Track in incident[id]:
+			if track.mode == TRAVEL and track.to == id:
+				arrival = arrival.max(_event_time(track.from, incident, times) + _leg_time(track))
+		times[id] = arrival
+	return times[id]
+
+
+func _orient_radiation_forks(draft: Diagram, incident: Dictionary) -> void:
+	# A radiating rail feeds its boson-only fork even if that fork bends back on the page.
+	for id: String in incident:
+		var legs: Array = incident[id]
+		if legs.size() < 3 or legs.any(func(t: Track) -> bool: return P.matter(t.kind)):
+			continue
+		var feeders := legs.filter(func(t: Track) -> bool:
+			var other := t.to if t.from == id else t.from
+			return (_through_rail(incident[other], other, t)
+				and incident[other].any(func(leg: Track) -> bool: return P.matter(leg.kind))))
+		if feeders.size() != 1:
+			continue
+		var feeder: Track = feeders[0]
+		var rail: String = feeder.to if feeder.from == id else feeder.from
+		var arms := legs.filter(func(t: Track) -> bool: return t != feeder)
+		if not arms.all(func(t: Track) -> bool:
+			var other := t.to if t.from == id else t.from
+			return draft.nodes[other].role == B.TERMINAL and draft.nodes[other].at.x > draft.nodes[rail].at.x):
+			continue
+		if feeder.from == id:
+			feeder.reverse()
+		for arm: Track in arms:
+			if arm.to == id:
+				arm.reverse()
+
+
+func _through_rail(legs: Array, id: String, branch: Track) -> bool:
+	if legs.size() != 3:
+		return false
+	return legs.filter(func(t: Track) -> bool: return t != branch and t.to == id).size() == 1
+
+
+func _stage_matter_loop(cycle: Array[Track], incident: Dictionary) -> void:
+	# A four-vertex matter box can stage pair creation and reunion on its two arms.
+	# More complicated loops still use the network sketch.
+	if cycle.size() != 4 or not cycle.all(func(t: Track) -> bool: return P.matter(t.kind)):
+		return
+	var vertices := {}
+	for track in cycle:
+		vertices[track.from] = vertices.get(track.from, 0) + 1
+		vertices[track.to] = vertices.get(track.to, 0) - 1
+	if vertices.size() != 4 or vertices.values().count(2) != 1 or vertices.values().count(-2) != 1:
+		return
+	var feeder: Track
+	var entrance: String
+	for id: String in vertices:
+		var legs: Array = incident[id].filter(func(t: Track) -> bool: return t not in cycle)
+		if legs.size() != 1 or legs[0].kind != B.WAVE:
+			return
+		if vertices[id] == 2:
+			feeder = legs[0]
+			entrance = id
+		elif vertices[id] == -2 and legs[0].from != id:
+			return
+	if feeder.from == entrance:
+		feeder.reverse()
+	feeder.mode = TRAVEL
+	for track in cycle:
+		track.mode = TRAVEL
+
+
+func _sync_exchange(track: Track, incident: Dictionary) -> bool:
+	# Prefer top to bottom, but don't send backwards in time on uneven or crossing rails.
+	var reverse := track.points[0].y > track.points[-1].y
+	var candidates: Array[Vector2] = []
+	for _attempt in 2:
+		var launch := _rail_contact(incident, track.to if reverse else track.from, true)
+		var receive := _rail_contact(incident, track.from if reverse else track.to, false)
+		candidates.append(Vector2(launch, receive))
+		reverse = not reverse
+	var choice := 0
+	if _contact_span(candidates[0]) < MIN_CONTACT and _contact_span(candidates[1]) > _contact_span(candidates[0]):
+		choice = 1
+	var window := candidates[choice]
+	if _contact_span(window) <= 0.0:
+		return false
+	if reverse != (choice == 1):
+		track.reverse()
+	track.begin = window.x
+	track.end = window.y
+	track.contact = true
+	var beat := CONTACT_BEAT * sqrt(pace(track.kind))
+	if _contact_span(window) < beat:
+		_contacts.append(Vector3(window.x, window.y, beat))
+	return true
+
+
+func _contact_span(window: Vector2) -> float:
+	return window.y - window.x if window.x >= 0.0 else -1.0
+
+
+func _rail_contact(incident: Dictionary, id: String, incoming: bool) -> float:
+	var legs: Array = incident[id].filter(func(t: Track) -> bool:
+		return t.mode == TRAVEL and (t.to if incoming else t.from) == id)
+	if legs.size() != 1:
+		return -1.0
+	var rail: Track = legs[0]
+	if not P.matter(rail.kind):
+		return rail.end if incoming else rail.begin
+	var radius := Notation.ELECTRON_RADIUS if rail.kind in [B.CIRCLE, B.SOLID] else 9.0
+	if P.muon_family(rail.kind):
+		radius = (11.0 if rail.kind == P.NU_M else Notation.ELECTRON_RADIUS) if _board.get("bundles", false) else 10.0
+	var reach := radius + Notation.STROKE_WIDTH * 0.5 if incoming else radius
+	var slice := minf(0.5, reach / maxf(1.0, rail.distance))
+	return lerpf(rail.begin, rail.end, 1.0 - slice if incoming else slice)
+
+
+func _merge_contacts() -> void:
+	_contacts.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
+	var merged: Array[Vector3] = []
+	for window in _contacts:
+		if not merged.is_empty() and window.x <= merged[-1].y:
+			merged[-1].y = maxf(window.y, merged[-1].y)
+			merged[-1].z = maxf(window.z, merged[-1].z)
+		else:
+			merged.append(window)
+	_contacts = merged
+
+
+func playback_at(story_time: float) -> float:
+	# Stretch the brief contact window on the shared clock without stopping either rail.
+	var extra := 0.0
+	for window in _contacts:
+		var edge := minf(CONTACT_RAMP, (window.y - window.x) * 0.55)
+		var ramp := smoothstep(window.x - edge, window.y + edge, story_time)
+		extra += maxf(0.0, window.z - (window.y - window.x)) * ramp
+	return (story_time + extra) / SPEED
+
+
+func story_at(playback_time: float) -> float:
+	if _contacts.is_empty():
+		return playback_time * SPEED
+	var lo := 0.0
+	var hi := playback_time * SPEED
+	for i in 16:
+		var mid := (lo + hi) * 0.5
+		if playback_at(mid) < playback_time:
+			lo = mid
+		else:
+			hi = mid
+	return (lo + hi) * 0.5
+
+
+func _is_cycle(track: Track, incident: Dictionary) -> bool:
+	var pending := [track.from]
+	var seen := {}
+	while not pending.is_empty():
+		var id: String = pending.pop_back()
+		if id == track.to:
+			return true
+		if seen.has(id):
+			continue
+		seen[id] = true
+		for link: Track in incident[id]:
+			if link != track:
+				pending.append(link.to if link.from == id else link.from)
+	return false
+
+
+func opacity(elapsed: float) -> float:
+	return lerpf(1.0, 0.22, smoothstep(0.0, LEAD, elapsed))
+
+
+func draw(canvas: Node2D, elapsed: float) -> void:
+	for track in tracks:
+		var alpha := track.alpha_at(elapsed)
+		if alpha <= 0.0 or track.contact:
+			continue
+		var phase := track.progress_at(elapsed)
+		if not P.matter(track.kind):
+			_draw_boson(canvas, track, phase, alpha)
+			continue
+		if track.mode != TRAVEL:
+			# A short trail stays on the stroke, without timing the adjacent particles.
+			for i in range(3, 0, -1):
+				var tail := phase - i * 0.055
+				if tail > 0.0:
+					var tint := Notation.stroke_ink(track.kind, _board, Color(Paper.INK, alpha * (0.45 - i * 0.08)))
+					canvas.draw_circle(track.at(tail), 5.5 - i, tint, true, -1, true)
+		_draw_particle(canvas, track, phase, alpha)
+	# Put the rounded front over the particles' paper outlines at contact.
+	for track in tracks:
+		var alpha := track.alpha_at(elapsed)
+		if track.contact and alpha > 0.0:
+			var clearing := clampf((elapsed - track.end) / track.contact_clear_time(), 0.0, 1.0)
+			_draw_boson(canvas, track, track.progress_at(elapsed), alpha, clearing)
+
+
+func _draw_boson(canvas: Node2D, track: Track, phase: float, alpha: float, clearing := 0.0) -> void:
+	if track.kind not in P.COLOR_CURLS:
+		var ink := Color(Paper.INK, alpha)
+		canvas.draw_polyline(track.bright_segment(phase, clearing), ink, Notation.STROKE_WIDTH, true)
+		if track.contact:
+			canvas.draw_circle(track.at(phase), Notation.STROKE_WIDTH * 0.5, ink, true, -1, true)
+		return
+	# Two fine stripes share the ink width. Their tips meet the same drawn endpoints.
+	var side := track.points[0].direction_to(track.points[-1]).orthogonal()
+	for i in 2:
+		var path := track.bright_segment(phase, clearing, i == 1)
+		for j in path.size():
+			var inset := minf(path[j].distance_to(track.points[0]), path[j].distance_to(track.points[-1]))
+			path[j] += side * (1.4 if i == 0 else -1.4) * smoothstep(0.0, 8.0, inset)
+		var ink := Color(P.COLORS[track.kind[i]], alpha)
+		canvas.draw_polyline(path, ink, 2.8, true)
+		canvas.draw_circle(path[-1], 1.4, ink, true, -1, true)
+
+
+func _draw_particle(canvas: Node2D, track: Track, phase: float, alpha: float) -> void:
+	var at := track.at(phase)
+	var ink := Color(Paper.INK, alpha)
+	var paper := Color(Paper.PAPER, alpha)
+	var electron: bool = track.kind in [B.CIRCLE, B.SOLID]
+	var muon := P.muon_family(track.kind)
+	var halo := Notation.MUON_RADIUS if muon and not _board.get("bundles", false) else (14.5 if electron or muon else 11.0)
+	canvas.draw_circle(at, halo, paper, true, -1, true)
+	if electron:
+		canvas.draw_circle(at, Notation.ELECTRON_RADIUS, ink, true, -1, true)
+	else:
+		canvas.draw_set_transform(at, 0.0, Vector2.ONE * (1.0 if muon else 0.65))
+		Notation.terminal(canvas, Vector2.ZERO, track.kind, ink, Paper.PAPER, _board)
+		canvas.draw_set_transform(Vector2.ZERO)
+	if _board.get("directed", false) and (electron or track.kind == B.TRIANGLE):
+		canvas.draw_line(at - Vector2(5, 0), at + Vector2(5, 0), paper, 2.4, true)
+		if track.antiparticle:
+			canvas.draw_line(at - Vector2(0, 5), at + Vector2(0, 5), paper, 2.4, true)

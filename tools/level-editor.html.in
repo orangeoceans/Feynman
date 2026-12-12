@@ -1,0 +1,683 @@
+<section id="feynman-level-workbench" aria-labelledby="feynman-workbench-title">
+  <h1 id="feynman-workbench-title">Level editor</h1>
+  <div class="viz-row">
+    <label class="form-label">Level <select class="form-select" data-field="level"></select></label>
+    <span class="text-small text-muted" data-out="drafts"></span>
+  </div>
+  <div class="board-wrap">
+    <svg class="cursor-interaction" data-board role="img" aria-label="Puzzle board with editable points and fixed strokes"></svg>
+  </div>
+  <div class="viz-row" role="group" aria-label="Board tools">
+    <button type="button" class="btn" data-mode="select" aria-pressed="true">Move</button>
+    <button type="button" class="btn" data-mode="connect" aria-pressed="false">Draw</button>
+    <button type="button" class="btn" data-mode="add" aria-pressed="false">+ Point</button>
+    <button type="button" class="btn btn-ghost" data-action="undo">Undo</button>
+  </div>
+  <div class="text-small text-muted" data-out="selection" aria-live="polite"></div>
+  <div class="viz-row">
+    <label class="form-label" data-wrap="role">Point type <select class="form-select" data-field="role"></select></label>
+    <label class="form-label" data-wrap="kind"><span data-out="kind-label">Particle</span> <select class="form-select" data-field="kind"></select></label>
+    <label class="form-check" data-wrap="outgoing"><input type="checkbox" class="form-check-input" data-field="outgoing"><span class="form-check-label">Outgoing</span></label>
+    <label class="form-check" data-wrap="four"><input type="checkbox" class="form-check-input" data-field="four"><span class="form-check-label">4-way</span></label>
+    <button type="button" class="btn" data-action="reverse" hidden>Reverse stroke</button>
+    <button type="button" class="btn" data-action="erase" hidden>Remove piece</button>
+  </div>
+  <details data-wrap="target">
+    <summary class="cursor-interaction">Find a piece</summary>
+    <div class="viz-row">
+      <label class="form-label">Piece <select class="form-select" data-field="target"></select></label>
+      <label class="form-label" data-wrap="x">X <input class="form-control" type="number" step="any" data-field="x"></label>
+      <label class="form-label" data-wrap="y">Y <input class="form-control" type="number" step="any" data-field="y"></label>
+    </div>
+  </details>
+  <details data-level-tools>
+    <summary class="cursor-interaction">Level tools</summary>
+    <div class="viz-row">
+      <button type="button" class="btn" data-action="before">Insert before</button>
+      <button type="button" class="btn" data-action="after">Insert after</button>
+      <button type="button" class="btn" data-action="delete-level">Delete level</button>
+      <button type="button" class="btn btn-ghost" data-action="restore">Restore original</button>
+    </div>
+    <details>
+    <summary class="cursor-interaction">Level rules</summary>
+    <div class="viz-row">
+      <label class="form-label">Brush palette <input class="form-control" data-field="tools" list="feynman-workbench-brushes"></label>
+      <datalist id="feynman-workbench-brushes"></datalist>
+      <label class="form-label">Starting brush <select class="form-select" data-field="brush"></select></label>
+      <label class="form-label">Free junctions <input class="form-control" type="number" min="0" max="8" data-field="free"></label>
+      <label class="form-check" data-wrap="directed"><input type="checkbox" class="form-check-input" data-field="directed"><span class="form-check-label">Directed matter</span></label>
+    </div>
+    </details>
+    <details data-exchange>
+    <summary class="cursor-interaction">Level JSON · import / export</summary>
+    <div class="viz-row">
+      <button type="button" class="btn" data-action="current">Current level</button>
+      <button type="button" class="btn" data-action="all" data-tooltip="Includes the full draft lineup">All edits</button>
+      <button type="button" class="btn" data-action="copy">Copy JSON</button>
+      <button type="button" class="btn btn-primary" data-action="apply">Apply JSON</button>
+    </div>
+    <label class="form-label">Level pack <textarea class="form-control" data-field="json" rows="9" spellcheck="false"></textarea></label>
+    </details>
+  </details>
+  <div class="text-small" data-out="status" role="status"></div>
+  <div class="text-destructive" data-out="error" role="alert" hidden></div>
+  <script type="application/json" data-campaign>__CAMPAIGN__</script>
+</section>
+<style>
+  #feynman-level-workbench { display:grid; gap:calc(var(--font-size-base, 14px)*.75); color:var(--foreground); min-width:0; }
+  #feynman-level-workbench h1 { padding-inline-end:90px; }
+  #feynman-level-workbench .viz-row { gap:calc(var(--font-size-base, 14px)*.55); }
+  #feynman-level-workbench .form-label { display:grid; gap:3px; min-width:0; max-width:100%; }
+  #feynman-level-workbench [data-field="x"], #feynman-level-workbench [data-field="y"], #feynman-level-workbench [data-field="free"] { inline-size:6em; }
+  #feynman-level-workbench [data-field="target"] { max-inline-size:min(20em, 100%); }
+  #feynman-level-workbench .board-wrap { color:var(--foreground); min-width:0; }
+  #feynman-level-workbench [data-board] { display:block; width:100%; aspect-ratio:946/469; touch-action:none; background:color-mix(in srgb,var(--background) 82%,var(--muted)); }
+  #feynman-level-workbench details[open] { display:grid; gap:calc(var(--font-size-base, 14px)*.65); }
+  #feynman-level-workbench details > :not(summary) { margin-block-start:calc(var(--font-size-base, 14px)*.6); }
+  #feynman-level-workbench [data-field="json"] { resize:vertical; max-width:100%; font-family:monospace; }
+  #feynman-level-workbench [hidden] { display:none !important; }
+</style>
+<script>
+(() => {
+  const root = document.getElementById("feynman-level-workbench");
+  const q = selector => root.querySelector(selector);
+  const field = name => q(`[data-field="${name}"]`);
+  const out = name => q(`[data-out="${name}"]`);
+  const action = name => q(`[data-action="${name}"]`);
+  const {levels, kinds, roles, flags, format, version, maxLevels, maxSize, field: bounds} = JSON.parse(q("[data-campaign]").textContent);
+  const [x0, y0, x1, y1] = bounds;
+  const starts = new Map(levels.map(level => [level.id, level]));
+  const initial = [...starts.keys()];
+  const chapters = ["Opening", "Antiparticles", "Weak", "Strong", "Color", "Generations"];
+  const svg = q("[data-board]");
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const pack = (levels, order) => ({format, version, levels, order});
+  const fingerprint = data => JSON.stringify(data, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(k => [k, value[k]])) : value);
+  const same = (a,b) => fingerprint(a) === fingerprint(b);
+  const currentText = field("json");
+  let drafts = new Map(), order = [...initial];
+  const history = [];
+  const level = id => drafts.get(id) || starts.get(id);
+  const label = value => value.replaceAll("_"," ").replace(/^./, c => c.toUpperCase());
+  let board, id = levels[0].id, mode = "select", selection = "", edge = -1, drag;
+  let addRole = roles[0], toolKind = "wave", terminalKind = "circle", jsonMode = "current", jsonDirty = false;
+
+  const options = (element, pairs, selected) => {
+    element.replaceChildren(...pairs.map(([value,text]) => new Option(text, value)));
+    if (selected !== undefined) element.value = selected;
+  };
+  function rebuildPicker() {
+    const groups = chapters.map(chapter => {
+      const group = document.createElement("optgroup");
+      group.label = chapter;
+      return group;
+    });
+    order.forEach((id, i) => {
+      const title = starts.has(id) ? label(id.slice(2).replaceAll("-"," ")) : "New level";
+      groups[level(id).chapter].append(new Option(`${String(i+1).padStart(2,"0")} · ${title}`, id));
+    });
+    field("level").replaceChildren(...groups.filter(group => group.children.length));
+  }
+  options(field("role"), roles.map(k => [k,label(k)]));
+  options(field("kind"), kinds.map(k => [k,label(k)]));
+  options(q("datalist"), kinds.map(k => [k,k]));
+
+  function report(text = "", error = false) {
+    out("error").hidden = !error;
+    out("error").textContent = error ? text : "";
+    out("status").textContent = error ? "" : text;
+  }
+  const object = v => v && typeof v === "object" && !Array.isArray(v);
+  const validKinds = v => Array.isArray(v) && v.every(k => kinds.includes(k)) && new Set(v).size === v.length;
+  const has = (record, key) => Object.hasOwn(record, key);
+  const onBoard = at => Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)
+    && at[0] >= x0-.1 && at[0] <= x1+.1 && at[1] >= y0-.1 && at[1] <= y1+.1;
+  function validate(data) {
+    if (!object(data) || data.format !== format || data.version !== version || !Array.isArray(data.levels))
+      throw Error("Expected a Feynman level pack (version 1).");
+    const lineup = data.order;
+    if (has(data,"order") && (!Array.isArray(lineup) || !lineup.length || lineup.length > maxLevels))
+      throw Error(`Level order must contain 1–${maxLevels} level IDs.`);
+    if (data.levels.length > maxLevels) throw Error("Too many level records.");
+    const records = new Map();
+    for (const b of data.levels) {
+      if (!object(b) || typeof b.id !== "string" || records.has(b.id) ||
+          (starts.has(b.id) ? starts.get(b.id).chapter !== b.chapter :
+            !lineup || !/^draft-[0-9a-f]{16}$/.test(b.id) || !Number.isInteger(b.chapter) ||
+            b.chapter < 0 || b.chapter >= chapters.length))
+        throw Error("Unknown, repeated or moved level ID.");
+      records.set(b.id, b);
+      const fail = text => { throw Error(`${b.id} · ${text}`); };
+      if (!object(b.nodes) || Object.keys(b.nodes).length > 64) fail("Expected up to 64 named nodes.");
+      if (has(b,"place_hint") && !onBoard(b.place_hint)) fail("The placement cue must be inside the board.");
+      for (const [key, n] of Object.entries(b.nodes)) {
+        if (!key || key.startsWith("@") || key.length > 40 || !object(n) || !roles.includes(n.role))
+          fail("Invalid node ID or role.");
+        if (!(n.role === "terminal" ? kinds.includes(n.kind) : n.kind === "")) fail("Invalid particle on " + key);
+        if (!onBoard(n.at)) fail("Node outside board: " + key);
+        if (has(n,"outgoing") && typeof n.outgoing !== "boolean") fail("Outgoing must be true or false.");
+        if (has(n,"capacity") && (n.role !== "junction" || ![3,4].includes(n.capacity))) fail("Invalid junction capacity.");
+      }
+      const pair = (a,c) => typeof a === "string" && typeof c === "string" && a !== c && has(b.nodes,a) && has(b.nodes,c);
+      if (!Array.isArray(b.fixed) || b.fixed.length > 128) fail("Expected up to 128 fixed strokes.");
+      const pairs = new Set();
+      for (const e of b.fixed) {
+        if (!Array.isArray(e) || e.length !== 3 || !pair(e[0],e[1]) || !kinds.includes(e[2])) fail("Invalid fixed stroke.");
+        const key = JSON.stringify(e.slice(0,2).sort());
+        if (pairs.has(key)) fail("Repeated fixed stroke.");
+        pairs.add(key);
+      }
+      if (!validKinds(b.tools) || b.tools.length < 1 || b.tools.length > 8 || !b.tools.includes(b.brush))
+        fail("Choose 1–8 distinct brushes and a starting brush from that palette.");
+      if (has(b,"compare_brushes") && (!validKinds(b.compare_brushes) || b.compare_brushes.length !== 2
+          || !b.compare_brushes.every(k => b.tools.includes(k))))
+        fail("A comparison needs two different brushes from this board's palette.");
+      if (!Number.isInteger(b.free_junctions) || b.free_junctions < 0 || b.free_junctions > 8) fail("Free junctions must be between 0 and 8.");
+      if (flags.some(k => has(b,k) && typeof b[k] !== "boolean")) fail("Rule flags must be true or false.");
+      if ((has(b,"species") || has(b,"forces")) && (!validKinds(b.species) || !validKinds(b.forces) || typeof b.directed !== "boolean"))
+        fail("Advanced rules need species, forces and a directed flag.");
+      for (const key of ["guide","tag"]) {
+        const p = b[key];
+        if (key === "tag" && !has(b,key)) continue;
+        if (!Array.isArray(p) || !(key === "guide" && !p.length) && (p.length !== 2 || !pair(...p)))
+          fail("Invalid " + key + " node pair.");
+      }
+    }
+    if (lineup) {
+      const seen = new Set();
+      let lastChapter = -1;
+      for (const id of lineup) {
+        const record = records.get(id) || starts.get(id);
+        if (!record || seen.has(id)) throw Error("Level order contains a missing or repeated level.");
+        if (record.chapter < lastChapter) throw Error("Keep levels grouped in chapter order.");
+        lastChapter = record.chapter;
+        seen.add(id);
+      }
+      if ([...records.keys()].some(id => !seen.has(id))) throw Error("A level record is missing from the level order.");
+    }
+    return {levels: data.levels, order: lineup};
+  }
+
+  function checkpoint() {
+    history.push({order: [...order], drafts: new Map(drafts), id});
+    if (history.length > 48) history.shift();
+  }
+  function updateDraft(b) {
+    if (same(starts.get(b.id),b)) drafts.delete(b.id);
+    else drafts.set(b.id,clone(b));
+  }
+  function persist() {
+    if (!window.openai?.setWidgetState) return;
+    const modelContent = {level: id, editedLevels: [...drafts.keys()]};
+    const privateContent = {id, pack: pack([...drafts.values()], same(initial,order) ? undefined : order)};
+    if (new TextEncoder().encode(JSON.stringify({modelContent, privateContent})).length > 15500) {
+      report("Drafts are too large to remember in chat. Copy All edits before leaving.", true);
+      return;
+    }
+    window.openai.setWidgetState({modelContent, privateContent}).catch(() => {});
+  }
+  function restoreState(state) {
+    const p = state?.privateContent;
+    if (!p) return false;
+    try {
+      const saved = validate(p.pack);
+      const lineup = saved.order || initial;
+      if (!lineup.includes(p.id)) return false;
+      if (board && id === p.id && same(lineup,order) && saved.levels.length === drafts.size &&
+        saved.levels.every(b => drafts.has(b.id) && same(b,drafts.get(b.id)))) return true;
+      order = [...lineup];
+      drafts = new Map();
+      history.length = 0;
+      for (const b of saved.levels) updateDraft(b);
+      rebuildPicker();
+      open(p.id);
+      return true;
+    } catch { return false; }
+  }
+  window.addEventListener("openai:set_globals", event => {
+    if (!drag) restoreState(event.detail?.globals?.widgetState);
+  });
+  function open(next) {
+    id = next;
+    board = clone(level(id));
+    mode = Object.keys(board.nodes).length ? "select" : "add";
+    toolKind = board.brush;
+    field("level").value = id;
+    selection = "";
+    edge = -1;
+    if (!jsonDirty) refreshJSON();
+    render();
+  }
+  function commit(before) {
+    if (!same(before,board)) {
+      checkpoint();
+      updateDraft(board);
+      report("Draft updated");
+    }
+    render();
+    if (!jsonDirty) refreshJSON();
+    persist();
+  }
+  function change(edit) {
+    const before = clone(board);
+    edit();
+    commit(before);
+  }
+  function insertLevel(offset) {
+    if (order.length >= maxLevels) return;
+    checkpoint();
+    const random = [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2,"0")).join("");
+    const next = {...clone(board), id: "draft-" + random, nodes: {}, fixed: [], guide: []};
+    delete next.tag;
+    delete next.place_hint;
+    drafts.set(next.id, next);
+    order.splice(order.indexOf(id)+offset, 0, next.id);
+    rebuildPicker(); open(next.id); report("New level inserted"); persist();
+  }
+  function deleteLevel() {
+    if (order.length <= 1) return;
+    checkpoint();
+    const at = order.indexOf(id);
+    drafts.delete(id);
+    order.splice(at,1);
+    rebuildPicker(); open(order[Math.min(at,order.length-1)]);
+    report(`Level ${at+1} deleted. Undo to restore it.`); persist();
+  }
+  const show = (name, value) => { q(`[data-wrap="${name}"]`).hidden = !value; };
+  function render() {
+    draw();
+    const node = has(board.nodes,selection) ? board.nodes[selection] : null;
+    const stroke = board.fixed[edge];
+    out("drafts").textContent = drafts.size ? `${drafts.size} edited · ${order.length} levels` : `${order.length} levels`;
+    out("selection").textContent = mode === "add" ? `Tap an empty spot to place a ${addRole}.`
+      : mode === "connect" ? (selection ? "Tap an end point, or drag to start again." : "Drag between two points.")
+      : node ? `${label(node.role)} selected · drag to move` : stroke ? "Fixed stroke selected"
+      : Object.keys(board.nodes).length ? "Drag a point to move it. Tap a piece to edit it."
+      : "Use + Point to start your level.";
+    const targets = Object.entries(board.nodes).map(([k,n]) => ["n:"+k,k+" · "+n.role]);
+    if (mode === "select") board.fixed.forEach((e,i) => targets.push(["e:"+i,`${e[0]} → ${e[1]} · ${e[2]}`]));
+    options(field("target"), [["","Choose point or stroke"],...targets], node ? "n:"+selection : stroke ? "e:"+edge : "");
+    show("target",mode !== "add");
+    show("role",mode === "add" || mode === "select" && !!node);
+    show("kind",mode === "connect" || mode === "add" && addRole === "terminal" ||
+      mode === "select" && (!!stroke || node?.role === "terminal"));
+    field("role").value = mode === "add" ? addRole : node?.role || roles[0];
+    out("kind-label").textContent = mode === "connect" || stroke ? "Stroke type" : "Particle";
+    field("kind").value = mode === "connect" ? toolKind : mode === "add" ? terminalKind : stroke?.[2] || node?.kind || terminalKind;
+    for (const [i,name] of ["x","y"].entries()) {
+      show(name,mode === "select" && !!node);
+      field(name).value = node ? node.at[i] : "";
+    }
+    show("outgoing",mode === "select" && node?.role === "terminal" && board.directed);
+    show("four",mode === "select" && node?.role === "junction");
+    field("outgoing").checked = node?.outgoing ?? false;
+    field("four").checked = node?.capacity === 4;
+    action("reverse").hidden = !(mode === "select" && stroke);
+    action("erase").hidden = !(mode === "select" && (node || stroke));
+    action("erase").textContent = stroke ? "Remove stroke" : "Remove point";
+    action("undo").disabled = !history.length;
+    action("restore").disabled = !starts.has(id) || !drafts.has(id);
+    action("before").disabled = action("after").disabled = order.length >= maxLevels;
+    action("delete-level").disabled = order.length <= 1;
+    for (const button of root.querySelectorAll("[data-mode]")) button.setAttribute("aria-pressed",button.dataset.mode === mode);
+    field("tools").value = board.tools.join(", ");
+    options(field("brush"), board.tools.map(k => [k,label(k)]), board.brush);
+    field("free").value = board.free_junctions;
+    show("directed",has(board,"species"));
+    field("directed").checked = board.directed ?? false;
+  }
+
+  function dimensions() {
+    const rect = svg.getBoundingClientRect();
+    const w = Math.max(1,rect.width), h = Math.max(1,rect.height);
+    return {rect,w,h,scale:w/(x1-x0)};
+  }
+  const num = n => Math.round(n*100)/100;
+  const xy = (x,y) => `${num(x)},${num(y)}`;
+  const hue = key => `var(--${{r:"red",g:"green",b:"blue"}[key]},currentColor)`;
+  const taggedQuark = kind => /^q[rgb]$/.test(kind);
+  const quark = kind => taggedQuark(kind) || ["quark","charm","strange","up","down","bottom"].includes(kind);
+  const dashed = kind => ["dash","nu_e","nu_m"].includes(kind);
+  function strokeInk(kind, fallback) {
+    if (taggedQuark(kind)) return hue(kind[1]);
+    if (board.color) return fallback;
+    const types = kind === "solid" ? (board.species || []).filter(k => !dashed(k)) : [kind];
+    return types.length && types.every(quark) ? hue("r") : fallback;
+  }
+  function draw() {
+    const {w,h,scale} = dimensions();
+    svg.setAttribute("viewBox",`0 0 ${w} ${h}`);
+    const map = ([x,y]) => [(x-x0)*scale,(y-y0)*scale];
+    let marks = "";
+    for (const sx of [1,-1]) for (const sy of [1,-1]) {
+      const x = sx > 0 ? 1 : w-1, y = sy > 0 ? 1 : h-1;
+      marks += `<polyline points="${xy(x+sx*13,y)} ${xy(x,y)} ${xy(x,y+sy*13)}" fill="none" stroke="var(--border)"/>`;
+    }
+    const strokeMark = (a,b,k,c,preview=false) => {
+      const [x,y] = map(a), [u,v] = map(b);
+      const d = Math.hypot(u-x,v-y);
+      if (d < .1) return;
+      const dx = (u-x)/d, dy = (v-y)/d;
+      const wave = ["wave","curl","rg","gr","rb","br","gb","bg","w","z"].includes(k);
+      const dash = dashed(k);
+      const curly = wave && !["wave","w","z"].includes(k);
+      const n = Math.max(1, Math.round(d/14));
+      const reach = Math.min(3.7,d/6);
+      const point = (t, off, forward = 0) => xy(x+(t*d+forward)*dx-off*dy,y+(t*d+forward)*dy+off*dx);
+      const track = (offset = 0) => {
+        if (!wave) return point(0,offset)+" "+point(1,offset);
+        if (k === "w" || k === "z") return Array.from({length:n},(_,j) => k === "w"
+          ? [point(j/n,0),point((j+.25)/n,reach),point((j+.75)/n,-reach),point((j+1)/n,0)].join(" ")
+          : [point(j/n,0),point((j+.25)/n,0),point((j+.25)/n,reach),point((j+.75)/n,reach),point((j+.75)/n,0),point((j+1)/n,0)].join(" ")).join(" ");
+        return Array.from({length:n*12+1},(_,j) => {
+          const ang = j/12*2*Math.PI;
+          return point(j/(n*12),reach*(curly ? Math.cos(ang)-1 : Math.sin(ang)),curly ? 3*Math.sin(ang) : 0);
+        }).join(" ");
+      };
+      const double = ["triangle","nu_m"].includes(k) || (board.bundles && ["charm","strange"].includes(k));
+      const offsets = double ? [-2,2]
+        : board.bundles && k === "bottom" ? [-3,0,3] : [0];
+      const ink = strokeInk(k,c);
+      marks += preview ? '<g data-draw-preview opacity=".72">' : '<g data-fixed-stroke>';
+      for (const off of offsets) marks += `<polyline points="${track(off)}" fill="none" stroke="${ink}" stroke-width="${offsets.length>1 ? 1.4 : 2.2}" ${dash ? 'stroke-dasharray="4 3"' : ""}/>`;
+      const arrow = Math.min(13,d*.42), half = Math.min(5.7,arrow*.45);
+      if (!wave && board.directed && d>18)
+        marks += `<polygon points="${point(.5,0,arrow*.55)} ${point(.5,half,-arrow*.45)} ${point(.5,-half,-arrow*.45)}" fill="${ink}"/>`;
+      if (curly && k !== "curl") {
+        const off=-reach*1.55, reachX=Math.min(20,d*.34);
+        const head=Math.min(12,reachX*.77), wide=Math.min(4.7,head*.48);
+        for (const [i,dir] of [1,-1].entries()) {
+          const tint=hue(k[i]);
+          marks += `<polyline points="${point(.5,off)} ${point(.5,off,reachX*dir)}" fill="none" stroke="${tint}" stroke-width="${Math.min(2.2,wide)}"/>`;
+          marks += `<polygon points="${point(.5,off,reachX*dir)} ${point(.5,off-wide,(reachX-head)*dir)} ${point(.5,off+wide,(reachX-head)*dir)}" fill="${tint}"/>`;
+        }
+      }
+      if (board.bundles && ["up","down","charm","strange","bottom"].includes(k)) {
+        const upper = ["up","charm"].includes(k);
+        const clearance = Math.max(8,half+4);
+        const offset = (dx<0 ? 1 : -1) * clearance * (upper ? 1 : -1);
+        for (const gap of upper ? [-2.8,2.8] : [0]) {
+          const [cx,cy] = point(.5,offset,gap).split(",");
+          marks += `<circle data-flavor-mark cx="${cx}" cy="${cy}" r="1.65" fill="${ink}"/>`;
+        }
+      }
+      marks += '</g>';
+    };
+    if (board.guide.length === 2) {
+      const [a,b] = board.guide.map(k => map(board.nodes[k].at));
+      marks += `<polyline points="${xy(...a)} ${xy(...b)}" fill="none" stroke="var(--muted-foreground)" stroke-dasharray="3 5"/>`;
+    }
+    if (board.place_hint && board.free_junctions > 0) {
+      const [x,y] = map(board.place_hint);
+      marks += `<circle data-placement-cue cx="${num(x)}" cy="${num(y)}" r="${Math.max(8,19*scale)}" fill="none" stroke="var(--muted-foreground)" stroke-dasharray="4 4"/>`;
+    }
+    const accent = "var(--viz-series-1)";
+    board.fixed.forEach(([a,b,k],i) => strokeMark(board.nodes[a].at,board.nodes[b].at,k,
+      i === edge && mode === "select" ? accent : "currentColor"));
+    if (drag?.from && drag.tip) strokeMark(board.nodes[drag.from].at,drag.tip,toolKind,accent,true);
+    for (const [key,n] of Object.entries(board.nodes)) {
+      const [x,y] = map(n.at);
+      const active = [selection, drag?.from, drag?.snap].includes(key);
+      const c = active ? accent : "currentColor";
+      const ball = (radius, fill, stroke = c, notch = false) => `<circle cx="${num(x)}" cy="${num(y)}" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="1.7" ${notch ? 'stroke-dasharray="31 7"' : ''}/>`;
+      if (active) marks += ball(12,"none");
+      if (n.role === "junction") marks += ball(3.5,c);
+      else if (n.role === "port") marks += `<rect x="${num(x-4)}" y="${num(y-4)}" width="8" height="8" fill="var(--background)" stroke="${c}"/>`;
+      else {
+        const hollow = ["nu_e","nu_m"].includes(n.kind);
+        const paper = "var(--background)";
+        const fill = hollow ? paper : strokeInk(n.kind,c);
+        const colorCurl = /^[rgb]{2}$/.test(n.kind);
+        const sides = !board.bundles && ["triangle","nu_m"].includes(n.kind) ? 3
+          : n.kind === "wave" || n.kind === "curl" || colorCurl ? 4 : quark(n.kind) ? 6 : 0;
+        const outline = hollow ? c : "none";
+        const polygon = (count, radius, angle, tint, offset = 0, rim = "none", notch = false) => {
+          const points=Array.from({length:count},(_,i) => {
+            const phase=angle+i*2*Math.PI/count;
+            return xy(x+offset+radius*Math.cos(phase),y+radius*Math.sin(phase));
+          }).join(" ");
+          return `<polygon points="${points}" fill="${tint}" stroke="${rim}" stroke-width="1.7" ${notch ? 'stroke-dasharray="31 5"' : ''}/>`;
+        };
+        const mark = (letter, tint, radius, offset = 0) => letter === "r"
+          ? `<circle cx="${num(x+offset)}" cy="${num(y)}" r="${radius}" fill="${tint}"/>`
+          : polygon(letter === "g" ? 3 : 4,radius,letter === "g" ? -Math.PI/2 : Math.PI/4,tint,offset);
+        marks += `<g data-terminal="${n.kind}">`;
+        if (sides) {
+          const angle = n.kind === "wave" ? Math.PI/4 : sides === 6 ? 0 : -Math.PI/2;
+          marks += polygon(sides,7,angle,fill,0,outline,hollow);
+        } else marks += ball(6,fill,outline,hollow);
+        if (taggedQuark(n.kind)) marks += mark(n.kind[1],paper,2.7);
+        if (colorCurl) {
+          for (const [i,letter] of [...n.kind].entries())
+            marks += mark(letter,`color-mix(in srgb,${hue(letter)} 60%,${paper})`,1.7,(i*2-1)*2.6);
+        }
+        marks += "</g>";
+      }
+    }
+    svg.innerHTML = marks;
+  }
+  const clamp = (v,i,margin=0) => Math.max(bounds[i]+margin,Math.min(bounds[i+2]-margin,Math.round(v)));
+  function vector(event) {
+    const {rect,scale} = dimensions();
+    return [x0+(event.clientX-rect.left)/scale,y0+(event.clientY-rect.top)/scale];
+  }
+  function nearest(at, reach) {
+    let best = "";
+    for (const [key,n] of Object.entries(board.nodes)) {
+      const d = Math.hypot(n.at[0]-at[0],n.at[1]-at[1]);
+      if (d < reach) { best = key; reach = d; }
+    }
+    return best;
+  }
+  function nearestEdge([x,y], reach) {
+    let best = -1;
+    board.fixed.forEach(([a,b],i) => {
+      const [p,q] = board.nodes[a].at, [r,s] = board.nodes[b].at;
+      const vx=r-p, vy=s-q, d2=vx*vx+vy*vy;
+      const t=d2 ? Math.max(0,Math.min(1,((x-p)*vx+(y-q)*vy)/d2)) : 0;
+      const d=Math.hypot(x-p-t*vx,y-q-t*vy);
+      if (d < reach) { best = i; reach = d; }
+    });
+    return best;
+  }
+  function connect(node) {
+    if (!selection || selection === node) {
+      selection = selection === node ? "" : node;
+      edge = -1;
+      render();
+      return;
+    }
+    if (board.fixed.some(e => e.slice(0,2).includes(node) && e.slice(0,2).includes(selection))) {
+      selection = ""; render();
+      return report("Those points already share a stroke.",true);
+    }
+    if (board.fixed.length >= 128) return report("This board already has 128 fixed strokes.",true);
+    change(() => { board.fixed.push([selection,node,toolKind]); selection=""; edge=board.fixed.length-1; });
+  }
+  function erase() {
+    if (edge >= 0) board.fixed.splice(edge,1);
+    else if (selection) {
+      delete board.nodes[selection];
+      board.fixed = board.fixed.filter(e => !e.slice(0,2).includes(selection));
+      if (board.guide.includes(selection)) board.guide = [];
+      if (board.tag?.includes(selection)) delete board.tag;
+    }
+    selection = "";
+    edge = -1;
+  }
+  svg.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const at = vector(event), {scale} = dimensions();
+    const reach = Math.min(70,(event.pointerType === "touch" ? 22 : 14)/scale);
+    const node = nearest(at,reach);
+    if (mode === "add" && !node) {
+      if (Object.keys(board.nodes).length >= 64) return report("This board already has 64 nodes.",true);
+      change(() => {
+        let i = 1;
+        while (has(board.nodes,"n"+i)) i++;
+        selection = "n"+i;
+        edge = -1;
+        board.nodes[selection] = {at:at.map((v,i) => clamp(v,i,12)),role:addRole,kind:addRole === "terminal" ? terminalKind : ""};
+        mode = "select";
+      });
+    } else if (mode === "connect") {
+      if (node) {
+        drag = {from:node, id:event.pointerId, at, reach};
+        svg.setPointerCapture(event.pointerId);
+      } else {
+        selection = ""; edge = -1;
+      }
+      render();
+    } else if (mode === "select") {
+      selection = node;
+      edge = node ? -1 : nearestEdge(at,12/scale);
+      if (node) {
+        drag = {before:clone(board), id:event.pointerId, at, node, start:board.nodes[node].at.slice()};
+        svg.setPointerCapture(event.pointerId);
+      }
+      render();
+    }
+  });
+  svg.addEventListener("pointermove", event => {
+    if (drag?.id !== event.pointerId) return;
+    const at=vector(event);
+    if (drag.from) {
+      if (!drag.tip && Math.hypot(at[0]-drag.at[0],at[1]-drag.at[1]) < 9) return;
+      const near = nearest(at,drag.reach);
+      drag.snap = near === drag.from ? "" : near;
+      drag.tip = drag.snap ? board.nodes[drag.snap].at : at.map((v,i) => clamp(v,i));
+    } else {
+      board.nodes[drag.node].at=at.map((v,i) => clamp(drag.start[i]+v-drag.at[i],i));
+    }
+    draw();
+  });
+  function endDrag(event) {
+    if (drag?.id !== event.pointerId) return;
+    const gesture = drag;
+    drag = null;
+    if (event.type !== "pointerup") {
+      if (gesture.before) board = gesture.before;
+      render();
+    } else if (gesture.from) {
+      const at = vector(event);
+      if (gesture.tip || Math.hypot(at[0]-gesture.at[0],at[1]-gesture.at[1]) >= 9) {
+        const inside = at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1;
+        const target = inside ? nearest(at,gesture.reach) : "";
+        if (target && target !== gesture.from) {
+          selection = gesture.from;
+          connect(target);
+        } else {
+          selection = ""; edge = -1; render();
+          report("No stroke added. Drop on another point.");
+        }
+      } else connect(gesture.from);
+    } else if (!same(gesture.before,board)) commit(gesture.before);
+  }
+  svg.addEventListener("pointerup",endDrag);
+  svg.addEventListener("pointercancel",endDrag);
+  svg.addEventListener("lostpointercapture",endDrag);
+
+  root.addEventListener("change", e => {
+    const name=e.target.dataset.field, value=e.target.value;
+    if (name === "level") { report(); open(value); persist(); return; }
+    if (name === "target") {
+      if (mode === "connect" && value) connect(value.slice(2));
+      else { selection=value.startsWith("n:") ? value.slice(2) : ""; edge=value.startsWith("e:") ? Number(value.slice(2)) : -1; render(); }
+      return;
+    }
+    if (name === "role" && mode === "add") { addRole=value; render(); return; }
+    if (name === "kind" && mode === "connect") { toolKind=value; return; }
+    if (name === "kind" && mode === "add") { terminalKind=value; return; }
+    const node = board.nodes[selection];
+    if (name === "tools") {
+      const tools=value.split(",").map(k => k.trim()).filter(Boolean);
+      if (!validKinds(tools) || tools.length < 1 || tools.length > 8) return report("Use 1–8 distinct particle IDs, separated by commas.",true);
+      change(() => { board.tools=tools; if (!tools.includes(board.brush)) board.brush=tools[0]; });
+    } else if (name === "brush") change(() => board.brush=value);
+    else if (name === "free") change(() => board.free_junctions=Math.max(0,Math.min(8,Math.round(Number(value)))));
+    else if (name === "directed") change(() => board.directed=e.target.checked);
+    else if (name === "kind" && edge >= 0) change(() => board.fixed[edge][2]=value);
+    else if (node && ["role","kind","outgoing","four","x","y"].includes(name)) change(() => {
+      if (name === "role") {
+        node.role=value;
+        node.kind=value === "terminal" ? node.kind || terminalKind : "";
+        if (value !== "terminal") delete node.outgoing;
+        if (value !== "junction") delete node.capacity;
+      } else if (name === "kind") node.kind=value;
+      else if (name === "outgoing") node.outgoing=e.target.checked;
+      else if (name === "four") node.capacity=e.target.checked ? 4 : 3;
+      else { const i=name === "x" ? 0 : 1; node.at[i]=clamp(Number(value),i); }
+    });
+  });
+  root.addEventListener("keydown", e => {
+    if (e.target.closest("input,textarea,select")) return;
+    if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey)) action("undo").click();
+    else if (e.key === "Delete" && !action("erase").hidden) action("erase").click();
+    else if (e.key === "Escape" && !drag) { selection=""; edge=-1; render(); }
+    else return;
+    e.preventDefault();
+  });
+  function refreshJSON() {
+    const single = jsonMode === "current" && starts.has(id);
+    currentText.value=JSON.stringify(single ? pack([board]) : pack([...drafts.values()],order),null,2);
+    jsonDirty = false;
+  }
+  currentText.addEventListener("input", () => jsonDirty=true);
+  root.addEventListener("click", async e => {
+    const button=e.target.closest("button");
+    if (!button) return;
+    const modeName=button.dataset.mode, cmd=button.dataset.action;
+    if (modeName) { mode=modeName; selection=""; edge=-1; report(); render(); return; }
+    if (cmd === "before" || cmd === "after") insertLevel(cmd === "after" ? 1 : 0);
+    else if (cmd === "delete-level") deleteLevel();
+    else if (cmd === "erase") change(erase);
+    else if (cmd === "reverse") change(() => {
+      const [a,b,k]=board.fixed[edge];
+      board.fixed[edge]=[b,a,k];
+    });
+    else if (cmd === "undo") {
+      const previous=history.pop();
+      if (previous) {
+        ({order,drafts}=previous);
+        rebuildPicker(); open(previous.id); report("Edit undone"); persist();
+      }
+    } else if (cmd === "restore") {
+      checkpoint();
+      drafts.delete(id);
+      open(id); report("Original restored"); persist();
+    } else if (cmd === "current") {
+      jsonMode="current"; refreshJSON();
+      report(starts.has(id) ? "Current level ready to copy" : "New levels are shared with the full draft lineup.");
+    } else if (cmd === "all") { jsonMode="all"; refreshJSON(); report("Draft lineup ready to copy"); }
+    else if (cmd === "copy") {
+      try { await navigator.clipboard.writeText(currentText.value); report("JSON copied"); }
+      catch {
+        currentText.focus(); currentText.select();
+        try {
+          if (document.execCommand?.("copy")) return report("JSON copied");
+        } catch {}
+        report("JSON selected. Use your device’s Copy action.");
+      }
+    } else if (cmd === "apply") {
+      try {
+        if (currentText.value.length > maxSize) throw Error("Level pack is too large.");
+        const incoming=validate(JSON.parse(currentText.value));
+        if (!incoming.order && incoming.levels.some(b => !order.includes(b.id)))
+          throw Error("That level was deleted. Import a full lineup or undo the deletion first.");
+        checkpoint();
+        if (incoming.order) { order = incoming.order; drafts = new Map(); }
+        for (const b of incoming.levels) updateDraft(b);
+        jsonDirty=false;
+        rebuildPicker();
+        open(!incoming.order && incoming.levels.length === 1 ? incoming.levels[0].id : order.includes(id) ? id : order[0]);
+        report(incoming.order ? "Applied draft lineup" : `Applied ${incoming.levels.length} level(s)`);
+        persist();
+      } catch (err) { report(err.message,true); }
+    }
+  });
+  svg.parentElement && new ResizeObserver(draw).observe(svg.parentElement);
+  if (!restoreState(window.openai?.widgetState)) { rebuildPicker(); open(id); }
+})();
+</script>

@@ -1,0 +1,214 @@
+extends RefCounted
+## A draft retains its fixed board and records reversible edits to player ink.
+
+const Board := preload("res://src/game/boards.gd")
+const Rules := preload("res://src/game/rules.gd")
+const ChapterRules := preload("res://src/game/chapter_rules.gd")
+const P := preload("res://src/game/particles.gd")
+const Notation := preload("res://src/game/notation.gd")
+
+var board: Dictionary
+var nodes: Dictionary
+var strokes: Array = []
+var edges: Array
+var analysis: Dictionary
+var _history: Array = []
+
+
+func _init(data: Dictionary) -> void:
+	board = data
+	nodes = board.nodes.duplicate(true)
+	_refresh()
+
+
+func _refresh() -> void:
+	edges = board.fixed + strokes
+	analysis = ChapterRules.inspect(board, nodes, edges) if board.has("species") else Rules.inspect(nodes, edges)
+
+
+func stroke_kind(index: int, reveal := false) -> String:
+	var kind: String = edges[index][2]
+	var domains: Array = analysis.get("domains", [])
+	if kind in [Board.SOLID, P.DASH] and not domains.is_empty():
+		var choices: Array = domains[index]
+		if choices.size() == 1 and (P.muon_family(choices[0]) or (reveal and choices[0] in P.COLORED_QUARKS)):
+			return choices[0]
+	return kind
+
+
+func can_attach(id: String) -> bool:
+	return nodes.has(id) and analysis.links[id].size() < nodes[id].get(
+		"capacity", Rules.MAX_DEGREE[nodes[id].role])
+
+
+func can_place() -> bool:
+	return nodes.size() - board.nodes.size() < board.free_junctions
+
+
+func can_join(from: String, to: String) -> bool:
+	if from == to or not can_attach(to):
+		return false
+	for i: int in analysis.links[from]:
+		if to in [edges[i][0], edges[i][1]]:
+			return false
+	return true
+
+
+func over_ink(at: Vector2) -> bool:
+	for edge: Array in edges:
+		var a: Vector2 = nodes[edge[0]].at
+		var b: Vector2 = nodes[edge[1]].at
+		if at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, a, b)) < 17.0 ** 2:
+			return true
+	return false
+
+
+func editable_stroke_at(at: Vector2, radius: float) -> int:
+	var best := -1
+	var distance := radius * radius
+	var fixed_count: int = board.fixed.size()
+	for i in range(strokes.size() - 1, -1, -1):
+		var edge: Array = strokes[i]
+		var path := Notation.trace_path(nodes[edge[0]].at, nodes[edge[1]].at, stroke_kind(fixed_count + i), board)
+		for j in range(1, path.size()):
+			var d := at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, path[j - 1], path[j]))
+			if d < distance:
+				distance = d
+				best = i
+	return best
+
+
+func nearest(at: Vector2, radius: float) -> String:
+	var best := ""
+	var distance := radius * radius
+	for id in nodes:
+		var d: float = at.distance_squared_to(nodes[id].at)
+		if d < distance:
+			best = id
+			distance = d
+	return best
+
+
+func add(from: String, to: String, brush: String, at := Vector2.ZERO) -> bool:
+	if not can_attach(from) or not _accepts_brush(from, to, brush):
+		return false
+	if to.is_empty():
+		if not can_place():
+			return false
+	elif not can_join(from, to):
+		return false
+	_remember()
+	if to.is_empty():
+		var serial := strokes.size()
+		while nodes.has("@%d" % serial):
+			serial += 1
+		to = "@%d" % serial
+		nodes[to] = {"at": at, "role": Board.JUNCTION, "kind": ""}
+		if board.get("free_four_way", false):
+			nodes[to].merge({"capacity": 4, "flexible_capacity": true})
+	strokes.append([from, to, brush])
+	return _accept_edit()
+
+
+func tag_stroke() -> int:
+	var tag: Array = board.get("tag", [])
+	return -1 if tag.is_empty() else strokes.find_custom(func(edge: Array) -> bool: return edge[0] == tag[0])
+
+
+func set_tag(brush: String) -> bool:
+	var tag: Array = board.get("tag", [])
+	if tag.is_empty() or brush not in P.COLORED_QUARKS:
+		return false
+	var index := tag_stroke()
+	return add(tag[0], tag[1], brush) if index < 0 else replace(index, brush)
+
+
+func can_reverse(index: int) -> bool:
+	if index < 0 or index >= strokes.size() or index == tag_stroke():
+		return false
+	var kind: String = strokes[index][2]
+	return kind in P.COLOR_CURLS or (board.get("directed", false) and P.matter(kind))
+
+
+func replace(index: int, brush: String, reverse := false) -> bool:
+	if index < 0 or index >= strokes.size() or (reverse and not can_reverse(index)):
+		return false
+	var old: Array = strokes[index]
+	var next := [old[1], old[0], brush] if reverse else [old[0], old[1], brush]
+	if next == old or not _accepts_brush(next[0], next[1], brush):
+		return false
+	_remember()
+	strokes[index] = next
+	return _accept_edit()
+
+
+func remove(index: int) -> bool:
+	if index < 0 or index >= strokes.size():
+		return false
+	_remember()
+	var removed: Array = strokes.pop_at(index)
+	for id: String in [removed[0], removed[1]]:
+		if not board.nodes.has(id) and analysis.links[id].size() == 1:
+			nodes.erase(id)
+	_refresh()
+	return true
+
+
+func _accepts_brush(from: String, to: String, brush: String) -> bool:
+	if brush not in board.tools:
+		return false
+	var tag: Array = board.get("tag", [])
+	if not tag.is_empty() and (tag[0] in [from, to] or P.quark(brush)):
+		return [from, to] == tag and brush in P.COLORED_QUARKS
+	return true
+
+
+func _accept_edit() -> bool:
+	_refresh()
+	if board.get("reject_mismatch", false) and not analysis.mismatches.is_empty():
+		undo()
+		return false
+	return true
+
+
+func _remember() -> void:
+	# Edits replace rows and add or remove node records, rather than mutating them.
+	_history.append([strokes.duplicate(), nodes.duplicate()])
+
+
+func can_undo() -> bool:
+	return not _history.is_empty()
+
+
+func undo() -> bool:
+	if not can_undo():
+		return false
+	var previous: Array = _history.pop_back()
+	strokes = previous[0]
+	nodes = previous[1]
+	_refresh()
+	return true
+
+
+func conflict_region() -> Dictionary:
+	return ChapterRules.inspect(board, nodes, edges, true).conflict if board.has("species") else {}
+
+
+func companion() -> Dictionary:
+	var options: Array = board.get("compare_brushes", [])
+	if options.size() != 2:
+		return {}
+	var variant = get_script().new(board)
+	variant.nodes = nodes.duplicate(true)
+	variant.strokes = strokes.duplicate(true)
+	for i in strokes.size():
+		var kind: String = strokes[i][2]
+		var from := options.find(kind)
+		if from < 0:
+			continue
+		variant.strokes[i][2] = options[1 - from]
+		variant._refresh()
+		if variant.analysis.valid:
+			return {"draft": variant, "edge": board.fixed.size() + i}
+		variant.strokes[i][2] = kind
+	return {}

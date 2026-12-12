@@ -1,7 +1,6 @@
-[gd_scene load_steps=2 format=3 uid="uid://26vl2sn0yt1u"]
+[gd_scene load_steps=2 format=3]
 
-[ext_resource type="PackedScene" uid="uid://b2blccjcmxu84" path="res://src/scenes/DiagramManager.tscn" id="1_wx8j3"]
+[ext_resource type="Script" path="res://src/game/play.gd" id="1"]
 
-[node name="Main" type="Node2D"]
-
-[node name="DiagramManager" parent="." instance=ExtResource("1_wx8j3")]
+[node name="Feynman" type="Node2D"]
+script = ExtResource("1")

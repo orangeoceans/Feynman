@@ -1,0 +1,654 @@
+extends Node2D
+
+const Chapters := preload("res://src/game/chapters.gd")
+const Boards := preload("res://src/game/boards.gd")
+const Diagram := preload("res://src/game/diagram.gd")
+const Paper := preload("res://src/game/paper.gd")
+const LevelEditor := preload("res://src/game/level_editor.gd")
+const Replay := preload("res://src/game/solution_replay.gd")
+const P := preload("res://src/game/particles.gd")
+const FigureNote := preload("res://src/game/figure_note.gd")
+
+const MOUSE := -1
+const IDLE := -2
+const SNAP := 27.0
+const TAP := 12.0
+const COMPARE_TIME := 1.05
+const SAVE_PATH := "user://campaign.cfg"
+
+var boards := Chapters.all()
+var completed: Array = []
+var chapter_starts: Array[int] = []
+var save_path := SAVE_PATH
+var debug_tools := false
+var show_hints := false
+var show_notes := true
+var still_notes := false
+var figure: FigureNote
+var level := 0
+var draft: Diagram
+var brush := ""
+var solved := false
+var advance_in := 0.0
+var replay: Replay
+var replay_elapsed := 0.0
+var comparison := {}
+var flash := 0.0
+var rejected := false
+var feedback := ""
+var pieces: Array = []
+var unfinished: Array[String] = []
+var conflict := {}
+var editor: LevelEditor
+var campaign := {}
+var playtesting := false
+
+var finger := IDLE
+var source := ""
+var pointer := Vector2.ZERO
+var hover := ""
+var press_at := Vector2.ZERO
+var aiming := false
+var tag_picker := false
+var tag_shortcut := false
+var selected_stroke := -1
+var edit_at := Vector2.ZERO
+
+
+func _ready() -> void:
+	var options := _launch_options()
+	debug_tools = debug_tools or "--debug" in options or "debug=1" in options
+	show_hints = show_hints or "--hints" in options or "hints=1" in options
+	show_notes = not show_hints and "captions=0" not in options and "--no-captions" not in options
+	still_notes = "motion=0" in options or "--no-typeout" in options or _reduced_motion()
+	for i in boards.size():
+		if i == 0 or boards[i].chapter != boards[i - 1].chapter:
+			chapter_starts.append(i)
+	chapter_starts.append(boards.size())
+	completed.resize(boards.size())
+	completed.fill(false)
+	_load_progress()
+	_open(_startup_level(options))
+
+
+func _resume_level() -> int:
+	var furthest := completed.rfind(true)
+	for i in completed.size():
+		if (not completed[i] and not boards[i].get("optional", false)
+				and (i > furthest or not boards[i].get("practice", false))):
+			return i
+	return completed.size() - 1
+
+
+func _launch_options() -> PackedStringArray:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.get_interface("window").location.search).trim_prefix("?").split("&")
+	return OS.get_cmdline_user_args()
+
+
+func _reduced_motion() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	return JavaScriptBridge.get_interface("window").matchMedia("(prefers-reduced-motion: reduce)").matches
+
+
+func _startup_level(options: PackedStringArray) -> int:
+	if debug_tools:
+		for option: String in options:
+			var key := option.trim_prefix("--")
+			if key.begins_with("level=") and key.substr(6).is_valid_int():
+				var number := int(key.substr(6))
+				if number >= 1 and number <= boards.size():
+					return number - 1
+	return _resume_level()
+
+
+func _load_progress() -> void:
+	var file := ConfigFile.new()
+	if save_path.is_empty() or file.load(save_path) != OK:
+		return
+	var keys: Array = []
+	if file.has_section_key("campaign", "completed_ids"):
+		var saved = file.get_value("campaign", "completed_ids", [])
+		if saved is Array:
+			keys = saved
+	else:
+		var legacy = file.get_value("campaign", "completed", [])
+		if legacy is Array and legacy.size() == Chapters.LEGACY_IDS.size():
+			for i in legacy.size():
+				if legacy[i] and not Chapters.LEGACY_IDS[i].is_empty():
+					keys.append(Chapters.LEGACY_IDS[i])
+	for i in boards.size():
+		completed[i] = boards[i].id in keys
+
+
+func _save_progress() -> void:
+	if save_path.is_empty() or debug_tools:
+		return
+	var file := ConfigFile.new()
+	var keys: Array[String] = []
+	for i in completed.size():
+		if completed[i]:
+			keys.append(boards[i].id)
+	file.set_value("campaign", "completed_ids", keys)
+	file.save(save_path)
+
+
+func _open(index: int) -> void:
+	level = index
+	_start(boards[level])
+
+
+func _start(board: Dictionary) -> void:
+	draft = Diagram.new(board)
+	figure = FigureNote.new(board.id, still_notes) if show_notes else null
+	brush = draft.board.brush
+	solved = false
+	_clear_feedback()
+	tag_shortcut = false
+	advance_in = 0.0
+	replay = null
+	comparison.clear()
+	_cancel()
+
+
+func _process(dt: float) -> void:
+	if is_instance_valid(editor) and editor.visible:
+		return
+	if figure != null and figure.active():
+		figure.age += dt
+		queue_redraw()
+	if flash > 0.0:
+		flash = maxf(0.0, flash - dt * (1.7 if solved else 1.25))
+		queue_redraw()
+	if replay != null:
+		replay_elapsed += dt
+		if replay_elapsed >= _play_time():
+			_finish_replay()
+		elif advance_in > 0.0:
+			advance_in = _play_time() - replay_elapsed
+		queue_redraw()
+
+
+func _draw() -> void:
+	if not is_instance_valid(draft):
+		return
+	Paper.frame(self, flash, solved)
+	var drawing := not source.is_empty()
+	var shown_brush: String = brush if selected_stroke < 0 else draft.strokes[selected_stroke][2]
+	if replay != null and not comparison.is_empty() and replay_elapsed >= replay.play_time:
+		shown_brush = Paper.companion(self, comparison.draft, comparison.edge, replay_elapsed - replay.play_time)
+	else:
+		var story_time := replay.story_at(replay_elapsed) if replay != null else 0.0
+		var opacity := replay.opacity(story_time) if replay != null else 1.0
+		Paper.diagram(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
+			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
+			opacity, solved, selected_stroke)
+		if drawing and _drop_on_ink():
+			Paper.blocked_drop(self, pointer)
+		if replay != null:
+			replay.draw(self, story_time)
+	if rejected and pieces.is_empty():
+		Paper.rejection(self, draft, maxf(flash, 0.22))
+	if not pieces.is_empty():
+		Paper.separate_pieces(self, draft, pieces, flash)
+	if not unfinished.is_empty():
+		Paper.unfinished(self, draft, unfinished)
+	if not conflict.is_empty():
+		Paper.conflict_region(self, draft, conflict)
+	if selected_stroke >= 0:
+		Paper.stroke_actions(self, edit_at, draft.can_reverse(selected_stroke), show_hints)
+	if tag_picker:
+		var current := draft.tag_stroke()
+		Paper.tag_picker(self, draft.nodes[draft.board.tag[0]].at, _tag_colors(), draft.board,
+			"" if current < 0 else draft.strokes[current][2])
+	if show_hints:
+		Paper.messages(self, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
+	else:
+		if figure != null:
+			figure.draw(self, Paper.NOTE, Paper.INK, Paper.ACCENT)
+		if solved:
+			Paper.solved_mark(self)
+	var chapter: int = draft.board.chapter
+	var start := chapter_starts[chapter]
+	var stop := chapter_starts[chapter + 1]
+	var optional: Array = [] if playtesting else boards.slice(start, stop).map(
+		func(b: Dictionary) -> bool: return b.get("optional", false))
+	Paper.controls(self, draft.board, shown_brush, draft.can_undo(),
+		solved, _checkable(), 0 if playtesting else level - start,
+		[false] if playtesting else completed.slice(start, stop), flash, optional, advance_in > 0.0, rejected, show_hints)
+	if not playtesting:
+		var targets := _chapter_targets()
+		Paper.chapters(self, chapter, targets.map(func(index: int) -> bool: return index >= 0))
+	if debug_tools and not playtesting:
+		Paper.debug_caption(self, level + 1, boards.size())
+	elif show_notes:
+		Paper.running_head(self, chapter)
+	Paper.editor_button(self, level + 1 if playtesting else 0, show_hints or debug_tools)
+
+
+func _status() -> String:
+	if solved:
+		return "Solved"
+	if tag_picker:
+		return "Choose a terminal color" if draft.tag_stroke() < 0 else "Change this terminal’s color"
+	if selected_stroke >= 0:
+		var tag_tools := _tag_colors().size() if draft.board.has("tag") else 0
+		if draft.board.tools.size() - tag_tools < 2:
+			return "Reverse or remove the selected line" if draft.can_reverse(selected_stroke) else "Remove the selected line"
+		return "Choose a brush to replace the selected line"
+	if not source.is_empty():
+		if _drop_on_ink():
+			return "Crossing lines don’t join. Place the junction in empty space."
+		if _free_target():
+			return "New junction here"
+		if _target().is_empty():
+			match draft.nodes[source].role:
+				Boards.PORT: return "Loose tip · Continue the same kind of line"
+				Boards.JUNCTION: return "Junction · Lines can meet here"
+		if draft.board.get("directed", false) and P.matter(brush):
+			return "The arrow points from start to end"
+		return "Choose an end or empty space" if draft.can_place() else "Choose where the stroke ends"
+	if not feedback.is_empty():
+		return feedback
+	var tag: Array = draft.board.get("tag", [])
+	if not tag.is_empty() and draft.can_attach(tag[0]):
+		return "Tap the + next to the terminal to choose its color"
+	if draft.can_place():
+		return "Start at an open point. End in empty space to place a junction."
+	if level <= 2:
+		return "Drag between open points, or tap the start and end"
+	return ""
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.keycode == KEY_F2 and event.pressed and not event.echo:
+		if is_instance_valid(editor) and editor.visible:
+			_close_editor()
+		else:
+			_open_editor()
+		get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(editor) and editor.visible:
+		return
+	if event is InputEventScreenTouch:
+		if event.canceled and event.index == finger:
+			_cancel()
+		elif event.pressed:
+			_press(event.position, event.index)
+		else:
+			_release(event.position, event.index)
+	elif event is InputEventScreenDrag and event.index == finger:
+		_move(event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press(event.position, MOUSE)
+		else:
+			_release(event.position, MOUSE)
+	elif event is InputEventMouseMotion and finger in [IDLE, MOUSE]:
+		_move(event.position)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_Z: _undo()
+			KEY_R: _start(draft.board)
+			KEY_SPACE, KEY_ENTER: _submit()
+			KEY_ESCAPE: _cancel()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_cancel()
+
+
+func _press(at: Vector2, id: int) -> void:
+	if finger != IDLE:
+		return
+	if Paper.EDITOR.has_point(at):
+		_open_editor()
+		return
+	if debug_tools and not playtesting and Paper.DEBUG_SKIP.has_point(at):
+		if level + 1 < boards.size():
+			_open(level + 1)
+		return
+	if Paper.UNDO.has_point(at):
+		_undo()
+		return
+	if Paper.CHECK.has_point(at):
+		_submit()
+		return
+	if not playtesting and _select_board(at):
+		return
+	if solved:
+		return
+	var tag: Array = draft.board.get("tag", [])
+	var start := draft.nearest(at, SNAP)
+	var taps_tag: bool = not tag.is_empty() and (start == tag[0]
+		or at.distance_to(draft.nodes[tag[0]].at + Paper.TAG_BADGE) < 15.0)
+	if tag_picker:
+		var colors := _tag_colors()
+		for i in colors.size():
+			if Paper.tag_rect(draft.nodes[tag[0]].at, i, colors.size()).has_point(at):
+				_assign_tag(colors[i])
+				return
+		tag_picker = false
+		queue_redraw()
+		if taps_tag:
+			return
+	if selected_stroke >= 0 and _stroke_action(at):
+		return
+	for i in draft.board.tools.size():
+		if Paper.tool_rect(i, draft.board.tools.size()).has_point(at):
+			brush = draft.board.tools[i]
+			tag_shortcut = not tag.is_empty() and brush in P.COLORED_QUARKS
+			if tag_shortcut:
+				_cancel()
+			elif selected_stroke >= 0 and draft.replace(selected_stroke, brush):
+				_clear_feedback()
+			queue_redraw()
+			return
+	if taps_tag:
+		_open_tag()
+		return
+	if not Paper.FIELD.has_point(at):
+		_cancel()
+		return
+	if not tag_shortcut and (aiming or draft.can_attach(start)):
+		selected_stroke = -1
+		finger = id
+		press_at = at
+		if not aiming:
+			source = start
+		_move(at)
+	elif start.is_empty():
+		var hit := draft.editable_stroke_at(at, 20.0)
+		if hit >= 0 and hit == draft.tag_stroke():
+			_open_tag()
+		else:
+			selected_stroke = hit if selected_stroke != hit else -1
+			edit_at = at
+			queue_redraw()
+	else:
+		_cancel()
+
+
+func _stroke_action(at: Vector2) -> bool:
+	var reversible := draft.can_reverse(selected_stroke)
+	if Paper.stroke_action_rect(edit_at, 0, reversible).has_point(at):
+		if draft.remove(selected_stroke):
+			_clear_feedback()
+		_cancel()
+		return true
+	if reversible and Paper.stroke_action_rect(edit_at, 1, true).has_point(at):
+		if draft.replace(selected_stroke, draft.strokes[selected_stroke][2], true):
+			_clear_feedback()
+		queue_redraw()
+		return true
+	return false
+
+
+func _open_tag() -> void:
+	_cancel()
+	if tag_shortcut:
+		_assign_tag(brush)
+	else:
+		tag_picker = true
+	queue_redraw()
+
+
+func _tag_colors() -> Array:
+	return draft.board.tools.filter(func(kind: String) -> bool: return kind in P.COLORED_QUARKS)
+
+
+func _assign_tag(kind: String) -> void:
+	if draft.set_tag(kind):
+		_clear_feedback()
+	if tag_shortcut:
+		brush = draft.board.brush
+	tag_shortcut = false
+	_cancel()
+
+
+func _unlocked(index: int) -> bool:
+	var previous := index - 1
+	while previous >= 0 and boards[previous].get("optional", false):
+		previous -= 1
+	return previous < 0 or completed[index] or completed[previous]
+
+
+func _next_required() -> int:
+	var next := level + 1
+	while next < boards.size() and boards[next].get("optional", false):
+		next += 1
+	return next
+
+
+func _chapter_targets() -> Array[int]:
+	var targets: Array[int] = []
+	for chapter in chapter_starts.size() - 1:
+		if debug_tools:
+			targets.append(chapter_starts[chapter])
+			continue
+		var target := -1
+		for i in range(chapter_starts[chapter], chapter_starts[chapter + 1]):
+			if not _unlocked(i):
+				continue
+			if target < 0:
+				target = i
+			if not completed[i] and not boards[i].get("optional", false):
+				target = i
+				break
+		targets.append(target)
+	return targets
+
+
+func _select_board(at: Vector2) -> bool:
+	var chapter: int = draft.board.chapter
+	var start := chapter_starts[chapter]
+	var size := chapter_starts[chapter + 1] - start
+	for i in size:
+		if Paper.step_rect(i, size).has_point(at):
+			var index := start + i
+			if _unlocked(index) and (index != level or solved):
+				_open(index)
+			return true
+	var targets := _chapter_targets()
+	for i in targets.size():
+		if Paper.chapter_rect(i).has_point(at):
+			if targets[i] >= 0 and i != chapter:
+				_open(targets[i])
+			return true
+	return false
+
+
+func _move(at: Vector2) -> void:
+	pointer = at
+	var nearest := draft.nearest(at, SNAP)
+	hover = nearest if not solved and draft.can_attach(nearest) else ""
+	queue_redraw()
+
+
+func _target() -> String:
+	var near := draft.nearest(pointer, SNAP)
+	return near if draft.can_join(source, near) else ""
+
+
+func _free_target() -> bool:
+	return (draft.can_place() and Paper.FIELD.grow(-18).has_point(pointer)
+		and draft.nearest(pointer, SNAP).is_empty())
+
+
+func _drop_on_ink() -> bool:
+	return _free_target() and draft.over_ink(pointer)
+
+
+func _release(at: Vector2, id: int) -> void:
+	if finger != id:
+		return
+	_move(at)
+	if not aiming and press_at.distance_to(at) < TAP:
+		aiming = true
+		finger = IDLE
+		return
+	if Paper.FIELD.has_point(at):
+		var target := _target()
+		var added := false
+		if not target.is_empty():
+			added = draft.add(source, target, brush)
+		elif _free_target():
+			if _drop_on_ink():
+				_clear_feedback()
+				feedback = "Place the junction in empty space. Crossing lines don’t join."
+			else:
+				added = draft.add(source, "", brush, at)
+		if added:
+			_clear_feedback()
+	_cancel()
+
+
+func _cancel() -> void:
+	finger = IDLE
+	source = ""
+	hover = ""
+	aiming = false
+	tag_picker = false
+	selected_stroke = -1
+	queue_redraw()
+
+
+func _undo() -> void:
+	_cancel()
+	if draft.undo():
+		solved = false
+		advance_in = 0.0
+		replay = null
+		comparison.clear()
+		_clear_feedback()
+
+
+func _clear_feedback() -> void:
+	flash = 0.0
+	rejected = false
+	feedback = ""
+	pieces.clear()
+	unfinished.clear()
+	conflict = {}
+
+
+func _checkable() -> bool:
+	return draft.analysis.connected or not draft.strokes.is_empty()
+
+
+func _mismatch_note() -> String:
+	if not draft.board.has("species"):
+		var roles: Array = draft.analysis.mismatches.map(func(id: String) -> String: return draft.nodes[id].role)
+		if roles.all(func(role: String) -> bool: return role == Boards.PORT):
+			return "At a loose tip, keep the same kind of line."
+		if roles.all(func(role: String) -> bool: return role == Boards.JUNCTION):
+			return "A junction needs one wave and two matching solid lines."
+	return "Check the line type and direction at the marked points."
+
+
+func _submit() -> void:
+	if finger != IDLE or not _checkable():
+		return
+	if solved:
+		if replay != null:
+			_finish_replay()
+		return
+	_cancel()
+	_clear_feedback()
+	flash = 1.0
+	if not draft.analysis.valid:
+		rejected = true
+		if not draft.analysis.connected:
+			pieces = draft.analysis.components.duplicate()
+			feedback = "%d separate pieces. Make one connected diagram." % pieces.size()
+		elif not draft.analysis.mismatches.is_empty():
+			feedback = _mismatch_note()
+		elif not draft.analysis.incomplete.is_empty():
+			unfinished.assign(draft.analysis.incomplete)
+			feedback = "Finish the open connections at the marked points."
+		else:
+			conflict = draft.conflict_region()
+			if conflict.get("color_only", false):
+				feedback = "The marked points need different colors on the same line."
+			elif not conflict.is_empty():
+				feedback = "The marked points disagree on what can travel between them."
+			else:
+				feedback = "The pieces connect, but the lines don’t form a valid interaction."
+		return
+	solved = true
+	replay = Replay.new(draft)
+	comparison = draft.companion()
+	replay_elapsed = 0.0
+	if playtesting:
+		return
+	if _next_required() < completed.size():
+		advance_in = _play_time()
+	completed[level] = true
+	_save_progress()
+
+
+func _play_time() -> float:
+	return replay.play_time + (COMPARE_TIME if not comparison.is_empty() else 0.0)
+
+
+func _finish_replay() -> void:
+	replay = null
+	comparison.clear()
+	if advance_in > 0.0:
+		_open(_next_required())
+	else:
+		queue_redraw()
+
+
+func _open_editor() -> void:
+	if not is_instance_valid(editor):
+		editor = LevelEditor.new()
+		add_child(editor)
+		editor.configure(boards)
+		editor.closed.connect(_close_editor)
+		editor.test_requested.connect(_playtest)
+	if campaign.is_empty():
+		campaign = {"level": level, "draft": draft, "brush": brush, "solved": solved,
+			"flash": flash, "advance": advance_in, "replay": replay, "replay_elapsed": replay_elapsed,
+			"unfinished": unfinished.duplicate(), "comparison": comparison.duplicate(),
+			"feedback": feedback, "pieces": pieces.duplicate(), "tag_shortcut": tag_shortcut, "conflict": conflict,
+			"rejected": rejected, "figure": figure}
+		editor.open_campaign_level(boards[level].id, level)
+	advance_in = 0.0
+	_cancel()
+	editor.show()
+	Input.emulate_mouse_from_touch = true
+
+
+func _playtest(index: int, board: Dictionary) -> void:
+	editor.hide()
+	Input.emulate_mouse_from_touch = false
+	playtesting = true
+	level = index
+	_start(board)
+
+
+func _close_editor() -> void:
+	editor.hide()
+	Input.emulate_mouse_from_touch = false
+	playtesting = false
+	level = campaign.level
+	draft = campaign.draft
+	brush = campaign.brush
+	solved = campaign.solved
+	flash = campaign.flash
+	advance_in = campaign.advance
+	replay = campaign.replay
+	replay_elapsed = campaign.replay_elapsed
+	comparison = campaign.comparison
+	unfinished.assign(campaign.unfinished)
+	feedback = campaign.feedback
+	pieces = campaign.pieces
+	tag_shortcut = campaign.tag_shortcut
+	conflict = campaign.conflict
+	rejected = campaign.rejected
+	figure = campaign.figure
+	campaign.clear()
+	_cancel()

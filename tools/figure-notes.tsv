@@ -1,0 +1,68 @@
+# Board ID | relevant Lagrangian | caption in LaTeX
+o-solid-continuation | electron | A free electron propagates between two external states. Its straight line represents the fermion propagator.
+o-wave-continuation | photon | A photon is the quantum of the electromagnetic field. A wavy line represents its propagation.
+o-photon | qed | A charged fermion can emit or absorb a photon at an electromagnetic vertex. The same coupling describes both processes.
+o-turn | qed | Rotating a drawing leaves the interaction unchanged. A vertex records which fields meet, not the direction of a trajectory.
+o-electron | qed | An electromagnetic vertex transfers energy and momentum between light and matter without changing the fermion species.
+o-bridge | qed | In electromagnetic scattering, the exchange appears as an internal line. It is not a photon detected outside the interaction.
+o-solid | qed | Photons can scatter from a charged particle. The diagram represents one contribution, not the whole scattering amplitude.
+o-p1 | qed | Two electromagnetic vertices contribute to photon scattering from charged matter. The line between them is internal.
+o-place | qed | Charged particles can interact without touching. An internal exchange contributes to the amplitude between their external states.
+o-second-dot | qed | An exchange diagram links separate charged-particle lines. Each vertex is an interaction, not a measured point in space.
+o-p2 | qed | More than one electromagnetic exchange can occur in a single diagram. Every extra vertex contributes another factor of the coupling.
+o-loop | qed | Photons can scatter through a closed charged-fermion loop. The loop contributes even though no fermion is detected outside it.
+o-loop-rail | qed | A fermion loop can sit inside a larger electromagnetic process. Its internal momenta are integrated over in the amplitude.
+o-p3 | qed | In light-by-light scattering all four external particles can be photons, even though the loop carries electric charge.
+a-arrow | electron | A fermion arrow follows fermion-number flow. For a positron it points opposite the direction used for the external motion.
+a-repair | qed | An electron and a positron are opposite in charge, but both couple to the same electromagnetic field $A_mu$.
+a-pair | qed | A photon vertex can describe a fermion and antifermion meeting. External kinematics determine whether the process is possible.
+a-flip | qed | Scattering can be accompanied by radiation. An external photon is distinguished from the exchanges inside the diagram.
+a-diagonals | qed | Reconnecting identical external fermions can give a different contribution to the same scattering amplitude.
+a-bridge | qed | Pair creation and annihilation use the same electromagnetic coupling as emission. The external states distinguish the processes.
+a-crossed | qed | An apparent crossing is not itself an interaction. Only lines that share a vertex contribute a local coupling.
+a-electron-pair | qed | Annihilation and creation of a charged pair are related by reversing which particles are incoming and outgoing.
+a-p1 | qed | Pairing the external states depends on fermion-number flow. The drawing is not a literal picture of particles retracing their steps.
+a-p2 | qed | A charged line can participate at several electromagnetic vertices. The diagram sums over the unobserved intermediate states.
+a-p3 | qed | At tree level, charged-particle scattering may have more than one routing. Physically allowed contributions add as amplitudes.
+w-muon | qed | The electron $e$ and muon $\mu$ have the same electric charge but different masses. Both scatter electromagnetically.
+w-dashed | neutrino | A neutrino is electrically neutral. Here its free propagation is shown in the approximation that its mass is negligible.
+w-first-dash | weak | In a weak process, charged leptons and neutrinos have distinct external states. A neutrino is not a dashed electron.
+w-swap | weak | A weak current can connect charged and neutral members of a lepton family. The gauge interaction conserves total electric charge.
+w-split | charged | Muon decay produces an electron and two neutrinos. One of the outgoing neutral leptons is an antineutrino.
+w-charged-rails | ew | Muons and electrons can scatter elastically. At low energies electromagnetic exchange usually dominates the weak contribution.
+w-neutral | ew | An electrically neutral neutrino can scatter from an electron. It does not couple directly to a photon at tree level.
+w-p1 | weak | A weak scattering process can change which lepton is observed on each line, while conserving electric charge overall.
+w-sideways | weak | A neutral-current vertex leaves the lepton species unchanged. This is distinct from the charged-current interaction.
+w-p2 | ew | A neutrino, electron and muon can participate in the same process. Their electric and weak charges determine the allowed exchanges.
+w-photon | ew_gauge | A lepton decay can be accompanied by radiation. Several diagrams can contribute to the same radiative final state.
+w-radiate | ew_gauge | The weak gauge bosons themselves take part in gauge interactions. Radiation is not limited to external charged matter.
+w-radiation-choice | ew_gauge | A process with several gauge lines is still built from local terms. Its different emission diagrams contribute to one amplitude.
+w-p3 | ew_gauge | Radiative muon decay has an additional photon in its final state. A single observed final state need not have one unique diagram.
+s-bridge | qcd | Quarks interact through the color field. The gluon carries color information between the lines in a partonic scattering diagram.
+s-fork | yang_mills | Gluons carry the charge of their own gauge field. The strong interaction therefore includes vertices containing only gluons.
+s-four | yang_mills | Expanding the field-strength term produces both cubic and quartic gluon couplings in quantum chromodynamics.
+s-capacities | yang_mills | A strong-interaction diagram can combine three-gluon and four-gluon vertices. Their two couplings come from the same field strength.
+s-rail | qcd | A quark can scatter from a gluon. Both types of line carry color and participate in the strong interaction.
+s-p1 | qcd | Quarks exchange momentum with gluons. An internal quark line is integrated over rather than observed as a free particle.
+s-p2 | yang_mills | Several external gluons can be connected by a tree of gauge interactions. Different trees can contribute to the same process.
+s-mixed | mixed | A quark has both electric charge and color. A lepton carries no color, so it has no direct gluon coupling.
+s-branch | mixed | Electromagnetic production of a quark pair can be followed by gluon radiation and further strong interactions.
+s-p3 | mixed | In electron--positron annihilation, colored radiation can dress the quark pair. Partons are a description of the short-distance process.
+c-swap | qcd | Red, green and blue are names for color states, not visible colors. The strong interaction can transfer color between quarks.
+c-choose | qcd | A color-flow line represents how a gauge interaction changes the color state of a quark. Overall color is conserved.
+c-p1 | qcd | Color and anticolor flow are complementary. Reversing an arrow changes which of the two labels travels in that direction.
+c-pass | qcd | Color can be transferred through successive interactions. The color on an internal segment must be consistent at both ends.
+c-tag | mixed | A photon carries no color. An electromagnetic vertex preserves color along a quark line, or creates a matching color and anticolor pair.
+c-retag | qcd | Unlike a photon, a gluon can change a quark's color. A color-flow representation keeps track of both labels.
+c-p2 | mixed | The color state is correlated across electromagnetic pair production and subsequent strong radiation. The photon itself is colorless.
+c-fork-example | yang_mills | Gluon self-interactions are possible because the color charges belong to a non-Abelian gauge group, $\mathrm{SU}(3)$.
+c-fork | yang_mills | Color and anticolor labels must balance across a gluon vertex. The curls represent a bookkeeping basis for the gauge field.
+c-backward | mixed | The two labels on a gluon represent opposite color flows. An arrow is part of that notation, not its physical velocity.
+c-p3 | yang_mills | Multiple gluon vertices can transport color through a whole tree. Their color factors contribute to the scattering amplitude.
+f-strands | quark_free | Up and charm are different flavors with the same electric charge. The strand marks distinguish their generations in this drawing.
+f-dots | quark_free | Charm and strange belong to the second generation but have different charges and masses. Flavor is independent of color.
+f-pilot | flavor | A charged weak current can change quark flavor. The matrix $V_{ij}$ weights transitions between up- and down-type quarks.
+f-p1 | qcd | Gluon interactions act on color and leave quark flavor unchanged. Two quarks can share a flavor while having different colors.
+f-p2 | flavor | The ordinary up and down quarks participate in charged weak transitions. The associated lepton current also couples to the weak field.
+f-p3 | flavor | Quark mixing allows weak transitions between generations. The coupling strengths are not all equal.
+f-bottom | flavor | Weak currents can connect quarks from different generations. The quark flavors and the lepton transition are separate observations.
