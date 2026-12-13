@@ -1,29 +1,26 @@
 # Board ID | relevant Lagrangian | caption in LaTeX
 o-solid-continuation | electron | A free electron propagates between two external states. Its straight line represents the fermion propagator.
 o-wave-continuation | photon | A photon is the quantum of the electromagnetic field. A wavy line represents its propagation.
-o-photon | qed | A charged fermion can emit or absorb a photon at an electromagnetic vertex. The same coupling describes both processes.
-o-turn | qed | Rotating a drawing leaves the interaction unchanged. A vertex records which fields meet, not the direction of a trajectory.
-o-electron | qed | An electromagnetic vertex transfers energy and momentum between light and matter without changing the fermion species.
-o-bridge | qed | In electromagnetic scattering, the exchange appears as an internal line. It is not a photon detected outside the interaction.
-o-solid | qed | Photons can scatter from a charged particle. The diagram represents one contribution, not the whole scattering amplitude.
-o-p1 | qed | Two electromagnetic vertices contribute to photon scattering from charged matter. The line between them is internal.
-o-place | qed | Charged particles can interact without touching. An internal exchange contributes to the amplitude between their external states.
-o-second-dot | qed | An exchange diagram links separate charged-particle lines. Each vertex is an interaction, not a measured point in space.
-o-p2 | qed | More than one electromagnetic exchange can occur in a single diagram. Every extra vertex contributes another factor of the coupling.
-o-loop | qed | Photons can scatter through a closed charged-fermion loop. The loop contributes even though no fermion is detected outside it.
-o-loop-rail | qed | A fermion loop can sit inside a larger electromagnetic process. Its internal momenta are integrated over in the amplitude.
-o-p3 | qed | In light-by-light scattering all four external particles can be photons, even though the loop carries electric charge.
+o-photon-stub | qed | A photon couples to a charged fermion at a vertex. Two fermion legs and one photon leg meet there.
+o-corner | qed | The orientation of an electromagnetic vertex on the page does not change the fields that meet there.
+o-emission | qed | The same electromagnetic vertex describes emission and absorption. Whether a process occurs depends on its external states.
+o-annihilation | qed | A fermion and antifermion can annihilate into a virtual photon, which can produce a charged pair.
+o-staircase | qed | A charged line can meet several photons at successive vertices. Each vertex contributes a factor of the electromagnetic coupling.
+o-box | qed | Four external photons can interact through a closed charged-fermion loop, even when no charged particle is observed.
+o-five-vertex | qed | An internal photon can connect two points of a charged loop. The internal momenta are integrated over.
+o-diamond | qed | A fermion loop and a photon exchanged within it can contribute to the photon propagator.
+o-three-rings | qed | A diagram can have several charged loops linked by photons. The contribution sums over their unobserved momenta.
+o-arc | qed | A photon and a fermion can connect the same two vertices. Together they give a correction to fermion propagation.
+o-nested | qed | Two charged loops can interact by exchanging photons. Each vertex still uses the same electromagnetic coupling.
 a-arrow | electron | A fermion arrow follows fermion-number flow. For a positron it points opposite the direction used for the external motion.
-a-repair | qed | An electron and a positron are opposite in charge, but both couple to the same electromagnetic field $A_mu$.
-a-pair | qed | A photon vertex can describe a fermion and antifermion meeting. External kinematics determine whether the process is possible.
-a-flip | qed | Scattering can be accompanied by radiation. An external photon is distinguished from the exchanges inside the diagram.
-a-diagonals | qed | Reconnecting identical external fermions can give a different contribution to the same scattering amplitude.
-a-bridge | qed | Pair creation and annihilation use the same electromagnetic coupling as emission. The external states distinguish the processes.
-a-crossed | qed | An apparent crossing is not itself an interaction. Only lines that share a vertex contribute a local coupling.
-a-electron-pair | qed | Annihilation and creation of a charged pair are related by reversing which particles are incoming and outgoing.
-a-p1 | qed | Pairing the external states depends on fermion-number flow. The drawing is not a literal picture of particles retracing their steps.
-a-p2 | qed | A charged line can participate at several electromagnetic vertices. The diagram sums over the unobserved intermediate states.
-a-p3 | qed | At tree level, charged-particle scattering may have more than one routing. Physically allowed contributions add as amplitudes.
+a-opposite-pair | qed | The arrows follow charge flow at both vertices. An electron and a positron can exchange a virtual photon.
+a-exchange | qed | Opposite fermion arrows distinguish particle from antiparticle on the two sides of a photon exchange.
+a-three-rails | qed | A charged line can take part in more than one exchange. Each vertex carries the same electromagnetic coupling.
+a-fold | qed | One continuous fermion line can turn back across the page as it passes successive photon vertices.
+a-mirror | qed | Reversing the fermion arrows changes the charge flow. The photon still couples to the same electromagnetic current.
+a-ring | qed | A closed fermion loop can be connected to external charged lines by several internal photons.
+a-weave | qed | In a higher-order correction, virtual photons can connect many points along a fermion line.
+a-triangle | qed | Fermion arrows can circulate around a closed loop. A drawing is one contribution to an amplitude, which can cancel in the full sum.
 w-muon | qed | The electron $e$ and muon $\mu$ have the same electric charge but different masses. Both scatter electromagnetically.
 w-dashed | neutrino | A neutrino is electrically neutral. Here its free propagation is shown in the approximation that its mass is negligible.
 w-first-dash | weak | In a weak process, charged leptons and neutrinos have distinct external states. A neutrino is not a dashed electron.

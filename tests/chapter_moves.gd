@@ -6,37 +6,36 @@ const P := preload("res://src/game/particles.gd")
 
 
 static func solutions() -> Dictionary:
-	var right := Vector2(700, 355)
 	return {
-		# Opening
 		"o-solid-continuation": [["lp", "rp"]],
 		"o-wave-continuation": [["lp", "rp"]],
-		"o-photon": [["j", "p"]],
-		"o-turn": [["p", "j"]],
-		"o-electron": [["j", "r", B.SOLID]],
-		"o-bridge": [["upper", "lower"]],
-		"o-solid": [["left", "right", B.SOLID]],
-		"o-place": [["wp", right], ["rtp", "@0", B.SOLID], ["rbp", "@0"]],
-		"o-second-dot": [["rtp", right], ["rbp", "@0"], ["left", "@0", B.WAVE]],
-		"o-loop": [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]],
-		"o-loop-rail": [["upper", "a", B.WAVE], ["a", "b", B.SOLID], ["b", "c"], ["c", "d"], ["d", "a"]],
-		"o-p1": [["lp", "a", B.SOLID], ["b", "rp"]],
-		"o-p2": [["t0", "m0", B.WAVE], ["m1", "b0"]],
-		"o-p3": [["blp", Vector2(406, 462), B.WAVE], ["trp", Vector2(714, 238)],
-			["brp", Vector2(714, 462)], ["a", "@1", B.SOLID], ["@1", "@2"], ["@2", "@0"], ["@0", "a"]],
+		"o-photon-stub": [["j", "p"]],
+		"o-corner": [["j", "b", B.SOLID]],
+		"o-emission": [["j", "p"]],
+		"o-annihilation": [["tl", "a"], ["bl", "a"], ["tr", "b"], ["br", "b"]],
+		"o-staircase": [["a", "pa"], ["b", "pb"], ["c", "pc"], ["d", "e", B.SOLID]],
+		"o-box": [["a", "b"], ["d", "c"], ["b", "rt", B.WAVE], ["c", "rb"]],
+		"o-five-vertex": [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"], ["e", "a"], ["c", "e", B.WAVE]],
+		"o-diamond": [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"], ["b", "d", B.WAVE]],
+		"o-three-rings": [["l", "ll"], ["lt", "ul"], ["lr", "lb"], ["ut", "ub"], ["ur", "rl"], ["rr", "r"]],
+		"o-arc": [["a", "b"]],
+		"o-nested": [["il", "it"], ["it", "ir"], ["ir", "ib"], ["ib", "il"],
+			["l", "ol", B.WAVE], ["ot", "it"], ["ob", "ib"], ["or", "r"]],
 		# Antiparticles and Crossing
 		"a-arrow": [["lp", "rp"]],
-		"a-repair": [["brp", "b", B.SOLID]],
-		"a-pair": [["tlp", "a", B.SOLID], ["a", "blp"]],
-		"a-flip": [["tlp", "a", B.SOLID], ["blp", "b"], ["a", "b", B.WAVE], ["c", "pp"]],
-		"a-diagonals": [["tlp", "b"], ["a", "blp"]],
-		"a-bridge": [["a", "b", B.SOLID]],
-		"a-crossed": [["a", "trp", B.WAVE]],
-		"a-electron-pair": [["blp", "b", B.WAVE], ["brp", "b", B.SOLID]],
-		"a-p1": [["a", "b", B.SOLID]],
-		"a-p2": [["a", "b", B.SOLID], ["b", "c"]],
-		"a-p3": [["tlp", Vector2(557, 233)], ["@0", "trp"],
-			["brp", Vector2(557, 467)], ["@2", "blp"], ["@0", "@2", B.WAVE]],
+		"a-opposite-pair": [["a", "tl"], ["tr", "b"]],
+		"a-exchange": [["tlp", "a"], ["a", "trp"], ["brp", "b"], ["b", "blp"]],
+		"a-three-rails": [["a", "b"], ["c", "d"]],
+		"a-fold": [["tl", "a"], ["a", "b"], ["b", "c"], ["c", "bl"]],
+		"a-mirror": [["tr", "a"], ["a", "b"], ["b", "c"], ["c", "br"], ["ml", "b", B.WAVE]],
+		"a-ring": [["li", "lt"], ["lt", "lm"], ["lm", "lb"], ["lb", "lo"],
+			["ri", "rb"], ["rb", "rm"], ["rm", "rt"], ["rt", "ro"],
+			["t", "ul"], ["ul", "dl"], ["dl", "b"], ["b", "dr"], ["dr", "ur"], ["ur", "t"],
+			["lp", "lm", B.WAVE], ["rm", "rp"], ["lt", "ul"], ["lb", "dl"], ["rt", "ur"], ["rb", "dr"]],
+		"a-weave": _strand(["l", "a", "b", "h", "d", "f", "g", "m", "i", "j", "c", "e",
+			"k", "t", "v", "o", "q", "p", "n", "s", "z", "u", "r", "out"]),
+		"a-triangle": [["b", "c"], ["c", "e"], ["e", "b"], ["d", "f"], ["f", "g"], ["g", "l"],
+			["a", "b", B.WAVE], ["c", "d"], ["e", "g"]],
 		# Weak and Mixed Forces
 		"w-muon": [["lower", "lowerrp", B.SOLID], ["upper", "lower", B.WAVE]],
 		"w-dashed": [["lp", "rp", P.DASH]],
@@ -90,6 +89,13 @@ static func solutions() -> Dictionary:
 	}
 
 
+static func _strand(ids: Array) -> Array:
+	var moves := []
+	for i in range(ids.size() - 1):
+		moves.append([ids[i], ids[i + 1]])
+	return moves
+
+
 static func practice_alternatives() -> Dictionary:
 	return {
 		"a-flip": [
@@ -122,4 +128,13 @@ static func practice_alternatives() -> Dictionary:
 		"s-p3": [[["b", Vector2(712, 234)], ["@0", "qtp"], ["b", "qbp"],
 			["@0", Vector2(769, 350), P.CURL], ["@3", "g1p"], ["@3", "g2p"]]],
 		"c-p1": [[["b0", "t0", "rb"]]],
+	}
+
+
+static func retired() -> Dictionary:
+	return {
+		"a-pair": [["tlp", "a", B.SOLID], ["a", "blp"]],
+		"o-bridge": [["upper", "lower"]],
+		"o-loop": [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]],
+		"o-loop-rail": [["upper", "a", B.WAVE], ["a", "b", B.SOLID], ["b", "c"], ["c", "d"], ["d", "a"]],
 	}

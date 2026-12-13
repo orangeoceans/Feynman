@@ -2,6 +2,7 @@ extends RefCounted
 ## Versioned exchange between the game and other level authoring tools.
 
 const Paper := preload("res://src/game/paper.gd")
+const Path := preload("res://src/game/stroke_path.gd")
 const FORMAT := "feynman-levels"
 const VERSION := 1
 const MAX_SIZE := 1048576
@@ -9,7 +10,12 @@ const MAX_LEVELS := 128
 const KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "curl", "nu_e", "nu_m",
 	"quark", "charm", "strange", "up", "down", "bottom", "qr", "qg", "qb", "rg", "gr", "rb", "br", "gb", "bg"]
 const ROLES := ["junction", "terminal", "port"]
-const FLAGS := ["directed", "reject_mismatch", "color", "bundles", "hold_incomplete", "free_four_way", "optional"]
+const FLAGS := ["directed", "reject_mismatch", "color", "bundles", "hold_incomplete",
+	"free_four_way", "optional", "parallel_lines"]
+const RETIRED_OPENING := ["o-photon", "o-turn", "o-electron", "o-bridge", "o-solid", "o-p1", "o-place",
+	"o-second-dot", "o-p2", "o-loop", "o-loop-rail", "o-p3"]
+const RETIRED_ANTIMATTER := ["a-repair", "a-pair", "a-flip", "a-diagonals", "a-bridge", "a-crossed",
+	"a-electron-pair", "a-p1", "a-p2", "a-p3"]
 
 
 static func encode(levels: Array, indent := "", order: Variant = null) -> String:
@@ -21,7 +27,7 @@ static func encode(levels: Array, indent := "", order: Variant = null) -> String
 	var pack := {"format": FORMAT, "version": VERSION, "levels": records}
 	if order != null:
 		pack.order = order
-	return JSON.stringify(pack, indent)
+	return JSON.stringify(pack, indent, true, true)
 
 
 static func decode(raw: String, originals: Array) -> Dictionary:
@@ -37,6 +43,7 @@ static func decode(raw: String, originals: Array) -> Dictionary:
 	var index := {}
 	for base: Dictionary in originals:
 		index[base.id] = base.chapter
+	_migrate_retired(pack, index)
 	var order: Variant = pack.get("order")
 	if pack.has("order") and (not order is Array or order.is_empty() or order.size() > MAX_LEVELS):
 		return {"error": "Level order must contain 1–%d level IDs." % MAX_LEVELS}
@@ -78,6 +85,56 @@ static func decode(raw: String, originals: Array) -> Dictionary:
 	return {"levels": levels, "order": order}
 
 
+static func _migrate_retired(pack: Dictionary, index: Dictionary) -> void:
+	var order: Variant = pack.get("order")
+	if order != null and (not order is Array or order.size() > MAX_LEVELS):
+		return
+	if pack.levels.size() > MAX_LEVELS:
+		return
+	var retired := {}
+	if index.has("o-nested"):
+		for id: String in RETIRED_OPENING:
+			retired[id] = 0
+	if index.has("a-triangle"):
+		for id: String in RETIRED_ANTIMATTER:
+			retired[id] = 1
+	var replacements := {}
+	for board in pack.levels:
+		if board is Dictionary and retired.has(board.get("id")) and board.get("chapter") == retired[board.id]:
+			var id: String = board.id
+			board.id = "draft-" + id.sha256_text().left(16)
+			replacements[id] = board.id
+	if order == null and not replacements.is_empty():
+		order = index.keys()
+		var draft_chapters := {}
+		for id: String in replacements:
+			draft_chapters[replacements[id]] = retired[id]
+		for id: String in replacements:
+			var boundary: int = order.find_custom(func(key: String) -> bool:
+				return index.get(key, draft_chapters.get(key, -1)) > retired[id])
+			if boundary == -1:
+				order.append(replacements[id])
+			else:
+				order.insert(boundary, replacements[id])
+		pack.order = order
+	elif order is Array and order.any(func(id: Variant) -> bool: return retired.has(id)):
+		var kept := ["o-solid-continuation", "o-wave-continuation", "a-arrow"]
+		var inserted := {}
+		var revised := []
+		for id in order:
+			if retired.has(id):
+				var chapter: int = retired[id]
+				if not inserted.has(chapter):
+					revised.append_array(index.keys().filter(func(key: String) -> bool:
+						return index[key] == chapter and key not in kept and key not in order))
+					inserted[chapter] = true
+				if replacements.has(id):
+					revised.append(replacements[id])
+			else:
+				revised.append(id)
+		pack.order = revised
+
+
 static func _draft_id(id: String) -> bool:
 	var suffix := id.trim_prefix("draft-")
 	return id.begins_with("draft-") and suffix.length() == 16 and suffix == suffix.to_lower() \
@@ -110,14 +167,19 @@ static func _validate(board: Dictionary) -> String:
 		return "Expected an array of up to 128 fixed strokes."
 	var pairs := {}
 	for edge in board.fixed:
-		if not edge is Array or edge.size() != 3 or not _pair(nodes, edge[0], edge[1]) \
-				or not edge[2] in KINDS:
+		if not _stroke(nodes, edge):
 			return "Invalid fixed stroke. Check its endpoints and particle."
 		var key := [edge[0], edge[1]]
 		key.sort()
+		if board.get("parallel_lines", false):
+			var rise := Path.bend(edge)
+			key.append(rise if key[0] == edge[0] else -rise)
 		if pairs.has(key):
-			return "Two fixed strokes join the same pair of nodes."
+			return "Two fixed strokes overlap between the same points."
 		pairs[key] = true
+	if board.has("bends") and (not board.bends is Array or board.bends.size() > 128
+			or not board.bends.all(func(edge: Variant) -> bool: return _stroke(nodes, edge) and edge.size() == 4)):
+		return "Invalid curve hints."
 	if not _kinds(board.get("tools")) or board.tools.is_empty() or board.tools.size() > 8 \
 			or not board.get("brush") in board.tools:
 		return "Choose 1–8 distinct brushes and a starting brush from that palette."
@@ -147,6 +209,11 @@ static func _validate(board: Dictionary) -> String:
 
 static func _number(value: Variant) -> bool:
 	return (value is float or value is int) and is_finite(value)
+
+
+static func _stroke(nodes: Dictionary, edge: Variant) -> bool:
+	return (edge is Array and edge.size() in [3, 4] and _pair(nodes, edge[0], edge[1])
+		and edge[2] in KINDS and (edge.size() == 3 or (_number(edge[3]) and absf(edge[3]) <= 500.0)))
 
 
 static func _position(at: Variant) -> bool:

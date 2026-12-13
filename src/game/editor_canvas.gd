@@ -3,6 +3,7 @@ extends Control
 
 const Paper := preload("res://src/game/paper.gd")
 const Notation := preload("res://src/game/notation.gd")
+const Path := preload("res://src/game/stroke_path.gd")
 const ACCENT := Color("#215b9d")
 
 signal pressed(at: Vector2)
@@ -64,10 +65,10 @@ func _draw() -> void:
 	for i in board.fixed.size():
 		var stroke: Array = board.fixed[i]
 		Notation.stroke(self, board.nodes[stroke[0]].at, board.nodes[stroke[1]].at,
-			stroke[2], ACCENT if i == edge else Paper.INK, board, 7.0 if i == edge else 4.5)
+			stroke[2], ACCENT if i == edge else Paper.INK, board, 7.0 if i == edge else 4.5, 8.0, Path.bend(stroke))
 	if board.nodes.has(preview_from):
 		Notation.stroke(self, board.nodes[preview_from].at, preview_to, preview_kind,
-			Color(ACCENT, 0.68), board, 4.5)
+			Color(ACCENT, 0.68), board, 4.5, 8.0, route(preview_from, preview_to, snap, preview_kind))
 	for id: String in board.nodes:
 		var node: Dictionary = board.nodes[id]
 		var at: Vector2 = node.at
@@ -81,3 +82,11 @@ func _draw() -> void:
 			draw_rect(Rect2(at - Vector2.ONE * 7, Vector2.ONE * 14), ink, false, 2.4)
 		else:
 			draw_circle(at, 7, ink, true, -1, true)
+
+
+func route(from: String, to: Vector2, target: String, kind: String) -> float:
+	var authored := Path.authored(board, from, target, kind)
+	if not is_zero_approx(authored):
+		return authored
+	var paths: Array = board.fixed.map(func(stroke: Array) -> PackedVector2Array: return Path.for_edge(board.nodes, stroke))
+	return Path.route(board.nodes[from].at, to, paths, Paper.FIELD.grow(-14.0))

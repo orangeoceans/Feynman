@@ -18,46 +18,9 @@ const Q := P.QUARK
 
 static func all() -> Dictionary:
 	var boards := {}
-	for chapter in [_opening(), _antiparticles(), _weak(), _strong(), _color(), _flavor()]:
+	for chapter in [_weak(), _strong(), _color(), _flavor()]:
 		boards.merge(chapter)
 	return boards
-
-
-static func _opening() -> Dictionary:
-	var ends := B.make([S, F], F)
-	_dots(ends, {"a": [415, 350], "b": [705, 350]})
-	ends.fixed.append(["a", "b", E])
-	_ends(ends, [["l", 164, 245, E], ["r", 956, 245, E],
-		["lpw", 164, 465, F, "a"], ["rpw", 956, 465, F, "b"]])
-
-	var rails := B.make([S, F], F)
-	_rail(rails, "t", 195, [420], E)
-	_rail(rails, "m", 350, [420, 700], E)
-	_rail(rails, "b", 505, [700], E)
-
-	var loop := B.make([S, F], F, 3)
-	loop.hold_incomplete = true
-	_dots(loop, {"a": [435, 275]})
-	_ends(loop, [["tl", 164, 225, F, "a"], ["bl", 164, 475, F],
-		["tr", 956, 225, F], ["br", 956, 475, F]])
-	return {"o-p1": ends, "o-p2": rails, "o-p3": loop}
-
-
-static func _antiparticles() -> Dictionary:
-	var reverse := _board([S, F], [E], [F], true)
-	_dots(reverse, {"a": [552, 237], "b": [552, 463]})
-	_ends(reverse, [["tl", 164, 237, E, "a", true], ["bl", 164, 463, E, "b", false],
-		["tr", 956, 237, F, "a"], ["br", 956, 463, F, "b"]])
-
-	var thread := _board([S, F], [E], [F], true)
-	_dots(thread, {"a": [365, 352], "b": [560, 352], "c": [755, 352]})
-	_ends(thread, [["l", 164, 352, E, "a"], ["r", 956, 352, E, "c"],
-		["in", 164, 172, F, "a"], ["low", 560, 540, F, "b"], ["out", 956, 172, F, "c"]])
-
-	var pair := _board([S, F], [E], [F], true, 2)
-	_ends(pair, [["tl", 164, 233, E, "", true], ["bl", 164, 467, E, "", false],
-		["tr", 956, 233, E, "", false], ["br", 956, 467, E, "", true]])
-	return {"a-p1": reverse, "a-p2": thread, "a-p3": pair}
 
 
 static func _weak() -> Dictionary:

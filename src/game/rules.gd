@@ -5,7 +5,7 @@ const Board := preload("res://src/game/boards.gd")
 const MAX_DEGREE := {Board.TERMINAL: 1, Board.PORT: 2, Board.JUNCTION: 3}
 
 
-static func inspect(nodes: Dictionary, edges: Array) -> Dictionary:
+static func inspect(nodes: Dictionary, edges: Array, parallel := false) -> Dictionary:
 	var links := {}
 	var order := {}
 	for id in nodes:
@@ -23,15 +23,15 @@ static func inspect(nodes: Dictionary, edges: Array) -> Dictionary:
 		]:
 			well_formed = false
 			continue
-		var pair := Vector2i(mini(order[a], order[b]), maxi(order[a], order[b]))
-		if pairs.has(pair):
+		var pair := [mini(order[a], order[b]), maxi(order[a], order[b])]
+		if not parallel and pairs.has(pair):
 			well_formed = false
 		pairs[pair] = true
 		links[a].append(i)
 		links[b].append(i)
 
 	var styles := edges.map(func(edge: Array) -> String: return edge[2])
-	var conflicts := _resolve_solids(links, edges, styles)
+	var conflicts := _resolve_solids(nodes, links, edges, styles)
 	var valid := well_formed and conflicts.is_empty() and not nodes.is_empty()
 	var mismatches: Array[String] = []
 	var incomplete: Array[String] = []
@@ -61,7 +61,7 @@ static func inspect(nodes: Dictionary, edges: Array) -> Dictionary:
 
 # A continuous solid strand inherits the family of its labeled ends. A closed
 # internal loop has no labeled end and needs no family.
-static func _resolve_solids(links: Dictionary, edges: Array, styles: Array) -> Dictionary:
+static func _resolve_solids(nodes: Dictionary, links: Dictionary, edges: Array, styles: Array) -> Dictionary:
 	var seen := {}
 	var conflicts := {}
 	for i in edges.size():
@@ -75,14 +75,18 @@ static func _resolve_solids(links: Dictionary, edges: Array, styles: Array) -> D
 		while j < pending.size():
 			var index: int = pending[j]
 			var edge: Array = edges[index]
-			if edge[2] in [Board.CIRCLE, Board.TRIANGLE]:
-				mixed = mixed or (family != Board.SOLID and edge[2] != family)
-				family = edge[2]
+			var kinds := [edge[2]]
 			for id in [edge[0], edge[1]]:
+				if nodes.has(id) and nodes[id].role == Board.TERMINAL:
+					kinds.append(nodes[id].kind)
 				for neighbor in links.get(id, []):
 					if not seen.has(neighbor) and styles[neighbor] != Board.WAVE:
 						seen[neighbor] = true
 						pending.append(neighbor)
+			for kind: String in kinds:
+				if kind in [Board.CIRCLE, Board.TRIANGLE]:
+					mixed = mixed or (family != Board.SOLID and kind != family)
+					family = kind
 			j += 1
 		for index in pending:
 			if mixed:

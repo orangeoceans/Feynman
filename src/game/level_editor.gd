@@ -5,6 +5,8 @@ const Pack := preload("res://src/game/level_pack.gd")
 const Canvas := preload("res://src/game/editor_canvas.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Ink := preload("res://src/game/editor_theme.gd")
+const Path := preload("res://src/game/stroke_path.gd")
+const P := preload("res://src/game/particles.gd")
 const CHAPTERS := ["Opening", "Antiparticles", "Weak", "Strong", "Color", "Generations"]
 const PATH := "user://level-drafts.json"
 const SELECT := 0
@@ -213,6 +215,7 @@ func _insert_level(offset: int) -> void:
 	new_level.merge({"id": id, "nodes": {}, "fixed": [], "guide": []}, true)
 	new_level.erase("tag")
 	new_level.erase("place_hint")
+	new_level.erase("bends")
 	edits[id] = new_level
 	order.insert(at, id)
 	_rebuild_picker()
@@ -401,11 +404,12 @@ func _press(at: Vector2) -> void:
 		if node.is_empty():
 			var distance := minf(26.0, 14.0 / canvas._scale())
 			for i in board.fixed.size():
-				var stroke: Array = board.fixed[i]
-				var point := Geometry2D.get_closest_point_to_segment(at, board.nodes[stroke[0]].at, board.nodes[stroke[1]].at)
-				if at.distance_to(point) < distance:
-					distance = at.distance_to(point)
-					nearby = i
+				var path := Path.for_edge(board.nodes, board.fixed[i])
+				for j in range(1, path.size()):
+					var point := Geometry2D.get_closest_point_to_segment(at, path[j - 1], path[j])
+					if at.distance_to(point) < distance:
+						distance = at.distance_to(point)
+						nearby = i
 		_select(node, nearby)
 		drag_before = board.duplicate(true) if not node.is_empty() else {}
 		if not drag_before.is_empty():
@@ -416,8 +420,10 @@ func _connect_node(node: String) -> void:
 	if selected.is_empty() or selected == node:
 		_select(node if selected.is_empty() else "", -1)
 		return
+	var kind: String = Pack.KINDS[tool_kind]
 	for stroke: Array in board.fixed:
-		if selected in [stroke[0], stroke[1]] and node in [stroke[0], stroke[1]]:
+		if selected in [stroke[0], stroke[1]] and node in [stroke[0], stroke[1]] and (
+				not board.get("parallel_lines", false) or P.matter(stroke[2]) == P.matter(kind)):
 			message.text = "Those nodes already share a stroke."
 			_select("", -1)
 			return
@@ -425,7 +431,11 @@ func _connect_node(node: String) -> void:
 		message.text = "This board already has 128 fixed strokes."
 		return
 	var before := board.duplicate(true)
-	board.fixed.append([selected, node, Pack.KINDS[tool_kind]])
+	var stroke := [selected, node, kind]
+	var rise := canvas.route(selected, board.nodes[node].at, node, kind)
+	if not is_zero_approx(rise):
+		stroke.append(rise)
+	board.fixed.append(stroke)
 	selected = ""
 	edge = board.fixed.size() - 1
 	_record(before)
@@ -544,7 +554,8 @@ func _reverse_edge() -> void:
 		return
 	var before := board.duplicate(true)
 	var stroke: Array = board.fixed[edge]
-	board.fixed[edge] = [stroke[1], stroke[0], stroke[2]]
+	board.fixed[edge] = [stroke[1], stroke[0], stroke[2], -Path.bend(stroke)] if stroke.size() > 3 \
+		else [stroke[1], stroke[0], stroke[2]]
 	_record(before)
 
 
@@ -555,6 +566,8 @@ func _erase() -> void:
 	elif not selected.is_empty():
 		board.nodes.erase(selected)
 		board.fixed = board.fixed.filter(func(stroke: Array): return selected not in stroke.slice(0, 2))
+		if board.has("bends"):
+			board.bends = board.bends.filter(func(stroke: Array): return selected not in stroke.slice(0, 2))
 		if selected in board.guide:
 			board.guide = []
 		if selected in board.get("tag", []):

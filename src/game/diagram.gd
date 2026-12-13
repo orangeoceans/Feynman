@@ -6,12 +6,14 @@ const Rules := preload("res://src/game/rules.gd")
 const ChapterRules := preload("res://src/game/chapter_rules.gd")
 const P := preload("res://src/game/particles.gd")
 const Notation := preload("res://src/game/notation.gd")
+const Path := preload("res://src/game/stroke_path.gd")
 
 var board: Dictionary
 var nodes: Dictionary
 var strokes: Array = []
 var edges: Array
 var analysis: Dictionary
+var centerlines: Array[PackedVector2Array]
 var _history: Array = []
 
 
@@ -23,7 +25,11 @@ func _init(data: Dictionary) -> void:
 
 func _refresh() -> void:
 	edges = board.fixed + strokes
-	analysis = ChapterRules.inspect(board, nodes, edges) if board.has("species") else Rules.inspect(nodes, edges)
+	analysis = (ChapterRules.inspect(board, nodes, edges) if board.has("species")
+		else Rules.inspect(nodes, edges, board.get("parallel_lines", false)))
+	centerlines.clear()
+	for edge: Array in edges:
+		centerlines.append(Path.for_edge(nodes, edge))
 
 
 func stroke_kind(index: int, reveal := false) -> String:
@@ -36,6 +42,20 @@ func stroke_kind(index: int, reveal := false) -> String:
 	return kind
 
 
+func terminal_kind(id: String, reveal := false) -> String:
+	var links: Array = analysis.links[id]
+	if links.is_empty():
+		return ""
+	var kind := stroke_kind(links[0], reveal)
+	if kind == P.DASH:
+		return P.NU_E
+	if kind == Board.SOLID:
+		var choices := P.choices(kind, board.get("species", []))
+		if not choices.is_empty() and choices.all(P.quark):
+			return P.QUARK
+	return kind
+
+
 func can_attach(id: String) -> bool:
 	return nodes.has(id) and analysis.links[id].size() < nodes[id].get(
 		"capacity", Rules.MAX_DEGREE[nodes[id].role])
@@ -45,21 +65,28 @@ func can_place() -> bool:
 	return nodes.size() - board.nodes.size() < board.free_junctions
 
 
-func can_join(from: String, to: String) -> bool:
+func can_join(from: String, to: String, brush := "") -> bool:
 	if from == to or not can_attach(to):
 		return false
 	for i: int in analysis.links[from]:
-		if to in [edges[i][0], edges[i][1]]:
+		if to in [edges[i][0], edges[i][1]] and (
+				not board.get("parallel_lines", false) or brush.is_empty()
+				or P.matter(edges[i][2]) == P.matter(brush)):
 			return false
 	return true
 
 
+func preview_bend(from: String, target: Vector2, to: String, brush: String) -> float:
+	var authored := Path.authored(board, from, to, brush)
+	return authored if not is_zero_approx(authored) else Path.route(
+		nodes[from].at, target, centerlines, Board.FIELD.grow(-14.0))
+
+
 func over_ink(at: Vector2) -> bool:
-	for edge: Array in edges:
-		var a: Vector2 = nodes[edge[0]].at
-		var b: Vector2 = nodes[edge[1]].at
-		if at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, a, b)) < 17.0 ** 2:
-			return true
+	for path: PackedVector2Array in centerlines:
+		for i in range(1, path.size()):
+			if at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, path[i - 1], path[i])) < 17.0 ** 2:
+				return true
 	return false
 
 
@@ -69,7 +96,8 @@ func editable_stroke_at(at: Vector2, radius: float) -> int:
 	var fixed_count: int = board.fixed.size()
 	for i in range(strokes.size() - 1, -1, -1):
 		var edge: Array = strokes[i]
-		var path := Notation.trace_path(nodes[edge[0]].at, nodes[edge[1]].at, stroke_kind(fixed_count + i), board)
+		var path := Notation.trace_path(nodes[edge[0]].at, nodes[edge[1]].at,
+			stroke_kind(fixed_count + i), board, Path.bend(edge))
 		for j in range(1, path.size()):
 			var d := at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, path[j - 1], path[j]))
 			if d < distance:
@@ -95,9 +123,10 @@ func add(from: String, to: String, brush: String, at := Vector2.ZERO) -> bool:
 	if to.is_empty():
 		if not can_place():
 			return false
-	elif not can_join(from, to):
+	elif not can_join(from, to, brush):
 		return false
 	_remember()
+	var rise := preview_bend(from, at if to.is_empty() else nodes[to].at, to, brush)
 	if to.is_empty():
 		var serial := strokes.size()
 		while nodes.has("@%d" % serial):
@@ -106,7 +135,10 @@ func add(from: String, to: String, brush: String, at := Vector2.ZERO) -> bool:
 		nodes[to] = {"at": at, "role": Board.JUNCTION, "kind": ""}
 		if board.get("free_four_way", false):
 			nodes[to].merge({"capacity": 4, "flexible_capacity": true})
-	strokes.append([from, to, brush])
+	var stroke := [from, to, brush]
+	if not is_zero_approx(rise):
+		stroke.append(rise)
+	strokes.append(stroke)
 	return _accept_edit()
 
 
@@ -135,8 +167,15 @@ func replace(index: int, brush: String, reverse := false) -> bool:
 		return false
 	var old: Array = strokes[index]
 	var next := [old[1], old[0], brush] if reverse else [old[0], old[1], brush]
+	if old.size() > 3:
+		next.append(-Path.bend(old) if reverse else Path.bend(old))
 	if next == old or not _accepts_brush(next[0], next[1], brush):
 		return false
+	if board.get("parallel_lines", false):
+		for i: int in analysis.links[next[0]]:
+			if i != board.fixed.size() + index and next[1] in [edges[i][0], edges[i][1]] \
+					and P.matter(edges[i][2]) == P.matter(brush):
+				return false
 	_remember()
 	strokes[index] = next
 	return _accept_edit()

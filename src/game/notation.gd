@@ -3,6 +3,7 @@ extends RefCounted
 
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
+const Path := preload("res://src/game/stroke_path.gd")
 const ELECTRON_RADIUS := 12.0
 const MUON_TRIANGLE := [Vector2(0, -17), Vector2(16, 11), Vector2(-16, 11)]
 const MUON_RADIUS := 20.0
@@ -25,18 +26,19 @@ static func stroke_ink(kind: String, board: Dictionary, ink: Color) -> Color:
 
 
 static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink: Color,
-		board: Dictionary, width := STROKE_WIDTH, amplitude := 8.0) -> void:
+		board: Dictionary, width := STROKE_WIDTH, amplitude := 8.0, bend := 0.0) -> void:
 	var length := a.distance_to(b)
 	if length < 0.1:
 		return
 	var axis := (b - a) / length
 	if P.matter(kind):
-		_matter(canvas, a, b, axis, kind, ink, board, width)
+		_matter(canvas, a, b, axis, kind, ink, board, width, bend)
 		return
-	canvas.draw_polyline(_boson_path(a, b, kind, length, axis, amplitude), ink, width, true)
+	canvas.draw_polyline(Path.warp(_boson_path(a, b, kind, length, axis, amplitude), a, b, bend), ink, width, true)
 	if kind in P.COLOR_CURLS:
 		var height := minf(amplitude, length / 6.0)
-		_color_flow(canvas, a.lerp(b, 0.5) - axis.orthogonal() * height * 1.55, axis, kind, width, length, ink.a)
+		var middle := Path.at(a, b, bend, 0.5)
+		_color_flow(canvas, middle - axis.orthogonal() * height * 1.55, axis, kind, width, length, ink.a)
 
 
 static func strand_count(kind: String, board: Dictionary) -> int:
@@ -44,22 +46,22 @@ static func strand_count(kind: String, board: Dictionary) -> int:
 
 
 # Playback uses the same samples as the ink. Bundles follow one of the real strands.
-static func trace_path(a: Vector2, b: Vector2, kind: String, board: Dictionary) -> PackedVector2Array:
+static func trace_path(a: Vector2, b: Vector2, kind: String, board: Dictionary, bend := 0.0) -> PackedVector2Array:
 	var length := a.distance_to(b)
 	if length < 0.1:
 		return PackedVector2Array([a, b])
 	var axis := (b - a) / length
 	if not P.matter(kind):
-		return _boson_path(a, b, kind, length, axis, 8.0)
+		return Path.warp(_boson_path(a, b, kind, length, axis, 8.0), a, b, bend)
 	var count := strand_count(kind, board)
 	if count % 2 == 1:
-		return PackedVector2Array([a, b])
+		return Path.centerline(a, b, bend)
 	var path := PackedVector2Array()
 	var samples := maxi(2, ceili(length / 3.0))
 	for i in samples + 1:
 		path.append(_strand_point(a, axis, length, length * i / samples, -2.6))
 	path[-1] = b
-	return path
+	return Path.warp(path, a, b, bend)
 
 
 static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
@@ -105,14 +107,14 @@ static func _strand_point(a: Vector2, axis: Vector2, length: float, x: float, of
 
 
 static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2, axis: Vector2,
-		kind: String, ink: Color, board: Dictionary, width: float) -> void:
+		kind: String, ink: Color, board: Dictionary, width: float, bend: float) -> void:
 	var line_ink := stroke_ink(kind, board, ink)
 	var count := strand_count(kind, board)
 	var length := a.distance_to(b)
 	var normal := axis.orthogonal()
 	var dashed := P.dashed(kind)
 	if count == 1 and not dashed:
-		canvas.draw_line(a, b, line_ink, width, true)
+		canvas.draw_polyline(Path.centerline(a, b, bend), line_ink, width, true)
 		for end: Vector2 in [a, b]:
 			canvas.draw_circle(end, width / 2, line_ink, true, -1, true)
 	else:
@@ -126,13 +128,13 @@ static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2, axis: Vector2,
 				var x := length * j / samples
 				path.append(_strand_point(a, axis, length, x, offset))
 				if dashed and j % 8 == 4:
-					canvas.draw_polyline(path, line_ink, width if count == 1 else width * 0.55, true)
+					canvas.draw_polyline(Path.warp(path, a, b, bend), line_ink, width if count == 1 else width * 0.55, true)
 					path.clear()
 			if path.size() > 1:
-				canvas.draw_polyline(path, line_ink, width if count == 1 else width * 0.55, true)
+				canvas.draw_polyline(Path.warp(path, a, b, bend), line_ink, width if count == 1 else width * 0.55, true)
 	if not board.get("directed", false) or length < 22.0:
 		return
-	var at := a.lerp(b, 0.5)
+	var at := Path.at(a, b, bend, 0.5)
 	var head := minf(36.0, length * 0.42)
 	var half_width := minf(width * 2.45, head * 0.45)
 	_arrow(canvas, at + axis * head * 0.55, axis, line_ink, head, half_width)

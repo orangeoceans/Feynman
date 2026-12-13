@@ -4,6 +4,7 @@ extends RefCounted
 const B := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const Notation := preload("res://src/game/notation.gd")
+const Path := preload("res://src/game/stroke_path.gd")
 const P := preload("res://src/game/particles.gd")
 const Paper := preload("res://src/game/paper.gd")
 const SPEED := 0.67
@@ -172,7 +173,7 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 		var b: Vector2 = draft.nodes[edge[1]].at
 		track.chord_distance += a.distance_to(b)
 		var kind := draft.stroke_kind(index, true)
-		var path := Notation.trace_path(a, b, kind, _board)
+		var path := Notation.trace_path(a, b, kind, _board, Path.bend(edge))
 		if from != edge[0]:
 			path.reverse()
 		for point in path:
@@ -204,19 +205,11 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 
 
 func _schedule(draft: Diagram, ids: Array, incident: Dictionary) -> void:
-	_orient_radiation_forks(draft, incident)
-	var cycles: Array[Track] = []
-	for track in tracks:
-		var internal: bool = draft.nodes[track.from].role == B.JUNCTION and draft.nodes[track.to].role == B.JUNCTION
-		var delta := track.points[-1] - track.points[0]
-		if _is_cycle(track, incident):
-			cycles.append(track)
-			track.mode = NETWORK
-		elif internal and not P.matter(track.kind) and absf(delta.x) <= maxf(35.0, absf(delta.y) * 0.25) \
-				and _through_rail(incident[track.from], track.from, track) \
-				and _through_rail(incident[track.to], track.to, track):
-			track.mode = EXCHANGE
-	_stage_matter_loop(cycles, incident)
+	if _board.get("parallel_lines", false) and _board.get("chapter", -1) in [0, 1] \
+			and _board.get("species", [B.CIRCLE]) == [B.CIRCLE]:
+		_stage_electromagnetism(draft, ids, incident)
+	else:
+		_stage_interactions(draft, incident)
 	var times := {}
 	var longest := Vector2.ZERO
 	for id: String in ids:
@@ -246,6 +239,143 @@ func _schedule(draft: Diagram, ids: Array, incident: Dictionary) -> void:
 		duration = maxf(duration, track.end + hold_time)
 	_merge_contacts()
 	play_time = playback_at(duration)
+
+
+func _stage_electromagnetism(draft: Diagram, ids: Array, incident: Dictionary) -> void:
+	var matter := {}
+	var seen := {}
+	for track in tracks:
+		if track.from == track.to:
+			track.mode = NETWORK
+	for id: String in ids:
+		matter[id] = incident[id].filter(func(leg: Track) -> bool:
+			return leg.mode == TRAVEL and P.matter(leg.kind))
+	for id: String in ids:
+		if seen.has(id) or matter[id].is_empty():
+			continue
+		var pending := [id]
+		var strand := {}
+		while not pending.is_empty():
+			var joint: String = pending.pop_back()
+			if seen.has(joint):
+				continue
+			seen[joint] = true
+			strand[joint] = true
+			for leg: Track in matter[joint]:
+				pending.append(leg.to if leg.from == joint else leg.from)
+		# Keep the page order for choosing the entrance and exit of each strand.
+		var members := ids.filter(func(joint: String) -> bool: return strand.has(joint))
+		var ends := members.filter(func(joint: String) -> bool: return matter[joint].size() == 1)
+		if ends.size() == 2:
+			var left: String = ends[0]
+			var right: String = ends[1]
+			var dx: float = draft.nodes[right].at.x - draft.nodes[left].at.x
+			if dx < 24.0 and draft.nodes[members[-1]].at.x - draft.nodes[right].at.x > 24.0:
+				_orient_matter(matter, left, members[-1])
+				_orient_matter(matter, right, members[-1])
+			elif dx < 24.0 and draft.nodes[left].at.x - draft.nodes[members[0]].at.x > 24.0:
+				_orient_matter(matter, members[0], left)
+				_orient_matter(matter, members[0], right)
+			else:
+				_orient_matter(matter, left, right)
+		else:
+			var anchors := members.filter(func(joint: String) -> bool:
+				return incident[joint].any(func(leg: Track) -> bool:
+					return not P.matter(leg.kind) and not strand.has(leg.to if leg.from == joint else leg.from)))
+			if anchors.size() < 2:
+				anchors = members
+			var ends_at := _ring_ends(draft, anchors, members, incident)
+			_orient_matter(matter, ends_at[0], ends_at[1])
+
+	var forward := {}
+	for id: String in ids:
+		forward[id] = matter[id].filter(func(leg: Track) -> bool: return leg.from == id)
+	for track in tracks:
+		if track.mode != TRAVEL or P.matter(track.kind):
+			continue
+		var along := _reaches(track.from, track.to, forward)
+		var against := _reaches(track.to, track.from, forward)
+		if not (along or against) \
+				and _through_rail(incident[track.from], track.from, track) \
+				and _through_rail(incident[track.to], track.to, track):
+			track.mode = EXCHANGE
+		else:
+			# An added photon must preserve the existing order of junction events.
+			if against:
+				track.reverse()
+			forward[track.from].append(track)
+
+
+func _ring_ends(draft: Diagram, anchors: Array, members: Array, incident: Dictionary) -> Array:
+	var first: String = anchors[0]
+	var last: String = anchors[-1]
+	var left: float = draft.nodes[members[0]].at.x
+	var right: float = draft.nodes[members[-1]].at.x
+	var has_input := false
+	for joint: String in anchors:
+		for track: Track in incident[joint]:
+			var other := track.to if track.from == joint else track.from
+			if P.matter(track.kind) or draft.nodes[other].role != B.TERMINAL:
+				continue
+			var x: float = draft.nodes[other].at.x
+			if x < left:
+				left = x
+				first = joint
+				has_input = true
+			elif x >= right:
+				right = x
+				last = joint
+	if first == last and anchors.size() > 1:
+		if has_input:
+			last = anchors[-2] if first == anchors[-1] else anchors[-1]
+		else:
+			first = anchors[1] if last == anchors[0] else anchors[0]
+	return [first, last]
+
+
+func _orient_matter(matter: Dictionary, start: String, finish: String) -> void:
+	for first: Track in matter[start]:
+		var leg := first
+		var at := start
+		while at != finish and leg != null:
+			if leg.to == at:
+				leg.reverse()
+				if _board.get("directed", false):
+					leg.antiparticle = not leg.antiparticle
+			at = leg.to
+			var following: Array = matter[at]
+			leg = null if following.size() != 2 else following[1 if following[0] == leg else 0]
+
+
+func _reaches(start: String, finish: String, forward: Dictionary) -> bool:
+	var pending := [start]
+	var seen := {}
+	while not pending.is_empty():
+		var at: String = pending.pop_back()
+		if at == finish:
+			return true
+		if seen.has(at):
+			continue
+		seen[at] = true
+		for leg: Track in forward[at]:
+			pending.append(leg.to)
+	return false
+
+
+func _stage_interactions(draft: Diagram, incident: Dictionary) -> void:
+	_orient_radiation_forks(draft, incident)
+	var cycles: Array[Track] = []
+	for track in tracks:
+		var internal: bool = draft.nodes[track.from].role == B.JUNCTION and draft.nodes[track.to].role == B.JUNCTION
+		var delta := track.points[-1] - track.points[0]
+		if _is_cycle(track, incident):
+			cycles.append(track)
+			track.mode = NETWORK
+		elif internal and not P.matter(track.kind) and absf(delta.x) <= maxf(35.0, absf(delta.y) * 0.25) \
+				and _through_rail(incident[track.from], track.from, track) \
+				and _through_rail(incident[track.to], track.to, track):
+			track.mode = EXCHANGE
+	_stage_matter_loop(cycles, incident)
 
 
 static func pace(kind: String) -> float:

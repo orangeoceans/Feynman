@@ -3,6 +3,8 @@ extends RefCounted
 
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
+const Opening := preload("res://src/game/opening_levels.gd")
+const Antimatter := preload("res://src/game/antimatter_levels.gd")
 const Practice := preload("res://src/game/practice_levels.gd")
 const E := B.CIRCLE
 const M := B.TRIANGLE
@@ -18,32 +20,25 @@ const Q := P.QUARK
 
 # Stable keys describe the puzzles, not their positions in the campaign.
 const IDS := [
-	["o-solid-continuation", "o-wave-continuation", "o-photon", "o-turn", "o-electron",
-		"o-bridge", "o-solid", "o-p1", "o-place", "o-second-dot", "o-p2", "o-loop", "o-loop-rail", "o-p3"],
-	["a-arrow", "a-repair", "a-pair", "a-flip", "a-diagonals", "a-bridge", "a-crossed", "a-electron-pair",
-		"a-p1", "a-p2", "a-p3"],
+	["o-solid-continuation", "o-wave-continuation", "o-photon-stub", "o-corner", "o-emission",
+		"o-annihilation", "o-staircase", "o-box", "o-five-vertex", "o-diamond", "o-three-rings",
+		"o-arc", "o-nested"],
+	["a-arrow", "a-opposite-pair", "a-exchange", "a-three-rails", "a-fold", "a-mirror",
+		"a-ring", "a-weave", "a-triangle"],
 	["w-muon", "w-dashed", "w-first-dash", "w-swap", "w-split", "w-charged-rails",
 		"w-neutral", "w-p1", "w-sideways", "w-p2", "w-photon", "w-radiate", "w-radiation-choice", "w-p3"],
 	["s-bridge", "s-fork", "s-four", "s-capacities", "s-rail", "s-p1", "s-p2", "s-mixed", "s-branch", "s-p3"],
 	["c-swap", "c-choose", "c-p1", "c-pass", "c-tag", "c-retag", "c-p2", "c-fork-example", "c-fork", "c-backward", "c-p3"],
 	["f-strands", "f-dots", "f-pilot", "f-p1", "f-p2", "f-p3", "f-bottom"],
 ]
-const LEGACY_IDS := [
-	"o-bridge", "", "w-muon", "", "o-loop", "o-loop-rail",
-	"a-repair", "a-pair", "a-flip", "a-bridge", "a-crossed", "",
-	"w-split", "w-swap", "w-neutral", "w-sideways", "w-photon", "w-radiate",
-	"s-bridge", "s-fork", "s-four", "s-rail", "s-mixed", "s-branch",
-	"c-swap", "c-choose", "c-pass", "c-tag", "c-fork", "c-backward", "f-pilot",
-]
 const OPTIONAL := [
-	"o-wave-continuation", "o-turn", "o-p1", "o-place", "o-p3", "a-arrow", "a-crossed", "a-p1",
 	"w-dashed", "w-sideways", "s-bridge", "c-p1", "c-fork-example", "f-p1", "f-p2",
 ]
 
 
 static func all() -> Array[Dictionary]:
 	var boards: Array[Dictionary] = []
-	var chapters := [B.opening(), crossing(), weak(), strong(), color(), flavor()]
+	var chapters := [Opening.all(), Antimatter.all(), weak(), strong(), color(), flavor()]
 	var practice := Practice.all()
 	for i in chapters.size():
 		var core := 0
@@ -61,71 +56,6 @@ static func all() -> Array[Dictionary]:
 				board.optional = true
 			boards.append(board)
 	return boards
-
-
-static func crossing() -> Array[Dictionary]:
-	var repair := _board([S], [E], [F], true)
-	_rail(repair, "top", 238, E)
-	_joints(repair, {"b": [560, 460]})
-	_end(repair, "bl", 164, 460, E, "b", false)
-	_end(repair, "br", 956, 460, E, "", true)
-	_edge(repair, "top", "b", F)
-
-	var pair := _board([S, F], [E], [F], true)
-	_joints(pair, {"a": [410, 350], "b": [710, 350]})
-	_end(pair, "tl", 164, 230, E, "", true)
-	_end(pair, "bl", 164, 470, E, "", false)
-	_end(pair, "tr", 956, 230, E, "b", false)
-	_end(pair, "br", 956, 470, E, "b", true)
-	_edge(pair, "a", "b", F)
-
-	var bridge := _board([S, F], [E], [F], true)
-	_joints(bridge, {"a": [405, 350], "b": [715, 350]})
-	_end(bridge, "tl", 164, 230, E, "a", true)
-	_end(bridge, "bl", 164, 470, F, "a")
-	_end(bridge, "tr", 956, 230, E, "b", false)
-	_end(bridge, "br", 956, 470, F, "b")
-
-	var crossed := _board([S, F], [E], [F], true)
-	crossed.brush = F
-	_joints(crossed, {"a": [405, 350], "b": [715, 350]})
-	_end(crossed, "tl", 164, 230, E, "a")
-	_end(crossed, "bl", 164, 483, E, "b", false)
-	_end(crossed, "tr", 956, 227, F)
-	_end(crossed, "br", 956, 470, F, "b", false)
-	_edge(crossed, "a", "b", E)
-
-	var build := _board([S, F], [E], [F], true)
-	build.brush = F
-	_joints(build, {"a": [676, 252], "b": [676, 448]})
-	_end(build, "tl", 164, 232, F, "a")
-	_end(build, "bl", 164, 470, F)
-	_end(build, "tr", 956, 218, E, "a", false)
-	_end(build, "br", 956, 482, E, "", true)
-	_edge(build, "b", "a", E)
-	var arrow := _strand([S], E, [E], true)
-	return [arrow, repair, pair, _routes(false), _routes(true), bridge, crossed, build]
-
-
-static func _routes(diagonals: bool) -> Dictionary:
-	var board := _board([S] if diagonals else [S, F], [E], [F], true)
-	var top := 227 if diagonals else 271
-	var sites := {"a": [745 if diagonals else 624, top], "b": [745 if diagonals else 624, 483]}
-	if not diagonals:
-		sites["c"] = [810, top]
-	_joints(board, sites)
-	_end(board, "tl", 164, top, E)
-	_end(board, "bl", 164, 483, E, "", not diagonals)
-	_end(board, "tr", 956, top, E, "a" if diagonals else "c", diagonals)
-	_end(board, "br", 956, 483, E, "b", false)
-	if diagonals:
-		_edge(board, "a", "b", F)
-	else:
-		_edge(board, "a", "c", E)
-		B.node(board, "p", 810, 147, B.TERMINAL, F)
-		B.node(board, "pp", 810, 194, B.PORT)
-		_edge(board, "pp", "p", F)
-	return board
 
 
 static func weak() -> Array[Dictionary]:

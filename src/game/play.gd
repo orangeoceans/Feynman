@@ -15,12 +15,11 @@ const IDLE := -2
 const SNAP := 27.0
 const TAP := 12.0
 const COMPARE_TIME := 1.05
-const SAVE_PATH := "user://campaign.cfg"
 
 var boards := Chapters.all()
 var completed: Array = []
 var chapter_starts: Array[int] = []
-var save_path := SAVE_PATH
+var solutions := {}
 var debug_tools := false
 var show_hints := false
 var show_notes := true
@@ -32,7 +31,6 @@ var level := 0
 var draft: Diagram
 var brush := ""
 var solved := false
-var advance_in := 0.0
 var replay: Replay
 var replay_elapsed := 0.0
 var comparison := {}
@@ -74,17 +72,7 @@ func _ready() -> void:
 	poem.position.x = -PoemSidebar.WIDTH
 	poem.instant = still_notes
 	add_child(poem)
-	_load_progress()
 	_open(_startup_level(options))
-
-
-func _resume_level() -> int:
-	var furthest := completed.rfind(true)
-	for i in completed.size():
-		if (not completed[i] and not boards[i].get("optional", false)
-				and (i > furthest or not boards[i].get("practice", false))):
-			return i
-	return completed.size() - 1
 
 
 func _launch_options() -> PackedStringArray:
@@ -107,48 +95,12 @@ func _startup_level(options: PackedStringArray) -> int:
 				var number := int(key.substr(6))
 				if number >= 1 and number <= boards.size():
 					return number - 1
-	return _resume_level()
-
-
-func _load_progress() -> void:
-	var file := ConfigFile.new()
-	if save_path.is_empty() or file.load(save_path) != OK:
-		return
-	var keys: Array = []
-	if file.has_section_key("campaign", "completed_ids"):
-		var saved = file.get_value("campaign", "completed_ids", [])
-		if saved is Array:
-			keys = saved
-	else:
-		var legacy = file.get_value("campaign", "completed", [])
-		if legacy is Array and legacy.size() == Chapters.LEGACY_IDS.size():
-			for i in legacy.size():
-				if legacy[i] and not Chapters.LEGACY_IDS[i].is_empty():
-					keys.append(Chapters.LEGACY_IDS[i])
-	var visited: Variant = file.get_value("campaign", "poem_levels", [])
-	for i in boards.size():
-		var id: String = boards[i].id
-		completed[i] = id in keys
-		if completed[i] or (visited is Array and id in visited):
-			poem_levels[id] = true
-
-
-func _save_progress() -> void:
-	if save_path.is_empty() or debug_tools:
-		return
-	var file := ConfigFile.new()
-	var keys: Array[String] = []
-	for i in completed.size():
-		if completed[i]:
-			keys.append(boards[i].id)
-	file.set_value("campaign", "completed_ids", keys)
-	file.set_value("campaign", "poem_levels", poem_levels.keys())
-	file.save(save_path)
+	return 0
 
 
 func _open(index: int) -> void:
 	level = index
-	_start(boards[level])
+	_start(boards[level], solutions.get(level))
 	if debug_tools:
 		poem.reveal(maxi(index + 1, poem_levels.size()))
 		return
@@ -156,18 +108,16 @@ func _open(index: int) -> void:
 	var first_visit := not poem_levels.has(id)
 	if first_visit:
 		poem_levels[id] = true
-		_save_progress()
 	poem.reveal(poem_levels.size(), first_visit)
 
 
-func _start(board: Dictionary) -> void:
-	draft = Diagram.new(board)
+func _start(board: Dictionary, solution: Diagram = null) -> void:
+	draft = solution if solution != null else Diagram.new(board)
 	figure = FigureNote.new(board.id, still_notes) if show_notes else null
 	brush = draft.board.brush
-	solved = false
+	solved = solution != null
 	_clear_feedback()
 	tag_shortcut = false
-	advance_in = 0.0
 	replay = null
 	comparison.clear()
 	_cancel()
@@ -186,8 +136,6 @@ func _process(dt: float) -> void:
 		replay_elapsed += dt
 		if replay_elapsed >= _play_time():
 			_finish_replay()
-		elif advance_in > 0.0:
-			advance_in = _play_time() - replay_elapsed
 		queue_redraw()
 
 
@@ -212,7 +160,7 @@ func _draw() -> void:
 	if rejected and pieces.is_empty():
 		Paper.rejection(self, draft, maxf(flash, 0.22))
 	if not pieces.is_empty():
-		Paper.separate_pieces(self, draft, pieces, flash)
+		Paper.separate_pieces(self, draft, pieces, flash, unfinished)
 	if not unfinished.is_empty():
 		Paper.unfinished(self, draft, unfinished)
 	if not conflict.is_empty():
@@ -235,12 +183,11 @@ func _draw() -> void:
 	var stop := chapter_starts[chapter + 1]
 	var optional: Array = [] if playtesting else boards.slice(start, stop).map(
 		func(b: Dictionary) -> bool: return b.get("optional", false))
-	Paper.controls(self, draft.board, shown_brush, draft.can_undo(),
+	Paper.controls(self, draft.board, shown_brush, not draft.strokes.is_empty(),
 		solved, _checkable(), 0 if playtesting else level - start,
-		[false] if playtesting else completed.slice(start, stop), flash, optional, advance_in > 0.0, rejected, show_hints)
+		[false] if playtesting else completed.slice(start, stop), flash, optional, _can_advance(), rejected, show_hints)
 	if not playtesting:
-		var targets := _chapter_targets()
-		Paper.chapters(self, chapter, targets.map(func(index: int) -> bool: return index >= 0))
+		Paper.chapters(self, chapter)
 	if debug_tools and not playtesting:
 		Paper.debug_caption(self, level + 1, boards.size())
 	elif show_notes:
@@ -315,7 +262,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_Z: _undo()
-			KEY_R: _start(draft.board)
+			KEY_R: _reset()
 			KEY_SPACE, KEY_ENTER: _submit()
 			KEY_ESCAPE: _cancel()
 
@@ -335,8 +282,8 @@ func _press(at: Vector2, id: int) -> void:
 		if level + 1 < boards.size():
 			_open(level + 1)
 		return
-	if Paper.UNDO.has_point(at):
-		_undo()
+	if Paper.RESET.has_point(at):
+		_reset()
 		return
 	if Paper.CHECK.has_point(at):
 		_submit()
@@ -434,10 +381,11 @@ func _assign_tag(kind: String) -> void:
 
 
 func _unlocked(index: int) -> bool:
+	var start := chapter_starts[boards[index].chapter]
 	var previous := index - 1
-	while previous >= 0 and boards[previous].get("optional", false):
+	while previous >= start and boards[previous].get("optional", false):
 		previous -= 1
-	return previous < 0 or completed[index] or completed[previous]
+	return previous < start or completed[index] or completed[previous]
 
 
 func _next_required() -> int:
@@ -450,18 +398,12 @@ func _next_required() -> int:
 func _chapter_targets() -> Array[int]:
 	var targets: Array[int] = []
 	for chapter in chapter_starts.size() - 1:
-		if debug_tools:
-			targets.append(chapter_starts[chapter])
-			continue
-		var target := -1
-		for i in range(chapter_starts[chapter], chapter_starts[chapter + 1]):
-			if not _unlocked(i):
-				continue
-			if target < 0:
-				target = i
-			if not completed[i] and not boards[i].get("optional", false):
-				target = i
-				break
+		var target := chapter_starts[chapter]
+		if not debug_tools:
+			for i in range(target, chapter_starts[chapter + 1]):
+				if not completed[i] and not boards[i].get("optional", false):
+					target = i
+					break
 		targets.append(target)
 	return targets
 
@@ -479,7 +421,7 @@ func _select_board(at: Vector2) -> bool:
 	var targets := _chapter_targets()
 	for i in targets.size():
 		if Paper.chapter_rect(i).has_point(at):
-			if targets[i] >= 0 and i != chapter:
+			if i != chapter:
 				_open(targets[i])
 			return true
 	return false
@@ -494,7 +436,7 @@ func _move(at: Vector2) -> void:
 
 func _target() -> String:
 	var near := draft.nearest(pointer, SNAP)
-	return near if draft.can_join(source, near) else ""
+	return near if draft.can_join(source, near, brush) else ""
 
 
 func _free_target() -> bool:
@@ -540,13 +482,17 @@ func _cancel() -> void:
 	queue_redraw()
 
 
+func _reset() -> void:
+	if not playtesting:
+		solutions.erase(level)
+	_start(draft.board)
+
+
 func _undo() -> void:
+	if solved:
+		return
 	_cancel()
 	if draft.undo():
-		solved = false
-		advance_in = 0.0
-		replay = null
-		comparison.clear()
 		_clear_feedback()
 
 
@@ -579,19 +525,21 @@ func _submit() -> void:
 	if solved:
 		if replay != null:
 			_finish_replay()
+		elif _can_advance():
+			_open(_next_required())
 		return
 	_cancel()
 	_clear_feedback()
 	flash = 1.0
 	if not draft.analysis.valid:
 		rejected = true
+		unfinished.assign(draft.analysis.incomplete)
 		if not draft.analysis.connected:
 			pieces = draft.analysis.components.duplicate()
 			feedback = "%d separate pieces. Make one connected diagram." % pieces.size()
 		elif not draft.analysis.mismatches.is_empty():
 			feedback = _mismatch_note()
-		elif not draft.analysis.incomplete.is_empty():
-			unfinished.assign(draft.analysis.incomplete)
+		elif not unfinished.is_empty():
 			feedback = "Finish the open connections at the marked points."
 		else:
 			conflict = draft.conflict_region()
@@ -606,12 +554,13 @@ func _submit() -> void:
 	replay = Replay.new(draft)
 	comparison = draft.companion()
 	replay_elapsed = 0.0
-	if playtesting:
-		return
-	if _next_required() < completed.size():
-		advance_in = _play_time()
-	completed[level] = true
-	_save_progress()
+	if not playtesting:
+		completed[level] = true
+		solutions[level] = draft
+
+
+func _can_advance() -> bool:
+	return solved and replay == null and not playtesting and _next_required() < boards.size()
 
 
 func _play_time() -> float:
@@ -621,10 +570,7 @@ func _play_time() -> float:
 func _finish_replay() -> void:
 	replay = null
 	comparison.clear()
-	if advance_in > 0.0:
-		_open(_next_required())
-	else:
-		queue_redraw()
+	queue_redraw()
 
 
 func _open_editor() -> void:
@@ -636,12 +582,11 @@ func _open_editor() -> void:
 		editor.test_requested.connect(_playtest)
 	if campaign.is_empty():
 		campaign = {"level": level, "draft": draft, "brush": brush, "solved": solved,
-			"flash": flash, "advance": advance_in, "replay": replay, "replay_elapsed": replay_elapsed,
+			"flash": flash, "replay": replay, "replay_elapsed": replay_elapsed,
 			"unfinished": unfinished.duplicate(), "comparison": comparison.duplicate(),
 			"feedback": feedback, "pieces": pieces.duplicate(), "tag_shortcut": tag_shortcut, "conflict": conflict,
 			"rejected": rejected, "figure": figure}
 		editor.open_campaign_level(boards[level].id, level)
-	advance_in = 0.0
 	_cancel()
 	editor.show()
 	Input.emulate_mouse_from_touch = true
@@ -664,7 +609,6 @@ func _close_editor() -> void:
 	brush = campaign.brush
 	solved = campaign.solved
 	flash = campaign.flash
-	advance_in = campaign.advance
 	replay = campaign.replay
 	replay_elapsed = campaign.replay_elapsed
 	comparison = campaign.comparison

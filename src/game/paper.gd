@@ -5,13 +5,14 @@ const Board := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const P := preload("res://src/game/particles.gd")
 const Notation := preload("res://src/game/notation.gd")
+const Path := preload("res://src/game/stroke_path.gd")
 const Type := preload("res://src/game/document_type.gd")
 
 const SIZE := Vector2(1120, 830)
-const FIELD := Rect2(87, 111, 946, 469)
+const FIELD := Board.FIELD
 const NOTE := Rect2(87, 594, 946, 151.36)
 const CARD := Rect2(24, 19, 1072, 800)
-const UNDO := Rect2(66, 752, 84, 57)
+const RESET := Rect2(66, 752, 84, 57)
 const CHECK := Rect2(970, 752, 84, 57)
 const DEBUG_SKIP := Rect2(253, 42, 110, 56)
 const EDITOR := Rect2(704, 42, 89, 56)
@@ -177,26 +178,23 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 			Notation.stroke(canvas, middle - Vector2(26, 0), middle + Vector2(26, 0),
 				kind, INK if active else MUTED, board, 4.0, 5.5)
 
-	var origin := UNDO.get_center()
-	var undo_color := MUTED if edited else HAIRLINE
-	var curve := PackedVector2Array()
-	for i in 23:
-		var angle := lerpf(-2.72, 1.50, float(i) / 22.0)
-		curve.append(origin + Vector2(cos(angle) * 19.0, sin(angle) * 15.0))
-	canvas.draw_polyline(curve, undo_color, 2.8, true)
-	canvas.draw_polyline(PackedVector2Array([
-		curve[0] + Vector2(0, -16), curve[0], curve[0] + Vector2(16, 0),
-	]), undo_color, 2.8, true)
+	var reset_color := GRAPHITE if edited else HAIRLINE
+	if labeled:
+		_label_button(canvas, RESET.grow(-3), "Reset", WASH if edited else PAPER, reset_color)
+	else:
+		var center := RESET.get_center()
+		var angle := -0.65
+		var tip := center + Vector2.from_angle(angle) * 15.0
+		canvas.draw_arc(center, 15.0, 0.55, TAU + angle, 32, reset_color, 2.8, true)
+		canvas.draw_polyline(PackedVector2Array([tip + Vector2(0, -10), tip, tip + Vector2(-10, 0)]),
+			reset_color, 2.8, true)
 
 	if next:
-		if labeled:
-			_label_button(canvas, CHECK.grow(-2), "Next", INK, PAPER)
-		else:
-			var at := CHECK.get_center()
-			_box(canvas, CHECK.grow(-2), INK, 12)
-			canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-9, -10), at + Vector2(7, 0),
-				at + Vector2(-9, 10)]), PAPER)
-			canvas.draw_line(at + Vector2(10, -10), at + Vector2(10, 10), PAPER, 2.5, true)
+		var at := CHECK.get_center()
+		_box(canvas, CHECK.grow(-2), INK, 12)
+		canvas.draw_line(at + Vector2(-12, 0), at + Vector2(11, 0), PAPER, 2.8, true)
+		canvas.draw_polyline(PackedVector2Array([at + Vector2(2, -9), at + Vector2(11, 0), at + Vector2(2, 9)]),
+			PAPER, 2.8, true)
 		return
 	var mark := CHECK.get_center()
 	var outline := GRAPHITE if solved else (HALO if checkable else HAIRLINE)
@@ -234,37 +232,47 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 	if not tag.is_empty() and draft.can_attach(tag[0]):
 		Notation.stroke(canvas, draft.nodes[tag[0]].at, draft.nodes[tag[1]].at,
 			P.QUARK, MUTED, draft.board)
-	var earlier := PackedVector2Array()
+	var earlier: Array[PackedVector2Array] = []
 	for i in draft.edges.size():
 		var edge: Array = draft.edges[i]
 		var a: Vector2 = draft.nodes[edge[0]].at
 		var b: Vector2 = draft.nodes[edge[1]].at
-		_clear_crossings(canvas, a, b, earlier)
+		var path := draft.centerlines[i]
+		_clear_crossings(canvas, path, earlier)
 		var kind: String = draft.stroke_kind(i, settled)
 		if selected >= 0 and i == draft.board.fixed.size() + selected:
 			var width := 39.0 if kind == P.CURL or kind in P.COLOR_CURLS else 27.0
-			canvas.draw_line(a, b, Color(ACCENT, 0.21), width, true)
-		Notation.stroke(canvas, a, b, kind, ink, draft.board)
-		earlier.append(a)
-		earlier.append(b)
+			canvas.draw_polyline(path, Color(ACCENT, 0.21), width, true)
+		Notation.stroke(canvas, a, b, kind, ink, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
+		earlier.append(path)
 	if not source.is_empty():
 		var target: Vector2 = pointer if snap.is_empty() else draft.nodes[snap].at
 		var start: Vector2 = draft.nodes[source].at
-		_clear_crossings(canvas, start, target, earlier)
-		Notation.stroke(canvas, start, target, brush, INK if not snap.is_empty() else GRAPHITE, draft.board)
+		var bend := draft.preview_bend(source, target, snap, brush)
+		_clear_crossings(canvas, Path.centerline(start, target, bend), earlier)
+		Notation.stroke(canvas, start, target, brush, INK if not snap.is_empty() else GRAPHITE,
+			draft.board, Notation.STROKE_WIDTH, 8.0, bend)
 		if free_target:
 			_socket(canvas, pointer, true)
 
+	var center := _diagram_center(draft.board.nodes)
 	for id in draft.nodes:
 		var node: Dictionary = draft.nodes[id]
 		var at: Vector2 = node.at
 		if node.role == Board.TERMINAL:
-			var kind: String = node.kind
-			if not tag.is_empty() and id == tag[0] and not draft.can_attach(id):
-				kind = draft.edges[draft.analysis.links[id][0]][2]
+			var kind := draft.terminal_kind(id, settled)
 			if not settled and not tag.is_empty() and id == tag[0]:
 				_tag_badge(canvas, at, draft.can_attach(id))
-			Notation.terminal(canvas, at, kind, ink, PAPER, draft.board)
+			if kind.is_empty():
+				canvas.draw_circle(at, 7.5, ink, false, 2.3, true)
+				var outward := center.direction_to(at) if at != center else Vector2.RIGHT
+				var side := outward.orthogonal() * 4.0
+				var base := at + outward * 16.0
+				canvas.draw_colored_polygon(PackedVector2Array([
+					at + outward * 7.0, base - side, base + side,
+				]), ink)
+			else:
+				Notation.terminal(canvas, at, kind, ink, PAPER, draft.board)
 			if id in [source, snap, hover]:
 				canvas.draw_circle(at, 22, GRAPHITE, false, 1.8, true)
 		elif node.role == Board.JUNCTION:
@@ -281,13 +289,23 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			_tip(canvas, draft, id, id in [source, snap, hover])
 
 
+static func _diagram_center(nodes: Dictionary) -> Vector2:
+	var points := nodes.values()
+	if points.is_empty():
+		return FIELD.get_center()
+	var bounds := Rect2(points[0].at, Vector2.ZERO)
+	for node: Dictionary in points:
+		bounds = bounds.expand(node.at)
+	return bounds.get_center()
+
+
 static func _tip(canvas: CanvasItem, draft: Diagram, id: String, active: bool) -> void:
 	var at: Vector2 = draft.nodes[id].at
 	var incident: Array = draft.analysis.links[id]
 	var angle := 0.0
 	if not incident.is_empty():
-		var edge: Array = draft.edges[incident[0]]
-		var neighbor: Vector2 = draft.nodes[edge[0] if edge[1] == id else edge[1]].at
+		var path := draft.centerlines[incident[0]]
+		var neighbor := path[1] if path[0] == at else path[-2]
 		angle = (at - neighbor).angle()
 	if active:
 		canvas.draw_circle(at, 18, ACCENT, false, 1.8, true)
@@ -310,14 +328,14 @@ static func _tag_badge(canvas: CanvasItem, at: Vector2, empty: bool) -> void:
 			canvas.draw_circle(badge + Vector2(x, 0), 1.25, INK, true, -1, true)
 
 
-static func _clear_crossings(canvas: CanvasItem, a: Vector2, b: Vector2, earlier: PackedVector2Array) -> void:
-	for i in range(0, earlier.size(), 2):
-		var c := earlier[i]
-		var d := earlier[i + 1]
-		var at: Variant = Geometry2D.segment_intersects_segment(a, b, c, d)
-		if at is Vector2 and minf(minf(at.distance_to(a), at.distance_to(b)),
-				minf(at.distance_to(c), at.distance_to(d))) > 21:
-			canvas.draw_circle(at, 18, PAPER, true, -1, true)
+static func _clear_crossings(canvas: CanvasItem, path: PackedVector2Array, earlier: Array[PackedVector2Array]) -> void:
+	for prior: PackedVector2Array in earlier:
+		for i in range(1, path.size()):
+			for j in range(1, prior.size()):
+				var at: Variant = Geometry2D.segment_intersects_segment(path[i - 1], path[i], prior[j - 1], prior[j])
+				if at is Vector2 and minf(minf(at.distance_to(path[0]), at.distance_to(path[-1])),
+						minf(at.distance_to(prior[0]), at.distance_to(prior[-1]))) > 21:
+					canvas.draw_circle(at, 18, PAPER, true, -1, true)
 
 
 static func blocked_drop(canvas: CanvasItem, at: Vector2) -> void:
@@ -326,14 +344,16 @@ static func blocked_drop(canvas: CanvasItem, at: Vector2) -> void:
 	canvas.draw_line(at + Vector2(-9, 9), at + Vector2(9, -9), GRAPHITE, 2.5, true)
 
 
-static func separate_pieces(canvas: CanvasItem, draft: Diagram, pieces: Array, strength: float) -> void:
+static func separate_pieces(canvas: CanvasItem, draft: Diagram, pieces: Array, strength: float,
+		open_points: Array[String]) -> void:
 	for i in pieces.size():
 		var tint := Color(GRAPHITE, 0.4 + strength * 0.35)
 		var piece: Array = pieces[i]
 		var anchor: Vector2 = draft.nodes[piece[0]].at
 		for id: String in piece:
 			var at: Vector2 = draft.nodes[id].at
-			canvas.draw_circle(at, 23 + strength * 4, tint, false, 1.6, true)
+			if id not in open_points:
+				canvas.draw_circle(at, 23 + strength * 4, tint, false, 1.6, true)
 			if at.y < anchor.y or (is_equal_approx(at.y, anchor.y) and at.x < anchor.x):
 				anchor = at
 		var badge := anchor + Vector2(23, -22)
@@ -352,7 +372,8 @@ static func companion(canvas: Node2D, draft: Diagram, index: int, elapsed: float
 	var edge: Array = draft.edges[index]
 	diagram(canvas, draft, edge[2], "", Vector2.ZERO, "", "", false, 0.24, true)
 	var tint := Color(INK, smoothstep(0.0, 0.14, elapsed))
-	Notation.stroke(canvas, draft.nodes[edge[0]].at, draft.nodes[edge[1]].at, edge[2], tint, draft.board)
+	Notation.stroke(canvas, draft.nodes[edge[0]].at, draft.nodes[edge[1]].at, edge[2], tint,
+		draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
 	return edge[2]
 
 
@@ -402,21 +423,17 @@ static func chapter_rect(i: int) -> Rect2:
 	return Rect2(801 + i * 42, 47, 39, 46)
 
 
-static func chapters(canvas: Node2D, current: int, available: Array) -> void:
+static func chapters(canvas: Node2D, current: int) -> void:
 	var icons := [Board.WAVE, Board.SOLID, P.W, P.CURL, "rg", P.STRANGE]
-	for i in available.size():
+	for i in icons.size():
 		var rect := chapter_rect(i)
 		if i == current:
 			_box(canvas, rect.grow(-3), WASH, 7)
-		var mid := rect.get_center() - (Vector2(0, 3) if not available[i] else Vector2.ZERO)
-		var tint := INK if i == current else (MUTED if available[i] else Color(INK, 0.26))
+		var mid := rect.get_center()
+		var tint := INK if i == current else MUTED
 		Notation.stroke(canvas, mid - Vector2(11, 0), mid + Vector2(11, 0),
 			icons[i], tint, {"directed": i in [1, 5], "bundles": i == 5},
 			2.0, 3.0)
-		if not available[i]:
-			var keyhole := mid + Vector2(9, 13)
-			canvas.draw_rect(Rect2(keyhole + Vector2(-3.5, 0), Vector2(7, 5)), MUTED)
-			canvas.draw_arc(keyhole, 2.3, PI, TAU, 8, MUTED, 1.3, true)
 
 
 static func _socket(canvas: Node2D, at: Vector2, active: bool) -> void:

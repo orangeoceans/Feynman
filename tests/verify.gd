@@ -14,6 +14,11 @@ const Replay := preload("res://src/game/solution_replay.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
 const PoemSidebar := preload("res://src/game/poem_sidebar.gd")
 
+const OldAntimatter := preload("res://tests/retired_antimatter.gd")
+const OldOpening := preload("res://tests/retired_opening.gd")
+const OpeningAudit := preload("res://tests/opening_audit.gd")
+const StrokePath := preload("res://src/game/stroke_path.gd")
+
 var checks := 0
 var failures := 0
 
@@ -26,6 +31,10 @@ func _run() -> void:
 	Engine.time_scale = 4.0
 	_figure_notes()
 	_continuation_rules()
+	_opening_audit()
+	_rounded_strokes()
+	_terminal_markers()
+	_antimatter_layouts()
 	_quark_ink()
 	_muon_notation()
 	_rules_and_undo()
@@ -35,10 +44,11 @@ func _run() -> void:
 	_interaction_review()
 	_revision_controls()
 	_solution_replay()
+	_opening_replay()
 	_replay_campaign()
 	_progression_contrasts()
 	_poem_progress()
-	_save_roundtrip()
+	_campaign_session()
 	_debug_controls()
 	_level_editor()
 	await _playthrough()
@@ -72,7 +82,10 @@ func _solution_replay() -> void:
 	var boards := {}
 	for board in Chapters.all():
 		boards[board.id] = board
+	boards.merge(OldOpening.all())
+	boards.merge(OldAntimatter.all())
 	var solutions := Moves.solutions()
+	solutions.merge(Moves.retired())
 	_expect(Replay.pace(B.WAVE) == 1.0 and Replay.pace(P.CURL) == 1.0
 		and Replay.pace(B.CIRCLE) < Replay.pace(B.TRIANGLE)
 		and Replay.pace(B.TRIANGLE) < Replay.pace(P.W) and Replay.pace(P.W) < 4.0,
@@ -248,6 +261,47 @@ func _solution_replay() -> void:
 						"%s advances and delivers both colors in opposite directions on one clock" % id)
 
 
+func _opening_replay() -> void:
+	var boards := Chapters.all()
+	var answers := Moves.solutions()
+	var staircase := Diagram.new(boards[6])
+	for move: Array in answers["o-staircase"]:
+		staircase.add(move[0], move[1], move[2] if move.size() == 3 else B.WAVE)
+	var tracks := Replay.new(staircase).tracks
+	for i in 5:
+		var ids := ["l", "a", "b", "c", "d", "e"]
+		_expect(tracks.any(func(track: Replay.Track) -> bool:
+			return P.matter(track.kind) and track.from == ids[i] and track.to == ids[i + 1]),
+			"the staircase electron follows %s → %s" % [ids[i], ids[i + 1]])
+
+	var arc := Diagram.new(boards[11])
+	arc.add("a", "b", B.SOLID)
+	tracks = Replay.new(arc).tracks
+	var parallel := tracks.filter(func(track: Replay.Track) -> bool: return track.from == "a" and track.to == "b")
+	_expect(parallel.size() == 2 and parallel.all(func(track: Replay.Track) -> bool:
+		return track.mode == Replay.TRAVEL and track.begin == tracks[0].end and track.end == tracks[-1].begin),
+		"the photon and curved electron arc share a launch and reunion")
+
+	var alternative := Diagram.new(boards[5])
+	for move: Array in [["tl", "a"], ["tr", "a"], ["bl", "b"], ["br", "b"]]:
+		alternative.add(move[0], move[1], B.SOLID)
+	_expect(alternative.analysis.valid and Replay.new(alternative).tracks.any(func(track: Replay.Track) -> bool:
+		return track.kind == B.WAVE and track.mode == Replay.EXCHANGE and track.contact),
+		"an alternate pairing gets a synchronized exchange along its horizontal photon")
+
+	var nested := Diagram.new(boards[12])
+	for move: Array in answers["o-nested"].slice(0, 4):
+		nested.add(move[0], move[1], B.SOLID)
+	for move: Array in [["l", "or"], ["ot", "it"], ["ob", "ib"], ["ol", "r"]]:
+		nested.add(move[0], move[1], B.WAVE)
+	tracks = Replay.new(nested).tracks
+	var arrivals := tracks.filter(func(track: Replay.Track) -> bool: return track.from == "l" and track.to == "or")
+	var arms := tracks.filter(func(track: Replay.Track) -> bool: return track.from == "or" and P.matter(track.kind))
+	_expect(nested.analysis.valid and arrivals.size() == 1 and arms.size() == 2
+		and arms.all(func(track: Replay.Track) -> bool: return track.begin == arrivals[0].end),
+		"the nested ring starts at the actual arrival vertex on a reversed solution")
+
+
 func _replay_campaign() -> void:
 	var answers := Moves.solutions()
 	var boards := Chapters.all()
@@ -264,8 +318,16 @@ func _replay_campaign() -> void:
 		var replay := Replay.new(draft)
 		_expect(draft.analysis.valid and is_finite(replay.play_time)
 			and replay.tracks.all(func(t: Replay.Track) -> bool:
-				return t.end > t.begin and t.alpha_at(lerpf(t.begin, t.end, 0.5)) > 0.0),
+				return (t.end > t.begin and t.alpha_at(lerpf(t.begin, t.end, 0.5)) > 0.0
+					and t.at(0.0).is_equal_approx(draft.nodes[t.from].at)
+					and t.at(1.0).is_equal_approx(draft.nodes[t.to].at))),
 			"%s has a visible, finite replay for every track" % board.id)
+		if board.chapter == 0:
+			_expect(replay.tracks.all(func(t: Replay.Track) -> bool: return t.mode != Replay.NETWORK),
+				"%s plays in sequence" % board.id)
+		if board.id in ["o-five-vertex", "o-diamond", "o-three-rings", "o-nested"]:
+			_expect(replay.tracks.any(func(t: Replay.Track) -> bool: return t.mode == Replay.EXCHANGE and t.contact),
+				"%s syncs at least one photon exchange between the fermion paths" % board.id)
 		for id: String in draft.nodes:
 			if draft.nodes[id].role != B.JUNCTION:
 				continue
@@ -288,7 +350,7 @@ func _replay_campaign() -> void:
 				"%s keeps its exchange attached and visible between the rails" % board.id)
 	# A true closed gluon ring has no uniquely ordered handoff along its internal lines.
 	var ids := boards.map(func(b: Dictionary) -> String: return b.id)
-	var ring := boards[ids.find("o-loop")].duplicate(true)
+	var ring: Dictionary = OldOpening.all()["o-loop"]
 	var strong := boards[ids.find("s-fork")]
 	for key in ["species", "forces", "directed", "tools", "brush"]:
 		ring[key] = strong[key]
@@ -298,10 +360,134 @@ func _replay_campaign() -> void:
 	for edge: Array in ring.fixed:
 		edge[2] = P.CURL
 	var draft := Diagram.new(ring)
-	for move: Array in answers["o-loop"]:
+	for move: Array in Moves.retired()["o-loop"]:
 		draft.add(move[0], move[1], P.CURL)
 	_expect(draft.analysis.valid and Replay.new(draft).tracks.filter(func(t: Replay.Track) -> bool:
 		return t.mode == Replay.NETWORK).size() == 4, "a closed gluon ring still uses the network sketch")
+
+
+func _opening_audit() -> void:
+	var drawn := [1, 1, 1, 1, 1, 4, 4, 4, 6, 5, 6, 1, 8]
+	var electron_pieces := [1, 0, 1, 1, 1, 2, 1, 1, 1, 1, 3, 1, 2]
+	var boards := Chapters.all()
+	for i in Chapters.IDS[0].size():
+		var board := boards[i]
+		_expect(board.free_junctions == 0, "the exhaustive audit covers every node on " + board.id)
+		var report := OpeningAudit.inspect(board)
+		_expect(report.valid > 0 and report.drawn.keys() == [drawn[i]]
+			and report.fermion_pieces.keys() == [electron_pieces[i]],
+			"%s has %d completions with %d required strokes and %d electron paths" % [
+				board.id, report.valid, drawn[i], electron_pieces[i]])
+		print("%s: %d valid, %d disconnected" % [board.id, report.valid, report.disconnected])
+
+	var diamond := Diagram.new(boards[9])
+	for e: Array in [["a", "c"], ["c", "b"], ["b", "d"], ["d", "a"]]:
+		diamond.add(e[0], e[1], B.SOLID)
+	_expect(not diamond.analysis.valid and diamond.analysis.incomplete == ["b", "d"],
+		"a closed electron path cannot clear without an interaction at every marked junction")
+	_expect(diamond.add("b", "d", B.WAVE) and diamond.analysis.valid,
+		"a different connected route clears as soon as every required interaction is valid")
+
+
+func _antimatter_layouts() -> void:
+	var boards := Chapters.all()
+	var offset: int = Chapters.IDS[0].size()
+	var terminals := [0, 2, 0, 0, 2, 3, 6, 2, 1]
+	var answers := Moves.solutions()
+	for i in terminals.size():
+		var draft := Diagram.new(boards[offset + i])
+		var unconnected := draft.nodes.keys().filter(func(id: String) -> bool:
+			return draft.nodes[id].role == B.TERMINAL and draft.analysis.links[id].is_empty())
+		var missing := 0
+		for id: String in draft.nodes:
+			missing += Rules.MAX_DEGREE[draft.nodes[id].role] - draft.analysis.links[id].size()
+		_expect(draft.board.directed and unconnected.size() == terminals[i] and draft.board.free_junctions == 0,
+			"%s keeps the sketched terminal count and authored connection sites" % draft.board.id)
+		_expect(answers[draft.board.id].size() * 2 == missing,
+			"%s requires every connection in the diagram" % draft.board.id)
+	var exchange := Diagram.new(boards[offset + 2])
+	_expect(exchange.add("tlp", "trp", B.SOLID) and exchange.add("brp", "blp", B.SOLID)
+		and not exchange.analysis.valid, "closing both rails cannot bypass the fixed photon")
+	var rails := Diagram.new(boards[offset + 3])
+	_expect(rails.add("a", "d", B.WAVE) and rails.add("b", "c", B.WAVE)
+		and not rails.analysis.connected and not rails.analysis.valid,
+		"a direct outer-rail bridge and a closed middle rail leave two pieces")
+
+
+func _rounded_strokes() -> void:
+	var a := Vector2(200, 340)
+	var b := Vector2(850, 340)
+	var field := Paper.FIELD.grow(-14.0)
+	var near := PackedVector2Array([a - Vector2(0, 10), b - Vector2(0, 10)])
+	var cross := PackedVector2Array([Vector2(525, 180), Vector2(525, 500)])
+	var distant := PackedVector2Array([a - Vector2(0, 110), b - Vector2(0, 110)])
+	var rise := StrokePath.route(a, b, [near], field)
+	var middle := StrokePath.at(a, b, rise, 0.5)
+	_expect(not is_zero_approx(rise) and middle.y > a.y and field.has_point(middle),
+		"a near-parallel line bends away from the existing line")
+	_expect(is_zero_approx(StrokePath.route(a, b, [cross, distant], field)),
+		"ordinary crossings and distant parallel lines stay straight")
+	var nearby := PackedVector2Array([a - Vector2(0, 24), b - Vector2(0, 24)])
+	var departing := PackedVector2Array([Vector2(100, 340), a])
+	var tangent := PackedVector2Array([a, b - Vector2(0, 105)])
+	_expect(is_zero_approx(StrokePath.route(a, a + Vector2(56, 0), [near], field)),
+		"the start of a drag stays straight")
+	_expect(is_zero_approx(StrokePath.route(a, b, [nearby, departing, tangent], field)),
+		"adjacent tracks, a prior segment at the start, and shallow forks stay straight")
+	var path := Notation.trace_path(a, b, B.WAVE, {}, rise)
+	_expect(path[0] == a and path[-1] == b and path[path.size() / 2].is_equal_approx(middle),
+		"the curved waveform follows the same arc and snaps to both endpoints")
+
+	var boards := Chapters.all()
+	var arc := Diagram.new(boards[11])
+	a = arc.nodes.a.at
+	b = arc.nodes.b.at
+	rise = arc.preview_bend("a", b, "b", B.SOLID)
+	_expect(arc.add("a", "b", B.SOLID) and arc.analysis.valid and not is_zero_approx(rise)
+		and StrokePath.bend(arc.strokes[0]) == rise, "the preview and committed electron arc agree")
+	middle = StrokePath.at(a, b, rise, 0.5)
+	_expect(arc.editable_stroke_at(middle, 14.0) == 0 and arc.over_ink(middle)
+		and arc.editable_stroke_at((a + b) * 0.5, 14.0) == -1, "the visible arc is selectable")
+	var replay := Replay.new(arc)
+	_expect(replay.tracks.any(func(track: Replay.Track) -> bool:
+		return P.matter(track.kind) and track.points.has(middle)), "playback follows the drawn arc")
+	_expect(arc.undo() and arc.strokes.is_empty() and not arc.analysis.valid, "undo removes the arc")
+	_expect(arc.add("b", "a", B.SOLID) and arc.analysis.valid and is_equal_approx(
+		StrokePath.bend(arc.strokes[0]), -rise), "reversing the gesture preserves the arc")
+
+	var rings := Diagram.new(boards[10])
+	var r: float = rings.nodes.rl.at.distance_to(rings.nodes.rr.at) * 0.5
+	var center: Vector2 = rings.nodes.rl.at.lerp(rings.nodes.rr.at, 0.5)
+	for i in [8, 9]:
+		_expect(Array(rings.centerlines[i]).all(func(point: Vector2) -> bool:
+			return is_equal_approx(point.distance_to(center), r)), "the fixed arcs form a round loop")
+
+
+func _terminal_markers() -> void:
+	var board := Chapters.all()[3]
+	var diagram := Diagram.new(board)
+	_expect(diagram.terminal_kind("t") == B.CIRCLE and diagram.terminal_kind("p") == B.WAVE
+		and diagram.terminal_kind("b").is_empty(), "fixed strokes identify their endpoints; loose terminals are neutral")
+	_expect(diagram.add("j", "b", B.WAVE) and diagram.terminal_kind("b") == B.WAVE and not diagram.analysis.valid,
+		"an incorrect stroke still changes the terminal to its own particle")
+	_expect(diagram.replace(0, B.SOLID) and diagram.terminal_kind("b") == B.SOLID and diagram.analysis.valid,
+		"replacing the stroke changes the marker and rechecks the intended type")
+	_expect(diagram.remove(0) and diagram.terminal_kind("b").is_empty(),
+		"removing the stroke restores the neutral marker")
+
+	var game := Game.instantiate()
+	root.add_child(game)
+	game._open(5)
+	_draw_moves(game, [["tl", "a", B.SOLID]], true)
+	_click(Paper.CHECK.get_center(), true)
+	_expect(game.pieces.size() > 1 and game.unfinished.has("a") and game.unfinished.has("bl")
+		and game.unfinished.has("br") and "tl" not in game.unfinished,
+		"Check highlights attached junctions with missing legs and unconnected terminals")
+	game._process(2.0)
+	_expect(game.flash == 0.0 and game.unfinished.has("bl"), "the terminal highlight persists after the flash")
+	_draw_moves(game, [["bl", "a", B.SOLID]], true)
+	_expect(game.unfinished.is_empty(), "the next stroke clears the incomplete highlights")
+	game.free()
 
 
 func _continuation_rules() -> void:
@@ -327,7 +513,7 @@ func _continuation_rules() -> void:
 			"one drag from right to left also completes the board")
 	var count: int = Chapters.IDS[0].size()
 	_expect(not Paper.step_rect(count - 1, count).intersects(Paper.EDITOR),
-		"all ten opening progress markers fit before the editor button")
+		"all opening progress markers fit before the editor button")
 
 
 func _muon_notation() -> void:
@@ -385,6 +571,19 @@ func _level_editor() -> void:
 		return
 	for board: Dictionary in boards:
 		_expect(decoded.levels[board.id] == board, "round trip preserves " + board.id)
+	var older: Dictionary = OldOpening.all()["o-loop"]
+	var later: Dictionary = boards.back().duplicate(true)
+	var migrated := Pack.decode(Pack.encode([older, later], "", ["o-loop", later.id]), boards)
+	var archived: String = "draft-" + older.id.sha256_text().left(16)
+	_expect(migrated.has("levels") and migrated.order.has("o-nested")
+		and migrated.order.has(archived) and migrated.levels[archived].fixed == older.fixed
+		and migrated.levels[later.id] == later, "preserve earlier opening and later-chapter drafts")
+	var retired: Dictionary = OldAntimatter.all()["a-pair"]
+	var combined := Pack.decode(Pack.encode([retired, older]), boards)
+	var restored: String = "draft-" + retired.id.sha256_text().left(16)
+	_expect(combined.has("levels") and combined.order.has("a-triangle")
+		and combined.order.find(archived) < combined.order.find(restored)
+		and combined.levels[restored].fixed == retired.fixed, "preserve both retired chapters as editable drafts")
 	var bad := boards[0].duplicate(true)
 	bad.fixed.append(["missing", "j", "wave"])
 	_expect(Pack.decode(Pack.encode([bad]), boards).has("error"), "reject missing stroke endpoint")
@@ -394,9 +593,8 @@ func _level_editor() -> void:
 	_expect(Pack.decode(Pack.encode([boards[0], boards[0]]), boards).has("error"), "reject repeated level IDs")
 
 	var game := Game.instantiate()
-	game.save_path = ""
 	root.add_child(game)
-	var photon: int = Chapters.IDS[0].find("o-photon")
+	var photon: int = Chapters.IDS[0].find("o-photon-stub")
 	game._open(photon)
 	_expect(game.draft.add("j", "p", "wave"), "prepare an active campaign draft")
 	var player_draft = game.draft
@@ -421,7 +619,7 @@ func _level_editor() -> void:
 		"playtest opens the edited board")
 	_expect(game.draft.add("j", "p", "wave"), "playtest uses real game moves")
 	game._submit()
-	_expect(game.solved and game.replay != null and not game.completed[photon] and game.advance_in == 0,
+	_expect(game.solved and game.replay != null and not game.completed[photon] and not game._can_advance(),
 		"solving a playtest neither marks progress nor advances the campaign")
 	game._open_editor()
 	_expect(editor.board.nodes.p.at == Vector2(600, 480), "return to the same editor draft after playtest")
@@ -441,7 +639,7 @@ func _level_editor() -> void:
 	editor._press(Vector2(560, 241))
 	editor._move(Vector2(600, 350))
 	editor._finish(Vector2(600, 350))
-	_expect(editor.board.fixed.size() == 3 and editor.canvas.preview_from.is_empty(),
+	_expect(editor.board.fixed.size() == boards[photon].fixed.size() + 1 and editor.canvas.preview_from.is_empty(),
 		"releasing in empty space clears the preview without adding a stroke")
 	editor._press(Vector2(560, 241))
 	editor._finish(Vector2(560, 241))
@@ -449,7 +647,7 @@ func _level_editor() -> void:
 	editor._finish(Vector2(560, 494))
 	_expect(editor.board.fixed[-1] == ["j", "p", "wave"], "tapping a start then end still works")
 	editor._undo()
-	editor._select("", 2)
+	editor._select("", boards[photon].fixed.size())
 	editor._reverse_edge()
 	_expect(editor.board.fixed[-1].slice(0, 2) == ["n1", "j"], "reverse a fixed stroke")
 	editor._select("n1", -1)
@@ -515,10 +713,11 @@ func _rules_and_undo() -> void:
 		_expect(fresh.nodes.values().all(func(n: Dictionary) -> bool: return n.kind != B.TRIANGLE)
 			and fresh.edges.all(func(e: Array) -> bool: return e[2] != B.TRIANGLE),
 			"%s contains no muon" % board.id)
-		_expect(fresh.board.guide.is_empty() == (board.id not in ["o-solid-continuation", "o-photon"]),
+		_expect(fresh.board.guide.is_empty() == (board.id not in ["o-solid-continuation", "o-photon-stub"]),
 			"the first drag and the first junction have visual guides")
 		_expect(fresh.analysis.mismatches.is_empty(), "empty slots aren't mismatches on %s" % board.id)
 
+	boards.merge(OldOpening.all())
 	var bridge := Diagram.new(boards["o-bridge"])
 	_expect(not bridge.add("upper", "lower", B.SOLID), "unavailable tool cannot place a stroke")
 	_expect(not bridge.add("upper", "upperl", B.WAVE), "closed terminal cannot accept another line")
@@ -594,7 +793,6 @@ func _rules_and_undo() -> void:
 
 func _playthrough() -> void:
 	var game := Game.instantiate()
-	game.save_path = ""
 	root.add_child(game)
 	await process_frame
 
@@ -614,34 +812,34 @@ func _playthrough() -> void:
 			_expect(not game.solved and game.flash == 0.0, "Check is inactive on a disconnected board")
 			_drag(_point(game, "lp"), Vector2(320, 329), touch)
 			_expect(game.draft.strokes.is_empty(), "missing a snap target leaves the fixed board intact")
-		if game.draft.board.id == "o-electron":
-			_expect(game.brush == B.WAVE, "the prior lesson's wave is still selected")
-			_drag(_point(game, "j"), _point(game, "r"), touch)
+		if game.draft.board.id == "o-corner":
+			_expect(game.brush == B.WAVE, "the board initially selects the photon")
+			_drag(_point(game, "j"), _point(game, "b"), touch)
 			_expect(game.flash == 0.0 and "j" in game.draft.analysis.mismatches,
 				"wrong join settles in the draft without pulsing before Check")
 			_click(Paper.CHECK.get_center(), touch)
 			_expect(game.flash > 0 and not game.solved and game.draft.strokes.size() == 1,
 				"Check triggers rejection feedback without erasing the stroke")
-			_click(Paper.UNDO.get_center(), touch)
-			_expect(game.flash == 0.0, "undo dismisses rejection feedback")
-		if game.draft.board.id in ["o-loop", "o-p3"]:
+			_click(Paper.RESET.get_center(), touch)
+			_expect(game.flash == 0.0 and game.draft.terminal_kind("b").is_empty(),
+				"Reset dismisses feedback and restores the neutral terminal")
+		if game.draft.board.id == "o-diamond":
 			_draw_moves(game, moves.slice(0, -1), touch)
 			_click(Paper.CHECK.get_center(), touch)
-			var open_ends: Array = ["a", "d"] if game.draft.board.id == "o-loop" else ["a", "@0"]
+			var open_ends: Array = ["b", "d"]
 			_expect(not game.solved and game.unfinished == open_ends,
 				"checking an open loop points to the two incomplete rings")
 			await create_timer(1.0).timeout
 			_expect(game.flash == 0.0 and game.unfinished == open_ends,
 				"unfinished rings stay highlighted after the rejection pulse fades")
-			_click(Paper.UNDO.get_center(), touch)
-			_expect(game.unfinished.is_empty(), "the next edit clears the persistent hint")
-			for j in moves.size() - 2:
-				_click(Paper.UNDO.get_center(), touch)
+			_click(Paper.RESET.get_center(), touch)
+			_expect(game.unfinished.is_empty() and game.draft.strokes.is_empty(),
+				"Reset clears the persistent hint and all strokes")
 		_draw_moves(game, moves, touch, Vector2(9, 7))
 		_expect(game.draft.strokes.size() == moves.size(), "all strokes snap on board %d" % (i + 1))
 		if i == 0:
-			_click(Paper.UNDO.get_center(), touch)
-			_expect(game.draft.strokes.is_empty(), "toolbar undo restores the starting board")
+			_click(Paper.RESET.get_center(), touch)
+			_expect(game.draft.strokes.is_empty(), "toolbar Reset restores the starting board")
 			_drag(_point(game, "lp"), _point(game, "rp"), touch)
 			var saved: Array = game.draft.strokes.duplicate(true)
 			_drag(_point(game, "l"), Vector2(320, 320), touch)
@@ -650,21 +848,32 @@ func _playthrough() -> void:
 		_expect(game.solved and game.completed[i], "board %d accepts the submitted diagram" % (i + 1))
 		if i == 0:
 			_click(Paper.CHECK.get_center(), touch)
-			_expect(game.level == 2 and game.replay == null, "checking again skips replay and optional practice")
+			_expect(game.level == 0 and game.replay == null and game._can_advance(),
+				"tapping during playback ends the replay on the current board")
+		elif i == 1:
+			await create_timer(game._play_time() + 0.08).timeout
+			_expect(game.level == i and game._can_advance(), "the actual replay timer leaves the board ready for review")
 		else:
-			await create_timer(game.advance_in + 0.08).timeout
+			game._process(game._play_time() + 0.08)
+		_click(Paper.CHECK.get_center(), touch)
 
-	await _later_playthrough(game, solutions)
+	_later_playthrough(game, solutions)
 	_click(Paper.chapter_rect(2).get_center(), true)
 	var weak_ids: Array = Chapters.IDS[2]
 	_click(Paper.step_rect(weak_ids.find("w-radiate"), weak_ids.size()).get_center(), true)
 	_expect(game.draft.board.id == "w-radiate", "the Weak radiation board has its own progress marker")
 	_click(Paper.chapter_rect(0).get_center(), true)
 	_click(Paper.step_rect(opening_count - 1, opening_count).get_center(), true)
-	_expect(game.draft.board.id == "o-p3", "the last opening practice board has its own progress marker")
+	_expect(game.draft.board.id == "o-nested", "the last opening board has its own progress marker")
 	_click(Paper.step_rect(0, opening_count).get_center(), true)
-	_expect(game.level == 0 and not game.solved and game.draft.strokes.is_empty(),
-		"completed boards can be replayed through the progress markers")
+	_expect(game.level == 0 and game.solved and game.draft.analysis.valid and game.draft.strokes.size() == 1,
+		"completed boards retain the solution when reopened through the progress markers")
+	_click(Paper.RESET.get_center(), true)
+	_expect(not game.solved and game.draft.strokes.is_empty() and game._unlocked(1),
+		"Reset removes the solution while preserving the next board's unlock")
+	_click(Paper.step_rect(1, opening_count).get_center(), true)
+	_click(Paper.step_rect(0, opening_count).get_center(), true)
+	_expect(not game.solved and game.draft.strokes.is_empty(), "a cleared drawing stays reset after revisiting")
 	_button(_point(game, "lp"), true, true)
 	var cancel := InputEventScreenTouch.new()
 	cancel.index = 2
@@ -677,7 +886,7 @@ func _playthrough() -> void:
 
 func _later_rules() -> void:
 	var boards := Chapters.all()
-	_expect(boards.size() == 67, "the expanded campaign has 67 boards")
+	_expect(boards.size() == 64, "the expanded campaign has 64 boards")
 	var by_id := {}
 	for board in boards:
 		by_id[board.id] = board
@@ -688,6 +897,7 @@ func _later_rules() -> void:
 	for i in range(Chapters.IDS[0].size(), boards.size()):
 		_expect(not Diagram.new(boards[i]).analysis.valid, "later board %d starts unsolved" % (i + 1))
 
+	by_id.merge(OldAntimatter.all())
 	var repair := Diagram.new(by_id["a-repair"])
 	_expect(repair.add("b", "brp", B.SOLID) and not repair.analysis.valid,
 		"the same endpoints fail with reversed fermion flow")
@@ -761,6 +971,8 @@ func _practice_levels() -> void:
 	var boards := {}
 	for board: Dictionary in Chapters.all():
 		boards[board.id] = board
+	boards.merge(OldOpening.all())
+	boards.merge(OldAntimatter.all())
 	var alternates := Moves.practice_alternatives()
 	for id: String in alternates:
 		for moves: Array in alternates[id]:
@@ -790,18 +1002,17 @@ func _practice_levels() -> void:
 	_expect(flavor.add("t", "trp", P.STRANGE) and not flavor.analysis.valid,
 		"the missing down quark is not a second-generation strange quark")
 	var pack := Pack.decode(Pack.encode(Chapters.all()), Chapters.all())
-	_expect(pack.has("levels") and pack.levels.size() == 67 and pack.levels["s-p2"].free_four_way
+	_expect(pack.has("levels") and pack.levels.size() == 64 and pack.levels["s-p2"].free_four_way
 		and pack.levels["f-p2"].tools.has(P.DOWN), "all practice boards round-trip through the editor")
 
 	var game = Game.instantiate()
-	game.save_path = ""
 	root.add_child(game)
 	var ids: Array = game.boards.map(func(b: Dictionary): return b.id)
 	var resume: int = ids.find("w-first-dash")
 	for i in resume:
 		game.completed[i] = not game.boards[i].get("practice", false)
-	_expect(game._resume_level() == resume and game._unlocked(ids.find("o-p1")),
-		"existing clears resume at the old frontier and leave inserted practice available")
+	_expect(game._chapter_targets()[2] == resume and game._unlocked(ids.find("w-dashed")),
+		"chapter navigation keeps the current frontier and leave inserted practice available")
 	game.free()
 
 
@@ -854,7 +1065,6 @@ func _review_changes() -> void:
 	_expect(not flex.can_attach("@0"), "the marked fourth slot closes after a fourth leg")
 
 	var game = Game.instantiate()
-	game.save_path = ""
 	root.add_child(game)
 	var ids: Array = game.boards.map(func(b: Dictionary): return b.id)
 	var index: int = ids.find("w-p2")
@@ -862,24 +1072,25 @@ func _review_changes() -> void:
 	game.draft.add("t0", "m0", P.Z)
 	game.draft.add("m1", "b0", B.WAVE)
 	game._submit()
-	_expect(game.advance_in > game.replay.play_time and not game.comparison.is_empty(),
+	_expect(game._play_time() > game.replay.play_time and not game.comparison.is_empty(),
 		"a successful comparison board has time to show its alternate")
 	game._process(game.replay.play_time + 0.15)
-	_expect(game.level == index and game.advance_in > 0.0, "the replay stays on the board during its companion")
+	_expect(game.level == index and not game._can_advance(), "the replay stays on the board during its companion")
 	game._submit()
-	_expect(game.level == index + 1 and game.comparison.is_empty(),
-		"Check skips the companion and advances normally")
+	_expect(game.level == index and game.comparison.is_empty() and game._can_advance(),
+		"Check skips the companion and stays on the solved board")
+	game._submit()
+	_expect(game.level == index + 1, "the arrow advances after the companion finishes")
 	var optional: int = ids.find("f-p2")
 	for i in optional:
 		game.completed[i] = true
-	_expect(game._resume_level() == optional + 1 and game._unlocked(optional)
-		and game._unlocked(optional + 1), "the flavor rehearsal is available but does not block resume")
+	_expect(game._chapter_targets()[5] == optional + 1 and game._unlocked(optional)
+		and game._unlocked(optional + 1), "the flavor rehearsal is available but does not block the next required board")
 	game.free()
 
 
 func _interaction_review() -> void:
 	var game = Game.instantiate()
-	game.save_path = ""
 	root.add_child(game)
 	var ids: Array = game.boards.map(func(b: Dictionary): return b.id)
 	_click(_point(game, "lp"), true)
@@ -888,15 +1099,14 @@ func _interaction_review() -> void:
 	_click(_point(game, "rp"), true)
 	_expect(not game.aiming and game.draft.analysis.valid, "a second tap draws to an existing tip")
 
-	game._open(ids.find("o-second-dot"))
+	game._start(OldOpening.all()["o-second-dot"])
 	var empty := Vector2(720, 355)
 	_click(_point(game, "rtp"), true)
 	_click(empty, true)
 	_expect(game.draft.nodes.has("@0") and game.draft.nodes["@0"].at == empty,
 		"touch can deliberately place a ring with two taps")
 
-	var loop_index: int = ids.find("o-p3")
-	var blank: Dictionary = game.boards[loop_index].duplicate(true)
+	var blank: Dictionary = OldOpening.all()["o-p3"]
 	blank.free_junctions = 4
 	blank.nodes.erase("a")
 	B.node(blank, "tlp", 268, 225, B.PORT)
@@ -919,7 +1129,7 @@ func _interaction_review() -> void:
 	_draw_moves(game, [["tlp", "brp", B.WAVE], ["blp", "trp"]], false)
 	_click(Paper.CHECK.get_center(), false)
 	_expect(game.pieces.size() == 2, "crossed lines remain separate without an actual junction")
-	_click(Paper.UNDO.get_center(), false)
+	_click(Paper.RESET.get_center(), false)
 	_expect(game.feedback.is_empty() and game.pieces.is_empty(), "editing clears the prior diagnosis")
 
 	game._start(blank)
@@ -931,7 +1141,7 @@ func _interaction_review() -> void:
 		and game.feedback.begins_with("At a loose tip"),
 		"a wrong continuation marks its tip rather than the legal junction next to it")
 
-	game._open(ids.find("a-p3"))
+	game._start(OldAntimatter.all()["a-p3"])
 	_draw_moves(game, [["tlp", "trp", B.SOLID], ["brp", "blp"]], true)
 	_click(Paper.CHECK.get_center(), true)
 	_expect(game.pieces.size() == 2 and game.draft.analysis.mismatches.is_empty(),
@@ -962,10 +1172,9 @@ func _interaction_review() -> void:
 
 func _revision_controls() -> void:
 	var game = Game.instantiate()
-	game.save_path = ""
 	root.add_child(game)
 	var ids: Array = game.boards.map(func(b: Dictionary): return b.id)
-	game._open(ids.find("o-second-dot"))
+	game._start(OldOpening.all()["o-second-dot"])
 	_click(_point(game, "rtp"), true)
 	_expect(game._status().begins_with("Loose tip"), "a selected continuation explains its line rule")
 	game._cancel()
@@ -982,14 +1191,14 @@ func _revision_controls() -> void:
 	_click(Paper.tool_rect(game.draft.board.tools.find(B.WAVE), game.draft.board.tools.size()).get_center(), true)
 	_expect(game.draft.analysis.valid and game.draft.strokes.slice(1) == branches and game.draft.nodes.has("@0"),
 		"replacing the early stroke preserves both later branches and the junction")
-	_click(Paper.UNDO.get_center(), true)
+	game._undo()
 	_expect(not game.draft.analysis.valid and game.draft.strokes[0][2] == B.SOLID and game.draft.strokes.slice(1) == branches,
 		"Undo rolls back the replacement rather than discarding a branch")
 	_click(bridge_at, true)
 	_click(Paper.stroke_action_rect(bridge_at, 0, false).get_center(), true)
 	_expect(game.draft.strokes == branches and game.draft.nodes.has("@0"),
 		"removing an early stroke keeps a junction with other attachments")
-	_click(Paper.UNDO.get_center(), true)
+	game._undo()
 	_expect(game.draft.strokes.size() == 3 and game.draft.strokes.slice(1) == branches,
 		"Undo restores the removed stroke in its original order")
 	var solo := Diagram.new(game.draft.board)
@@ -1000,7 +1209,7 @@ func _revision_controls() -> void:
 	solo.undo()
 	_expect(solo.nodes.has("@0") and solo.strokes.size() == 1, "Undo restores the released ring")
 
-	game._open(ids.find("a-repair"))
+	game._start(OldAntimatter.all()["a-repair"])
 	_draw_moves(game, [["b", "brp", B.SOLID]], true)
 	var directed_at := _point(game, "b").lerp(_point(game, "brp"), 0.5)
 	_click(directed_at, true)
@@ -1024,13 +1233,13 @@ func _revision_controls() -> void:
 	_click(Paper.tag_rect(at, colors.find("qr"), colors.size()).get_center(), true)
 	_expect(game.draft.analysis.valid and game.draft.strokes == [["anti", "b", "qr"], ["q", "g", "rg"]]
 		and game.conflict.is_empty(), "retagging in place resolves the conflict without discarding the emission")
-	_click(Paper.UNDO.get_center(), true)
+	game._undo()
 	_expect(game.draft.strokes == [["anti", "b", "qg"], ["q", "g", "rg"]],
 		"Undo after recoloring restores the former tag and leaves the other stroke alone")
 	_click(at, true)
 	_click(Paper.tag_rect(at, colors.find("qr"), colors.size()).get_center(), true)
 	_click(Paper.CHECK.get_center(), true)
-	_expect(game.solved and game._status() == "Solved" and game.advance_in > 0.0,
+	_expect(game.solved and game._status() == "Solved" and game.replay != null,
 		"a clear keeps its animation and shows an explicit success and next action")
 	game.free()
 
@@ -1039,6 +1248,7 @@ func _progression_contrasts() -> void:
 	var boards := {}
 	for board: Dictionary in Chapters.all():
 		boards[board.id] = board
+	boards.merge(OldOpening.all())
 	for spec: Array in [
 		["o-electron", "j", "r", B.SOLID],
 		["o-solid", "left", "right", B.SOLID],
@@ -1067,10 +1277,11 @@ func _progression_contrasts() -> void:
 		"the optional starter doesn't pin placement to an authored location")
 	var hint: Dictionary = boards["o-place"].duplicate(true)
 	hint.place_hint = [0, 0]
-	_expect(Pack.decode(Pack.encode([hint]), Chapters.all()).has("error"), "placement cues stay inside the board")
+	_expect(Pack.decode(Pack.encode([hint]), [boards["o-place"]]).has("error"), "placement cues stay inside the board")
 
 	var arrow := Diagram.new(boards["a-arrow"])
 	_expect(arrow.add("rp", "lp", B.SOLID) and not arrow.analysis.valid, "the plain arrow gap isolates drag direction")
+	boards.merge(OldAntimatter.all())
 	var same_side := Diagram.new(boards["a-diagonals"])
 	same_side.add("tlp", "a", B.SOLID)
 	same_side.add("b", "blp", B.SOLID)
@@ -1093,92 +1304,81 @@ func _progression_contrasts() -> void:
 
 
 func _poem_progress() -> void:
-	var path := "user://verify-poem-%d.cfg" % Time.get_ticks_msec()
 	var game := Game.instantiate()
-	game.save_path = path
 	root.add_child(game)
 	_expect(game.poem.revealed == 1 and game.poem.poetry.get_child(0).text == game.poem.sections[0],
 		"the first level reveals the first stanza with its line breaks")
 	game._open(2)
-	_expect(game.poem.revealed == 2, "skipping an optional board reveals one stanza")
+	_expect(game.poem.revealed == 2, "opening a different board reveals one stanza")
 	_expect(game.poem.instant or game.poem.poetry.get_child(1).modulate.a == 0.0,
 		"a newly revealed stanza starts transparent")
 	game._open(0)
 	_expect(game.poem.revealed == 2, "revisiting an earlier level keeps the revealed poem")
 	game.free()
-	game = Game.instantiate()
-	game.save_path = path
-	root.add_child(game)
-	_expect(game.poem.revealed == 2 and game.poem.poetry.get_child(1).modulate.a == 1.0,
-		"already read stanzas are restored without another fade")
-	game.free()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-func _save_roundtrip() -> void:
-	var path := "user://verify-campaign-%d.cfg" % Time.get_ticks_usec()
+func _campaign_session() -> void:
+	var path := "user://campaign.cfg"
+	var had_file := FileAccess.file_exists(path)
+	var old_contents := FileAccess.get_file_as_string(path) if had_file else ""
 	var first := Game.instantiate()
-	first.save_path = path
 	root.add_child(first)
 	first.draft.add("lp", "rp", B.SOLID)
 	first._submit()
+	first._process(first._play_time())
+	first._submit()
+	_expect(first.level == 1 and first.poem.revealed == 2, "progress and stanzas advance within the session")
 	first.free()
 
-	var resumed := Game.instantiate()
-	resumed.save_path = path
-	root.add_child(resumed)
-	_expect(resumed.level == 2 and resumed.completed[0] and resumed._unlocked(1),
-		"reload at the first required unsolved board, with warm-up still available")
-	resumed.free()
-
-	var old := ConfigFile.new()
-	var flags: Array = []
-	flags.resize(31)
-	flags.fill(false)
-	for index: int in [0, 1, 2, 3, 4, 11]:
-		flags[index] = true
-	old.set_value("campaign", "completed", flags)
-	old.save(path)
-	resumed = Game.instantiate()
-	resumed.save_path = path
-	root.add_child(resumed)
-	_expect(resumed.level == 0 and resumed.completed.count(true) == 3,
-		"legacy progress reopens the new opening without inheriting revised or retired puzzles")
-	var ids: Array = resumed.boards.map(func(board: Dictionary): return board.id)
-	_expect(["o-bridge", "o-loop", "w-muon"].all(func(id: String): return resumed.completed[ids.find(id)]),
-		"the familiar bridge, loop, and moved muon bridge retain their clears")
-	resumed.free()
-	DirAccess.remove_absolute(path)
+	var fresh := Game.instantiate()
+	root.add_child(fresh)
+	_expect(fresh.level == 0 and not fresh.completed.has(true) and fresh.solutions.is_empty()
+		and fresh.poem.revealed == 1, "a new launch starts with puzzle 1 and the first stanza")
+	_expect(FileAccess.file_exists(path) == had_file and
+		(not had_file or FileAccess.get_file_as_string(path) == old_contents), "the session leaves prior progress files alone")
+	fresh.free()
 
 
 func _debug_controls() -> void:
-	var path := "user://verify-debug-%d.cfg" % Time.get_ticks_usec()
 	var game := Game.instantiate()
-	game.save_path = path
 	game.debug_tools = true
 	root.add_child(game)
-	_expect(not game.show_hints and game._startup_level(PackedStringArray(["level=26"])) == 25,
+	_expect(not game.show_hints and game._startup_level(PackedStringArray(["level=%d" % (game.chapter_starts[2] + 1)]))
+		== game.chapter_starts[2],
 		"the default is wordless and a debug link can open Weak without a save")
 	_click(Paper.DEBUG_SKIP.get_center(), true)
 	_expect(game.level == 1 and not game.completed[0], "debug skip advances without solving the skipped board")
 	game.draft.add("lp", "rp", B.WAVE)
 	game._submit()
-	_expect(game.solved and not FileAccess.file_exists(path), "debug play doesn't write progress")
+	_expect(game.solved and game.completed[1], "debug play uses the same in-session progress")
 	_click(Paper.chapter_rect(3).get_center(), true)
-	_expect(game.level == 39 and not FileAccess.file_exists(path), "debug can jump straight to Strong without unlocking it")
+	_expect(game.level == game.chapter_starts[3], "debug can jump straight to Strong without unlocking it")
 	game._open(game.boards.size() - 1)
 	_click(Paper.DEBUG_SKIP.get_center(), true)
 	_expect(game.level == game.boards.size() - 1, "debug skip stops at the last board")
 	game.free()
 
 	game = Game.instantiate()
-	game.save_path = ""
 	root.add_child(game)
 	_expect(game._startup_level(PackedStringArray(["level=50"])) == 0, "level links cannot bypass normal progression")
-	_click(Paper.chapter_rect(4).get_center(), true)
-	_expect(game.level == 0, "the visible locked chapter badge does not skip the campaign")
+	for chapter in [1, 2, 3, 4, 5, 0]:
+		_click(Paper.chapter_rect(chapter).get_center(), true)
+		_expect(game.draft.board.chapter == chapter and game._unlocked(game.level)
+			and not game.draft.board.get("optional", false) and not game.completed.has(true),
+			"chapter %d opens at its first required puzzle on a fresh launch" % (chapter + 1))
 	_click(Paper.DEBUG_SKIP.get_center(), true)
 	_expect(game.level == 0, "normal play has no debug hit target")
+	_click(Paper.chapter_rect(4).get_center(), true)
+	var color: int = game.level
+	var color_count: int = Chapters.IDS[4].size()
+	_click(Paper.step_rect(1, color_count).get_center(), true)
+	_expect(game.level == color, "later puzzles still require the previous puzzle in their own chapter")
+	_draw_moves(game, Moves.solutions()["c-swap"], true)
+	_click(Paper.CHECK.get_center(), true)
+	_click(Paper.chapter_rect(0).get_center(), true)
+	_click(Paper.chapter_rect(4).get_center(), true)
+	_expect(game.level == color + 1 and game.completed[color] and not game.completed[0],
+		"returning to a chapter resumes its own unlocked progress")
 	game.free()
 
 
@@ -1194,39 +1394,21 @@ func _later_playthrough(game, solutions: Dictionary) -> void:
 			return
 		var moves: Array = solutions[game.draft.board.id]
 		var touch := number % 2 == 0
-		if game.draft.board.id == "a-flip":
-			_draw_moves(game, moves.slice(0, 3), touch)
+		if game.draft.board.id == "a-exchange":
+			_draw_moves(game, [["a", "tlp", B.SOLID]] + moves.slice(1), touch)
 			_click(Paper.CHECK.get_center(), touch)
-			var loose_photon: bool = game.pieces.any(func(piece: Array) -> bool: return piece.size() == 2 and "p" in piece)
-			_expect(not game.solved and game.rejected and loose_photon,
-				"wordless Check marks the detached photon even after the old solution is drawn")
-			for j in 3:
-				_click(Paper.UNDO.get_center(), touch)
-			_draw_moves(game, [["a", "tlp", B.SOLID], ["blp", "b"], ["a", "b", B.WAVE], ["c", "pp"]], touch)
-			_click(Paper.CHECK.get_center(), touch)
-			_expect(not game.solved and game.flash > 0.0 and game.draft.strokes.size() == 4,
-				"wrong flow on a connected draft gets the ordinary Check feedback and stays drawn")
-			for j in 4:
-				_click(Paper.UNDO.get_center(), touch)
+			_expect(not game.solved and game.draft.analysis.connected and game.rejected
+				and game.draft.strokes.size() == moves.size(),
+				"Check marks the reversed arrow on the fully connected exchange")
+			_click(Paper.RESET.get_center(), touch)
 		_draw_moves(game, moves, touch)
 		_click(Paper.CHECK.get_center(), touch)
 		_expect(game.solved, "board %d accepts its intended drawing" % (number + 1))
-		if game.draft.board.id == "a-bridge":
-			await create_timer(game.advance_in + 0.08).timeout
-			_expect(game.level == number + 2, "the first Antiparticles bridge clear skips the photon rehearsal")
-			var crossing_ids: Array = Chapters.IDS[1]
-			_click(Paper.step_rect(crossing_ids.find("a-bridge"), crossing_ids.size()).get_center(), touch)
-			_expect(game.level == number, "a completed Antiparticles board can be replayed")
-			_draw_moves(game, moves, touch)
-			_click(Paper.CHECK.get_center(), touch)
-			_expect(game.solved and game.advance_in > 0,
-				"replaying the Antiparticles bridge still advances")
-		if game.draft.board.id == "a-electron-pair":
-			_expect(game.completed[number] and game.draft.strokes.size() == 2,
-				"pair production requires a photon and a directed matter leg")
 		_expect(game.completed[number], "board %d unlocks the next step" % (number + 1))
+		if game.replay != null:
+			game._process(game._play_time() + 0.08)
 		if number + 1 < game.boards.size():
-			await create_timer(game.advance_in + 0.08).timeout
+			_click(Paper.CHECK.get_center(), touch)
 	_expect(game.completed.count(true) == game.boards.size(), "the full campaign and pilot can be completed")
 
 
