@@ -4,7 +4,8 @@ extends RefCounted
 const ATLAS := preload("res://assets/figure_notes/ink.png")
 const Type := preload("res://src/game/document_type.gd")
 const INDEX := "res://assets/figure_notes/notes.json"
-const CODE_SIZE := 19
+const CODE_SIZE := 18
+const TYPESET_SCALE := 0.92
 const SETTLE := 0.16
 const FADE := 0.30
 
@@ -41,7 +42,8 @@ func draw(canvas: CanvasItem, rect: Rect2, ink: Color, accent: Color) -> void:
 		var size := Vector2(int(_index.tile[0]), int(_index.tile[1]))
 		var columns: int = int(_index.columns)
 		var cell := Vector2(tile % columns, floori(float(tile) / columns))
-		canvas.draw_texture_rect_region(ATLAS, rect, Rect2(cell * size, size), Color(ink, 2.0 * blend - 1.0))
+		var target := Rect2(rect.position, rect.size * TYPESET_SCALE)
+		canvas.draw_texture_rect_region(ATLAS, target, Rect2(cell * size, size), Color(ink, 2.0 * blend - 1.0))
 
 
 func _draw_source(canvas: CanvasItem, rect: Rect2, ink: Color) -> void:

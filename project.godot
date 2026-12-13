@@ -7,9 +7,9 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [display]
-window/size/viewport_width=1120
+window/size/viewport_width=1560
 window/size/viewport_height=830
-window/size/window_width_override=1008
+window/size/window_width_override=1404
 window/size/window_height_override=747
 window/stretch/mode="canvas_items"
 

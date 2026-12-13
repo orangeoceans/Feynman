@@ -3,4 +3,5 @@
 [ext_resource type="Script" path="res://src/game/play.gd" id="1"]
 
 [node name="Feynman" type="Node2D"]
+position = Vector2(440, 0)
 script = ExtResource("1")

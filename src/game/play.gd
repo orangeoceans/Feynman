@@ -8,6 +8,7 @@ const LevelEditor := preload("res://src/game/level_editor.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const P := preload("res://src/game/particles.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
+const PoemSidebar := preload("res://src/game/poem_sidebar.gd")
 
 const MOUSE := -1
 const IDLE := -2
@@ -25,6 +26,8 @@ var show_hints := false
 var show_notes := true
 var still_notes := false
 var figure: FigureNote
+var poem: PoemSidebar
+var poem_levels := {}
 var level := 0
 var draft: Diagram
 var brush := ""
@@ -67,6 +70,10 @@ func _ready() -> void:
 	chapter_starts.append(boards.size())
 	completed.resize(boards.size())
 	completed.fill(false)
+	poem = PoemSidebar.new()
+	poem.position.x = -PoemSidebar.WIDTH
+	poem.instant = still_notes
+	add_child(poem)
 	_load_progress()
 	_open(_startup_level(options))
 
@@ -118,8 +125,12 @@ func _load_progress() -> void:
 			for i in legacy.size():
 				if legacy[i] and not Chapters.LEGACY_IDS[i].is_empty():
 					keys.append(Chapters.LEGACY_IDS[i])
+	var visited: Variant = file.get_value("campaign", "poem_levels", [])
 	for i in boards.size():
-		completed[i] = boards[i].id in keys
+		var id: String = boards[i].id
+		completed[i] = id in keys
+		if completed[i] or (visited is Array and id in visited):
+			poem_levels[id] = true
 
 
 func _save_progress() -> void:
@@ -131,12 +142,22 @@ func _save_progress() -> void:
 		if completed[i]:
 			keys.append(boards[i].id)
 	file.set_value("campaign", "completed_ids", keys)
+	file.set_value("campaign", "poem_levels", poem_levels.keys())
 	file.save(save_path)
 
 
 func _open(index: int) -> void:
 	level = index
 	_start(boards[level])
+	if debug_tools:
+		poem.reveal(maxi(index + 1, poem_levels.size()))
+		return
+	var id: String = boards[level].id
+	var first_visit := not poem_levels.has(id)
+	if first_visit:
+		poem_levels[id] = true
+		_save_progress()
+	poem.reveal(poem_levels.size(), first_visit)
 
 
 func _start(board: Dictionary) -> void:
@@ -272,21 +293,25 @@ func _input(event: InputEvent) -> void:
 	if is_instance_valid(editor) and editor.visible:
 		return
 	if event is InputEventScreenTouch:
+		var at := to_local(event.position)
 		if event.canceled and event.index == finger:
 			_cancel()
 		elif event.pressed:
-			_press(event.position, event.index)
+			if at.x >= 0.0:
+				_press(at, event.index)
 		else:
-			_release(event.position, event.index)
+			_release(at, event.index)
 	elif event is InputEventScreenDrag and event.index == finger:
-		_move(event.position)
+		_move(to_local(event.position))
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var at := to_local(event.position)
 		if event.pressed:
-			_press(event.position, MOUSE)
+			if at.x >= 0.0:
+				_press(at, MOUSE)
 		else:
-			_release(event.position, MOUSE)
+			_release(at, MOUSE)
 	elif event is InputEventMouseMotion and finger in [IDLE, MOUSE]:
-		_move(event.position)
+		_move(to_local(event.position))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_Z: _undo()

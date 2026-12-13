@@ -12,6 +12,7 @@ const Moves := preload("res://tests/chapter_moves.gd")
 const Pack := preload("res://src/game/level_pack.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
+const PoemSidebar := preload("res://src/game/poem_sidebar.gd")
 
 var checks := 0
 var failures := 0
@@ -36,6 +37,7 @@ func _run() -> void:
 	_solution_replay()
 	_replay_campaign()
 	_progression_contrasts()
+	_poem_progress()
 	_save_roundtrip()
 	_debug_controls()
 	_level_editor()
@@ -1090,6 +1092,29 @@ func _progression_contrasts() -> void:
 		and branch.add("f", "g2p", P.CURL) and branch.analysis.valid, "the branch still needs its second arm")
 
 
+func _poem_progress() -> void:
+	var path := "user://verify-poem-%d.cfg" % Time.get_ticks_msec()
+	var game := Game.instantiate()
+	game.save_path = path
+	root.add_child(game)
+	_expect(game.poem.revealed == 1 and game.poem.poetry.get_child(0).text == game.poem.sections[0],
+		"the first level reveals the first stanza with its line breaks")
+	game._open(2)
+	_expect(game.poem.revealed == 2, "skipping an optional board reveals one stanza")
+	_expect(game.poem.instant or game.poem.poetry.get_child(1).modulate.a == 0.0,
+		"a newly revealed stanza starts transparent")
+	game._open(0)
+	_expect(game.poem.revealed == 2, "revisiting an earlier level keeps the revealed poem")
+	game.free()
+	game = Game.instantiate()
+	game.save_path = path
+	root.add_child(game)
+	_expect(game.poem.revealed == 2 and game.poem.poetry.get_child(1).modulate.a == 1.0,
+		"already read stanzas are restored without another fade")
+	game.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
 func _save_roundtrip() -> void:
 	var path := "user://verify-campaign-%d.cfg" % Time.get_ticks_usec()
 	var first := Game.instantiate()
@@ -1232,16 +1257,17 @@ func _drag(from: Vector2, to: Vector2, touch: bool) -> void:
 	if touch:
 		var motion := InputEventScreenDrag.new()
 		motion.index = 2
-		motion.position = to
+		motion.position = to + Vector2(PoemSidebar.WIDTH, 0)
 		root.push_input(motion, true)
 	else:
 		var motion := InputEventMouseMotion.new()
-		motion.position = to
+		motion.position = to + Vector2(PoemSidebar.WIDTH, 0)
 		root.push_input(motion, true)
 	_button(to, false, touch)
 
 
 func _button(at: Vector2, pressed: bool, touch: bool) -> void:
+	at += Vector2(PoemSidebar.WIDTH, 0)
 	if touch:
 		var event := InputEventScreenTouch.new()
 		event.index = 2
