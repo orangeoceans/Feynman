@@ -12,7 +12,6 @@ const Moves := preload("res://tests/chapter_moves.gd")
 const Pack := preload("res://src/game/level_pack.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
-const PoemSidebar := preload("res://src/game/poem_sidebar.gd")
 
 const OldAntimatter := preload("res://tests/retired_antimatter.gd")
 const OldOpening := preload("res://tests/retired_opening.gd")
@@ -30,6 +29,7 @@ func _initialize() -> void:
 func _run() -> void:
 	Engine.time_scale = 4.0
 	_figure_notes()
+	_cloud_chamber()
 	_continuation_rules()
 	_opening_audit()
 	_rounded_strokes()
@@ -56,11 +56,41 @@ func _run() -> void:
 	quit(int(failures > 0))
 
 
+func _cloud_chamber() -> void:
+	var game := Game.instantiate()
+	root.add_child(game)
+	var chamber = game.chamber
+	_expect(chamber.fog.get_global_rect().is_equal_approx(root.get_visible_rect()),
+		"mist covers the viewport including space around the board")
+	_expect(chamber.fog.mouse_filter == Control.MOUSE_FILTER_IGNORE, "mist cannot intercept input")
+	if not chamber.still:
+		var point := Vector2(200, 200)
+		for touch in [false, true]:
+			_click(point, touch)
+			var at: Vector2 = chamber.to_local(game.to_global(point))
+			_expect(chamber.disturbance.is_equal_approx(Vector3(at.x, at.y, 1.0)),
+				"mouse and touch disturb the vapor at the displayed position")
+			chamber._process(0.25)
+			_expect(chamber.disturbance.z < 1.0 and chamber.drops.visible_instance_count > 0,
+				"vapor settles and tracks appear independently of the draft")
+		_expect(game.draft.strokes.is_empty(), "disturbing empty space adds no strokes")
+	game.free()
+
+	var static_chamber := preload("res://src/game/cloud_chamber.gd").new()
+	static_chamber.still = true
+	root.add_child(static_chamber)
+	static_chamber.disturb(Vector2.ONE, 1.0)
+	_expect(not static_chamber.is_processing() and static_chamber.disturbance == Vector3.ZERO
+		and static_chamber.drops.instance_count == 0,
+		"reduced motion keeps the vapor still without allocating a droplet pool")
+	static_chamber.free()
+
+
 func _figure_notes() -> void:
 	var boards := Chapters.all()
 	for i in boards.size():
 		var note := FigureNote.new(boards[i].id)
-		_expect(note.tile == i and note.source.begins_with("\\textbf{Figure %d." % (i + 1))
+		_expect(note.tile == i and not note.source.contains("\\textbf{Figure")
 			and note.source.contains("\\mathcal{L}") and note.active(),
 			"figure %d has editable TeX and the matching compiled Lagrangian" % (i + 1))
 	var first := FigureNote.new(boards[0].id, true)
@@ -553,7 +583,7 @@ func _quark_ink() -> void:
 		"a generic solid is only red when the palette makes its family unambiguous")
 	_expect(Notation.stroke_ink(B.CIRCLE, mixed, ink) == ink
 		and Notation.stroke_ink(P.NU_M, mixed, ink) == ink and Notation.stroke_ink(P.CURL, mixed, ink) == ink,
-		"leptons and uncolored gluons keep their dark ink")
+		"leptons and uncolored gluons keep their neutral ink")
 	_expect(Notation.stroke_ink(P.QUARK, color, Paper.MUTED) == Paper.MUTED
 		and Notation.stroke_ink(B.SOLID, color, ink) == ink,
 		"an unassigned quark on a color puzzle does not look like a red charge")
@@ -1439,17 +1469,17 @@ func _drag(from: Vector2, to: Vector2, touch: bool) -> void:
 	if touch:
 		var motion := InputEventScreenDrag.new()
 		motion.index = 2
-		motion.position = to + Vector2(PoemSidebar.WIDTH, 0)
+		motion.position = root.get_node("Feynman").to_global(to)
 		root.push_input(motion, true)
 	else:
 		var motion := InputEventMouseMotion.new()
-		motion.position = to + Vector2(PoemSidebar.WIDTH, 0)
+		motion.position = root.get_node("Feynman").to_global(to)
 		root.push_input(motion, true)
 	_button(to, false, touch)
 
 
 func _button(at: Vector2, pressed: bool, touch: bool) -> void:
-	at += Vector2(PoemSidebar.WIDTH, 0)
+	at = root.get_node("Feynman").to_global(at)
 	if touch:
 		var event := InputEventScreenTouch.new()
 		event.index = 2

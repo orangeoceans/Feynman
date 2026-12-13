@@ -1,0 +1,13 @@
+[gd_resource type="NoiseTexture2D" load_steps=2 format=3]
+
+[sub_resource type="FastNoiseLite" id="Vapor"]
+noise_type = 0
+seed = 19
+frequency = 0.008
+fractal_octaves = 5
+fractal_gain = 0.44
+
+[resource]
+seamless = true
+seamless_blend_skirt = 0.25
+noise = SubResource("Vapor")

@@ -4,7 +4,7 @@ extends Control
 const Paper := preload("res://src/game/paper.gd")
 const Notation := preload("res://src/game/notation.gd")
 const Path := preload("res://src/game/stroke_path.gd")
-const ACCENT := Color("#215b9d")
+const ACCENT := Paper.ACCENT
 
 signal pressed(at: Vector2)
 signal moved(at: Vector2)
@@ -49,12 +49,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Paper.PAPER)
 	draw_set_transform(_offset(), 0.0, Vector2.ONE * _scale())
-	for direction: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
-		var corner := Paper.FIELD.get_center() - Paper.FIELD.size * direction * 0.5
-		draw_polyline(PackedVector2Array([corner + Vector2(direction.x * 18, 0), corner,
-			corner + Vector2(0, direction.y * 18)]), Paper.HAIRLINE, 1.8, true)
 	if board.is_empty():
 		return
 	if not board.guide.is_empty():

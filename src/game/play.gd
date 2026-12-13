@@ -3,6 +3,7 @@ extends Node2D
 const Chapters := preload("res://src/game/chapters.gd")
 const Boards := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
+const Chamber := preload("res://src/game/cloud_chamber.gd")
 const Paper := preload("res://src/game/paper.gd")
 const LevelEditor := preload("res://src/game/level_editor.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
@@ -23,8 +24,9 @@ var solutions := {}
 var debug_tools := false
 var show_hints := false
 var show_notes := true
-var still_notes := false
+var typeout := false
 var figure: FigureNote
+var chamber := Chamber.new()
 var poem: PoemSidebar
 var poem_levels := {}
 var level := 0
@@ -61,7 +63,12 @@ func _ready() -> void:
 	debug_tools = debug_tools or "--debug" in options or "debug=1" in options
 	show_hints = show_hints or "--hints" in options or "hints=1" in options
 	show_notes = not show_hints and "captions=0" not in options and "--no-captions" not in options
-	still_notes = "motion=0" in options or "--no-typeout" in options or _reduced_motion()
+	chamber.still = "motion=0" in options or "--no-motion" in options or _reduced_motion()
+	var instant := chamber.still or "--no-typeout" in options
+	typeout = not instant and ("typeout=1" in options or "--typeout" in options)
+	add_child(chamber)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	for i in boards.size():
 		if i == 0 or boards[i].chapter != boards[i - 1].chapter:
 			chapter_starts.append(i)
@@ -70,9 +77,16 @@ func _ready() -> void:
 	completed.fill(false)
 	poem = PoemSidebar.new()
 	poem.position.x = -PoemSidebar.WIDTH
-	poem.instant = still_notes
+	poem.instant = instant
 	add_child(poem)
 	_open(_startup_level(options))
+
+
+func _layout() -> void:
+	var extent := get_viewport_rect().size
+	position = (extent - Paper.SIZE + Vector2(PoemSidebar.WIDTH, 0)) * 0.5
+	chamber.position = extent * 0.5 - position
+	chamber.resize(extent)
 
 
 func _launch_options() -> PackedStringArray:
@@ -113,7 +127,7 @@ func _open(index: int) -> void:
 
 func _start(board: Dictionary, solution: Diagram = null) -> void:
 	draft = solution if solution != null else Diagram.new(board)
-	figure = FigureNote.new(board.id, still_notes) if show_notes else null
+	figure = FigureNote.new(board.id, not typeout) if show_notes else null
 	brush = draft.board.brush
 	solved = solution != null
 	_clear_feedback()
@@ -140,9 +154,8 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
-	if not is_instance_valid(draft):
+	if not is_instance_valid(draft) or (is_instance_valid(editor) and editor.visible):
 		return
-	Paper.frame(self, flash, solved)
 	var drawing := not source.is_empty()
 	var shown_brush: String = brush if selected_stroke < 0 else draft.strokes[selected_stroke][2]
 	if replay != null and not comparison.is_empty() and replay_elapsed >= replay.play_time:
@@ -190,8 +203,8 @@ func _draw() -> void:
 		Paper.chapters(self, chapter)
 	if debug_tools and not playtesting:
 		Paper.debug_caption(self, level + 1, boards.size())
-	elif show_notes:
-		Paper.running_head(self, chapter)
+	elif show_notes and not debug_tools:
+		Paper.chapter_name(self, chapter)
 	Paper.editor_button(self, level + 1 if playtesting else 0, show_hints or debug_tools)
 
 
@@ -244,20 +257,24 @@ func _input(event: InputEvent) -> void:
 		if event.canceled and event.index == finger:
 			_cancel()
 		elif event.pressed:
+			chamber.disturb(chamber.to_local(event.position), 1.0)
 			if at.x >= 0.0:
 				_press(at, event.index)
 		else:
 			_release(at, event.index)
 	elif event is InputEventScreenDrag and event.index == finger:
+		chamber.disturb(chamber.to_local(event.position), 0.38)
 		_move(to_local(event.position))
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var at := to_local(event.position)
 		if event.pressed:
+			chamber.disturb(chamber.to_local(event.position), 1.0)
 			if at.x >= 0.0:
 				_press(at, MOUSE)
 		else:
 			_release(at, MOUSE)
 	elif event is InputEventMouseMotion and finger in [IDLE, MOUSE]:
+		chamber.disturb(chamber.to_local(event.position), 0.38)
 		_move(to_local(event.position))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:

@@ -61,7 +61,7 @@ func _ready() -> void:
 	# The parent draws the game in a fixed logical coordinate system, not a Control rect.
 	size = Paper.SIZE
 	theme = Ink.make()
-	var panel := Ink.surface(Paper.PAPER, Paper.HAIRLINE)
+	var panel := Ink.surface(Color.TRANSPARENT)
 	panel.content_margin_left = 40.0
 	panel.content_margin_right = 40.0
 	panel.content_margin_top = 26.0
@@ -117,10 +117,6 @@ func _ready() -> void:
 	_spacer(row)
 	var play := _button(row, "Playtest", _play)
 	play.custom_minimum_size.x = 133
-	for state: String in ["normal", "hover", "pressed"]:
-		play.add_theme_stylebox_override(state, Ink.surface(Paper.INK if state == "normal" else Paper.GRAPHITE, Paper.INK))
-	for color: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		play.add_theme_color_override(color, Paper.PAPER)
 	_build_exchange()
 	message = Label.new()
 	message.add_theme_font_size_override("font_size", 16)

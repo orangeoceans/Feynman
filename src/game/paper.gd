@@ -1,5 +1,5 @@
 extends RefCounted
-## Drawing and hit regions share the same logical paper coordinates.
+## Drawing and hit regions share the same logical board coordinates.
 
 const Board := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
@@ -11,29 +11,24 @@ const Type := preload("res://src/game/document_type.gd")
 const SIZE := Vector2(1120, 830)
 const FIELD := Board.FIELD
 const NOTE := Rect2(87, 594, 946, 151.36)
-const CARD := Rect2(24, 19, 1072, 800)
 const RESET := Rect2(66, 752, 84, 57)
 const CHECK := Rect2(970, 752, 84, 57)
 const DEBUG_SKIP := Rect2(253, 42, 110, 56)
 const EDITOR := Rect2(704, 42, 89, 56)
 const TAG_BADGE := Vector2(20, -14)
-const SHELL := Color("#e5e3de")
-const PAPER := Color("#fffdf7")
-const HAIRLINE := Color("#d7d2c7")
-const SHADOW := Color("#d6d1c7")
-const MUTED := Color("#898575")
-const INK := Color("#202628")
-const GRAPHITE := Color("#444747")
-const HALO := Color("#b4b3ac")
-const WASH := Color("#ebe8e1")
-const ACCENT := Color("#506783")
-const SECTIONS := ["1  Electromagnetism", "2  Matter and antimatter", "3  Weak interactions",
-	"4  Strong interactions", "5  Color flow", "6  Quark flavor"]
+const PAPER := Color("#1a2029")
+const INK := Color.WHITE
+const GRAPHITE := Color("#f0f4fa")
+const MUTED := Color(1, 1, 1, 0.62)
+const HALO := Color(1, 1, 1, 0.49)
+const HAIRLINE := Color(1, 1, 1, 0.32)
+const WASH := Color("#354150")
+const ACCENT := Color("#d3eaff")
+const SECTIONS := ["Electromagnetism", "Matter and antimatter", "Weak interactions",
+	"Strong interactions", "Color flow", "Quark flavor"]
 
 
-static func running_head(canvas: Node2D, chapter: int) -> void:
-	canvas.draw_string(Type.roman, Vector2(87, 48), "N O T E S   O N   P A R T I C L E   P H Y S I C S",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MUTED)
+static func chapter_name(canvas: Node2D, chapter: int) -> void:
 	canvas.draw_string(Type.roman, Vector2(87, 79), SECTIONS[chapter], HORIZONTAL_ALIGNMENT_LEFT, -1, 27, INK)
 
 
@@ -42,9 +37,8 @@ static func debug_caption(canvas: Node2D, level: int, total: int) -> void:
 	var enabled := level < total
 	canvas.draw_string(font, Vector2(87, 77), "Level %d / %d" % [level, total],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GRAPHITE)
-	_box(canvas, DEBUG_SKIP, INK if enabled else WASH, 11)
 	canvas.draw_string(font, Vector2(DEBUG_SKIP.position.x, 77), "Skip",
-		HORIZONTAL_ALIGNMENT_CENTER, DEBUG_SKIP.size.x, 23, PAPER if enabled else MUTED)
+		HORIZONTAL_ALIGNMENT_CENTER, DEBUG_SKIP.size.x, 23, INK if enabled else MUTED)
 
 
 static func editor_button(canvas: Node2D, test_level: int, labeled: bool) -> void:
@@ -52,7 +46,6 @@ static func editor_button(canvas: Node2D, test_level: int, labeled: bool) -> voi
 	if labeled and test_level > 0:
 		canvas.draw_string(font, Vector2(87, 77), "Playtest · Level %d" % test_level,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GRAPHITE)
-	_box(canvas, EDITOR, WASH, 11)
 	if labeled:
 		canvas.draw_string(font, Vector2(EDITOR.position.x, 77), "Editor",
 			HORIZONTAL_ALIGNMENT_CENTER, EDITOR.size.x, 21, GRAPHITE)
@@ -84,10 +77,11 @@ static func tag_picker(canvas: Node2D, at: Vector2, colors: Array, board: Dictio
 	if colors.is_empty():
 		return
 	var bounds := tag_rect(at, 0, colors.size()).merge(tag_rect(at, colors.size() - 1, colors.size()))
-	_box(canvas, bounds.grow(3), PAPER, 12, HALO, 2)
+	_box(canvas, bounds.grow(3), WASH, 12)
 	for i in colors.size():
 		var rect := tag_rect(at, i, colors.size()).grow(-3)
-		_box(canvas, rect, WASH, 8, ACCENT if colors[i] == active else Color.TRANSPARENT, 2)
+		if colors[i] == active:
+			_selected(canvas, rect.get_center())
 		Notation.terminal(canvas, rect.get_center(), colors[i], INK, PAPER, board)
 
 
@@ -103,13 +97,12 @@ static func stroke_actions(canvas: Node2D, at: Vector2, reversible: bool, labele
 	var bounds := stroke_action_rect(at, 0, reversible)
 	if reversible:
 		bounds = bounds.merge(stroke_action_rect(at, 1, true))
-	_box(canvas, bounds.grow(3), PAPER, 12, HALO, 2)
+	_box(canvas, bounds.grow(3), WASH, 12)
 	for i in (2 if reversible else 1):
 		var rect := stroke_action_rect(at, i, reversible).grow(-3)
 		if labeled:
-			_label_button(canvas, rect, "Remove" if i == 0 else "Reverse", WASH, GRAPHITE)
+			_label_button(canvas, rect, "Remove" if i == 0 else "Reverse", GRAPHITE)
 		else:
-			_box(canvas, rect, WASH, 10)
 			var mid := rect.get_center()
 			if i == 0:
 				canvas.draw_rect(Rect2(mid + Vector2(-8, -5), Vector2(16, 16)), GRAPHITE, false, 2.4)
@@ -141,13 +134,8 @@ static func solved_mark(canvas: Node2D) -> void:
 		at + Vector2(5, -4)]), PAPER, 2.0, true)
 
 
-static func frame(canvas: Node2D, flash: float, solved: bool) -> void:
-	canvas.draw_rect(Rect2(Vector2.ZERO, SIZE), SHELL)
-	_box(canvas, Rect2(CARD.position + Vector2(0, 3), CARD.size), SHADOW, 2)
-	var rim := HAIRLINE.lerp(GRAPHITE, flash * (0.53 if solved else 0.33))
-	_box(canvas, CARD, PAPER, 2, rim)
-	for y in [98, 581, 746]:
-		canvas.draw_line(Vector2(87, y), Vector2(1033, y), HAIRLINE, 1.15, true)
+static func _selected(canvas: CanvasItem, at: Vector2) -> void:
+	canvas.draw_line(at + Vector2(-6, 22), at + Vector2(6, 22), INK, 2.2, true)
 
 
 static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: bool, solved: bool, checkable: bool,
@@ -157,8 +145,11 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 		var center := step.get_center()
 		var practice: bool = not optional.is_empty() and optional[i]
 		if i == current:
-			var size := Vector2(minf(24.0, step.size.x - 4.0), 8)
-			_box(canvas, Rect2(center - size / 2.0, size), PAPER if practice else GRAPHITE, 4, GRAPHITE, 2)
+			var reach := Vector2(minf(8, step.size.x * 0.29), 0)
+			canvas.draw_line(center - reach, center + reach, INK, 5.0, true)
+			if practice:
+				canvas.draw_circle(center, 4.3, PAPER, true, -1, true)
+				canvas.draw_circle(center, 4.3, INK, false, 1.6, true)
 		elif practice:
 			canvas.draw_circle(center, 4.3, MUTED if completed[i] else HALO, completed[i],
 				-1.0 if completed[i] else 1.6, true)
@@ -170,17 +161,17 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 		var middle := rect.get_center()
 		var kind: String = board.tools[i]
 		var active := kind == brush
-		if active:
-			_box(canvas, rect, WASH, 13)
+		if active and board.tools.size() > 1:
+			_selected(canvas, middle)
 		if board.has("tag") and kind in P.COLORED_QUARKS:
 			Notation.terminal(canvas, middle, kind, INK if active else MUTED, PAPER, board)
 		else:
 			Notation.stroke(canvas, middle - Vector2(26, 0), middle + Vector2(26, 0),
 				kind, INK if active else MUTED, board, 4.0, 5.5)
 
-	var reset_color := GRAPHITE if edited else HAIRLINE
+	var reset_color := INK if edited else HALO
 	if labeled:
-		_label_button(canvas, RESET.grow(-3), "Reset", WASH if edited else PAPER, reset_color)
+		_label_button(canvas, RESET, "Reset", reset_color)
 	else:
 		var center := RESET.get_center()
 		var angle := -0.65
@@ -189,30 +180,21 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 		canvas.draw_polyline(PackedVector2Array([tip + Vector2(0, -10), tip, tip + Vector2(-10, 0)]),
 			reset_color, 2.8, true)
 
-	if next:
-		var at := CHECK.get_center()
-		_box(canvas, CHECK.grow(-2), INK, 12)
-		canvas.draw_line(at + Vector2(-12, 0), at + Vector2(11, 0), PAPER, 2.8, true)
-		canvas.draw_polyline(PackedVector2Array([at + Vector2(2, -9), at + Vector2(11, 0), at + Vector2(2, 9)]),
-			PAPER, 2.8, true)
-		return
 	var mark := CHECK.get_center()
-	var outline := GRAPHITE if solved else (HALO if checkable else HAIRLINE)
-	if solved:
-		canvas.draw_circle(mark, 22, INK, true, -1, true)
-	else:
-		if checkable:
-			canvas.draw_circle(mark, 22, WASH, true, -1, true)
-		canvas.draw_circle(mark, 22, outline.lerp(GRAPHITE, flash), false, 1.6, true)
+	if next:
+		canvas.draw_line(mark - Vector2(15, 0), mark + Vector2(14, 0), INK, 3.2, true)
+		canvas.draw_polyline(PackedVector2Array([mark + Vector2(3, -11), mark + Vector2(14, 0),
+			mark + Vector2(3, 11)]), INK, 3.2, true)
+		return
 	if rejected:
-		for dy: int in [-7, 7]:
-			var corner := Vector2(7, dy)
-			canvas.draw_line(mark - corner, mark + corner, GRAPHITE, 2.7, true)
+		for dy: int in [-10, 10]:
+			var corner := Vector2(10, dy)
+			canvas.draw_line(mark - corner, mark + corner, INK, 3.2, true)
 	else:
-		var check_color := PAPER if solved else (GRAPHITE if checkable else HAIRLINE)
+		var check_color := INK if solved or checkable else HALO
 		canvas.draw_polyline(PackedVector2Array([
-			mark + Vector2(-9, 0), mark + Vector2(-3, 6), mark + Vector2(9, -7),
-		]), check_color, 2.7, true)
+			mark + Vector2(-13, 0), mark + Vector2(-4, 9), mark + Vector2(13, -10),
+		]), check_color, 3.2 + flash, true)
 
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
@@ -420,7 +402,7 @@ static func conflict_region(canvas: Node2D, draft: Diagram, region: Dictionary) 
 
 
 static func chapter_rect(i: int) -> Rect2:
-	return Rect2(801 + i * 42, 47, 39, 46)
+	return Rect2(794 + i * 45, 47, 45, 46)
 
 
 static func chapters(canvas: Node2D, current: int) -> void:
@@ -428,12 +410,12 @@ static func chapters(canvas: Node2D, current: int) -> void:
 	for i in icons.size():
 		var rect := chapter_rect(i)
 		if i == current:
-			_box(canvas, rect.grow(-3), WASH, 7)
+			_selected(canvas, rect.get_center())
 		var mid := rect.get_center()
 		var tint := INK if i == current else MUTED
-		Notation.stroke(canvas, mid - Vector2(11, 0), mid + Vector2(11, 0),
+		Notation.stroke(canvas, mid - Vector2(14, 0), mid + Vector2(14, 0),
 			icons[i], tint, {"directed": i in [1, 5], "bundles": i == 5},
-			2.0, 3.0)
+			2.4, 4.0)
 
 
 static func _socket(canvas: Node2D, at: Vector2, active: bool) -> void:
@@ -442,17 +424,13 @@ static func _socket(canvas: Node2D, at: Vector2, active: bool) -> void:
 	canvas.draw_circle(at, 11, GRAPHITE, false, 3.7, true)
 
 
-static func _label_button(canvas: CanvasItem, rect: Rect2, label: String, fill: Color, ink: Color) -> void:
-	_box(canvas, rect, fill, 10)
+static func _label_button(canvas: CanvasItem, rect: Rect2, label: String, ink: Color) -> void:
 	canvas.draw_string(Type.roman, Vector2(rect.position.x, rect.get_center().y + 8),
 		label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 23, ink)
 
 
-static func _box(canvas: Node2D, bounds: Rect2, fill: Color, radius: int,
-		line := Color.TRANSPARENT, width := 1) -> void:
+static func _box(canvas: Node2D, bounds: Rect2, fill: Color, radius: int) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.set_corner_radius_all(radius)
-	box.border_color = line
-	box.set_border_width_all(width if line.a else 0)
 	canvas.draw_style_box(box, bounds)

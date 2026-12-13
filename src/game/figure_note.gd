@@ -42,7 +42,8 @@ func draw(canvas: CanvasItem, rect: Rect2, ink: Color, accent: Color) -> void:
 		var size := Vector2(int(_index.tile[0]), int(_index.tile[1]))
 		var columns: int = int(_index.columns)
 		var cell := Vector2(tile % columns, floori(float(tile) / columns))
-		var target := Rect2(rect.position, rect.size * TYPESET_SCALE)
+		var target := Rect2(Vector2.ZERO, rect.size * TYPESET_SCALE)
+		target.position = rect.get_center() - target.size * 0.5
 		canvas.draw_texture_rect_region(ATLAS, target, Rect2(cell * size, size), Color(ink, 2.0 * blend - 1.0))
 
 

@@ -1,6 +1,6 @@
 # Game Design and Codex Brief
 
-A minimalist drawing puzzle. The board shows what enters and leaves. The player invents a diagram connecting the endpoints. The diagrams are based on particle interactions, but players learn the rules by drawing, comparing outcomes, and revisiting completed boards. The long textbook-like title contrasts with a nearly blank opening screen.
+A minimalist drawing puzzle. The board shows what enters and leaves. The player invents a diagram connecting the endpoints. The diagrams are based on particle interactions, but players learn the rules by drawing, comparing outcomes, and revisiting completed boards.
 
 [Opening](mockups/01-Opening.png) · [Antiparticles and crossing](mockups/02-Antiparticles.png) · [Weak and mixed forces](mockups/03-Weak.png) · [Strong force](mockups/04-Strong.png) · [Quark color](mockups/05-Quark-Color.png) · [Generation and quark flavor](mockups/06-Generation-and-Flavor.png)
 
@@ -8,15 +8,25 @@ A minimalist drawing puzzle. The board shows what enters and leaves. The player 
 
 ## Current implementation
 
-The 67-board campaign opens with two matching straight layouts that teach continuing a solid line and then a wave. The following boards separate brush choice from junction placement, and muons first appear in Weak and Mixed Forces. See [progression notes](PROGRESSION.md) for the current sequence.
+The 64-board campaign opens with two matching straight layouts that teach continuing a solid line and then a wave. The following boards separate brush choice from junction placement, and muons first appear in Weak and Mixed Forces. See [progression notes](PROGRESSION.md) for the current sequence.
 
-# First playable build
+## Cloud chamber
+
+The game and built-in editor share a single blue-gray background. White lines and Latin Modern text sit directly on the mist. The red, green and blue quark marks carry information. Keep their inset shapes legible. Small selection marks, open ends, junction rings and optional progress markers each convey state.
+
+Real diffusion chambers reveal tracks when vapor condenses on ions left by charged particles. The [diffusion chamber model](https://github.com/broomva/cloud-chamber#how-it-works) describes droplet growth, scattering and settling. The [educational simulator](https://github.com/iamtoci/cloud-chamber-physics) discusses how track shapes can suggest particle types. This game uses those visual cues at illustrative speeds and densities. Background tracks have no connection to a puzzle’s solution.
+
+- The mist shader displaces a repeating noise texture with slower and faster currents. Adjust `drift` to change the pace or `light` to change the haze contrast. The centered drawing and text have lower contrast in the background.
+- A track arrives after a random wait. Long tracks stay straight, alpha-like tracks stop soon and grow denser toward the end, and electron-like tracks scatter more as they progress. Each track seeds many droplets in one reusable MultiMesh. The vertex shader spreads them apart and fades them over a few seconds.
+- Mouse movement and touch displace both layers locally. The background ignores hit testing, so the same gesture can draw a line. Reduced motion leaves a static mist.
+
+# First playable build (original brief)
 
 The proposed opening has eight electron-only boards. Add the three one-junction exercises and retire the triangle-only Repeat board. Introduce antiparticles before muons. Move the mixed circle–triangle bridge to the start of the weak-and-mixed chapter so that the muon’s first appearance uses a familiar photon. The PNGs are gameplay references, not sprites. Some show an in-progress or already solved board. Use the written start state and solution intent to decide what to prefill.
 
 - Keep the boards wordless and arrowless. No Lagrangian rule cards, particle names, equations, or exposition on the puzzle surface. Teach from the arrangement of the first few boards and the outcomes of drawing.
 
-- Keep the paper background, simple geometric endpoints, restrained junction rings, and small tool controls. The Visual Notation section covers the current shared drawing language.
+- Keep simple geometric endpoints, restrained junction rings, and small tool controls. The Visual Notation section covers the current shared drawing language.
 
 - Let players drag from a port, a loose end, or an eligible junction and snap when they release near a target. Let them place a junction in empty space on open boards. Clean up the strokes into the selected line style. Use an undo control and let players replay completed boards. Include mouse and touch input in the design.
 
@@ -32,7 +42,7 @@ The proposed opening has eight electron-only boards. Add the three one-junction 
 
 # Visual Notation
 
-The puzzle surface stays wordless. Show clues on the board through endpoints, open junctions, and partial strokes. There are no reference thumbnails or solution slots. Fill terminal silhouettes except for neutrinos, which stay hollow and notched. Use dark ink for leptons and gauge bosons. Red distinguishes quarks on boards that do not track color charge. On color-charge boards, assigned quarks show their actual red, green, or blue charge and a contrasting inset mark. Unassigned quarks stay neutral.
+The puzzle surface stays wordless. Show clues on the board through endpoints, open junctions, and partial strokes. There are no reference thumbnails or solution slots. Fill terminal silhouettes except for neutrinos, which stay hollow and notched. Use the neutral stroke color for leptons and gauge bosons. Red distinguishes quarks on boards that do not track color charge. On color-charge boards, assigned quarks show their actual red, green, or blue charge and a contrasting inset mark. Unassigned quarks stay neutral.
 
 | Feature | Current convention |
 | --- | --- |

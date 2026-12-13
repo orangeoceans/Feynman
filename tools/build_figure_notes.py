@@ -47,10 +47,10 @@ HEADER = r"""
 \pdfhorigin=1pt
 \pdfvorigin=1pt
 \newcommand{\figurepage}[2]{\shipout\vbox{%
-  \hsize=357pt \parindent=0pt \raggedright
+  \hsize=357pt \parindent=0pt \centering
   \fontsize{11}{12.6}\selectfont #1\par
-  \vskip 4pt
-  \hbox{\hskip 12pt\(\displaystyle #2\)}%
+  \vskip 5.5pt
+  \hbox to \hsize{\hfil\(\displaystyle #2\)\hfil}%
 }}
 \begin{document}
 """
@@ -64,10 +64,9 @@ def main():
     metadata = {}
     tex = [HEADER]
     for i, (key, law, prose) in enumerate(rows):
-        caption = rf"\textbf{{Figure {i + 1}.}} {prose}"
         equation = LAWS[law]
-        tex.append(rf"\figurepage{{{caption}}}{{{equation}}}")
-        metadata[key] = [i, caption + "\n" + rf"\[{equation}\]"]
+        tex.append(rf"\figurepage{{{prose}}}{{{equation}}}")
+        metadata[key] = [i, prose + "\n" + rf"\[{equation}\]"]
 
     with TemporaryDirectory(prefix="feynman-tex-") as directory:
         temp = Path(directory)

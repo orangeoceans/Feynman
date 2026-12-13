@@ -4,8 +4,7 @@ const Paper := preload("res://src/game/paper.gd")
 const Type := preload("res://src/game/document_type.gd")
 const WIDTH := 440
 const SOURCE := "res://assets/poem/feynman.txt"
-const TEXT_AREA := Rect2(55, 55, 346, 734)
-const FADE_HEIGHT := 72.0
+const TEXT_AREA := Rect2(50, 55, 390, 669)
 
 var sections := PackedStringArray()
 var revealed := 0
@@ -28,9 +27,9 @@ func _ready() -> void:
 	scroll.gui_input.connect(_scroll_touch)
 	add_child(scroll)
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color(Paper.HAIRLINE, 0.48)
-	track.content_margin_left = 4.0
-	track.content_margin_right = 4.0
+	track.bg_color = Color.TRANSPARENT
+	track.content_margin_left = 2.0
+	track.content_margin_right = 2.0
 	track.set_corner_radius_all(4)
 	var thumb := track.duplicate() as StyleBoxFlat
 	thumb.bg_color = Paper.MUTED
@@ -43,22 +42,13 @@ func _ready() -> void:
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_right", 10)
 	scroll.add_child(margin)
 	poetry = VBoxContainer.new()
 	poetry.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	poetry.alignment = BoxContainer.ALIGNMENT_END
 	poetry.add_theme_constant_override("separation", 23)
 	margin.add_child(poetry)
-	_add_edge_fade()
-
-
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Paper.SHELL)
-	var page := Rect2(24, Paper.CARD.position.y, WIDTH - 34, Paper.CARD.size.y)
-	draw_rect(Rect2(page.position + Vector2(0, 3), page.size), Paper.SHADOW)
-	draw_rect(page, Paper.PAPER)
-	draw_rect(page, Paper.HAIRLINE, false, 1)
 
 
 func reveal(count: int, animate := true) -> void:
@@ -72,8 +62,8 @@ func reveal(count: int, animate := true) -> void:
 		stanza.text = sections[i]
 		stanza.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		stanza.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stanza.add_theme_font_override("font", Type.roman)
-		stanza.add_theme_font_size_override("font_size", 22)
+		stanza.add_theme_font_override("font", Type.italic)
+		stanza.add_theme_font_size_override("font_size", 20)
 		stanza.add_theme_color_override("font_color", Paper.INK)
 		stanza.add_theme_constant_override("line_spacing", 4)
 		poetry.add_child(stanza)
@@ -89,23 +79,6 @@ func _scroll_to_end() -> void:
 	await get_tree().process_frame
 	if touch_index < 0:
 		scroll.scroll_vertical = ceili(scroll.get_v_scroll_bar().max_value)
-
-
-func _add_edge_fade() -> void:
-	var edge := Gradient.new()
-	edge.colors = PackedColorArray([Color(Paper.PAPER, 0.5), Color(Paper.PAPER, 0.0)])
-	var texture := GradientTexture2D.new()
-	texture.gradient = edge
-	texture.fill_to = Vector2(0.0, 1.0)
-	texture.width = 1
-	texture.height = int(FADE_HEIGHT)
-	var fade := TextureRect.new()
-	fade.position = TEXT_AREA.position
-	fade.size = Vector2(TEXT_AREA.size.x - 15, FADE_HEIGHT)
-	fade.texture = texture
-	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(fade)
 
 
 func _scroll_touch(event: InputEvent) -> void:
