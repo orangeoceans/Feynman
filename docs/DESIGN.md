@@ -16,9 +16,23 @@ The game and built-in editor share a single blue-gray background. White lines an
 
 Real diffusion chambers reveal tracks when vapor condenses on ions left by charged particles. The [diffusion chamber model](https://github.com/broomva/cloud-chamber#how-it-works) describes droplet growth, scattering and settling. The [educational simulator](https://github.com/iamtoci/cloud-chamber-physics) discusses how track shapes can suggest particle types. This game uses those visual cues at illustrative speeds and densities. Background tracks have no connection to a puzzle’s solution.
 
-- The mist shader displaces a repeating noise texture with slower and faster currents. Adjust `drift` to change the pace or `light` to change the haze contrast. The centered drawing and text have lower contrast in the background.
-- A track arrives after a random wait. Long tracks stay straight, alpha-like tracks stop soon and grow denser toward the end, and electron-like tracks scatter more as they progress. Each track seeds many droplets in one reusable MultiMesh. The vertex shader spreads them apart and fades them over a few seconds.
-- Mouse movement and touch displace both layers locally. The background ignores hit testing, so the same gesture can draw a line. Reduced motion leaves a static mist.
+### How a step works
+
+`cloud_chamber.gd` maintains two pairs of render targets. One pair stores two-dimensional velocity, the other stores condensation density. Each update reads the last completed state and writes the next state into the other target in each pair. Only the rendering test reads the textures back to the CPU.
+
+1. `curl.gdshader` takes the perpendicular gradient of the seamless noise texture once. Each step, `velocity.gdshader` samples that field at two drifting scales to drive the air. It transports and damps the previous current. Taps add a local vortex and swipes add a directional push with counter-rotating flow on either side.
+2. `condensation.gdshader` traces each cell backward through the current to sample the previous density. It blends the transported density toward fresh ambient mist. `droplets.gdshader` adds short, dense tracks, straight tracks, and scattering electron tracks directly to this same target. Once deposited, they follow the same flow and decay as the mist.
+3. `mist.gdshader` shades the density and reduces contrast behind the board and text. Reduced motion uses the static ambient pattern and skips simulation.
+
+### Tuning
+
+Open `src/scenes/main.tscn` in Godot and select **CloudChamber**. The Inspector groups its settings under **Simulation**, **Interaction** and **Tracks**. Increase **Curl Strength** for livelier air, **Velocity Drag** to settle a swipe sooner, or **Density Half Life** to keep trails visible longer. **Pointer Radius** sets the reach of a gesture in logical pixels. **Sweep Seconds** controls how long a particle takes to deposit its track.
+
+The default target is 30 updates per second. At a density width of 1024, a velocity divisor of 4 gives a width of 256. Both fields follow the aspect ratio of the viewport. The coarser grid limits how small an eddy can be while the denser grid keeps fine particle tracks legible.
+
+Transport uses bilinear interpolation, which introduces numerical diffusion. With uniform motion across a grid axis, an exact shift of one cell per update moves a sharp edge intact. Half a cell mixes neighboring values equally, producing the most blur per update. The fractional part of the shift matters independently along each axis. Changing grid spacing or update rate will therefore change the softness of the tracks. The simulation omits a separate diffusion pass and a pressure solve. Treat the results as a visual effect.
+
+The advection technique follows the approach popularized in computer graphics by Jos Stam, *Stable Fluids* (1999). The turbulence follows the idea of using a perpendicular gradient in two dimensions from Bridson, Houriham and Nordenstam, *Curl-Noise for Procedural Fluid Flow* (2007).
 
 # First playable build (original brief)
 

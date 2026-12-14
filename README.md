@@ -14,7 +14,7 @@ Drag from a loose tip or ring and release near the target, or tap the start and 
 
 Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. Tap the marked terminal to open its color swatches, even after choosing a color. Reset restores the current puzzle to its starting layout.
 
-Each board floats over a blue-gray cloud chamber. Move the mouse or tap to stir the mist. Below the diagram, a short explanation and its equation appear in Computer Modern. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft. A fresh launch starts at puzzle 1. Select any chapter from the icons at the top right. Each chapter opens at its next required puzzle, and completed drawings stay available during the session. Weak begins at Level 23, Strong at 37, and Color at 47.
+Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or sweep your finger or mouse through the mist. The current carries any nearby particle tracks along with it. Below the diagram, a short explanation and its equation appear in Computer Modern. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft. A fresh launch starts at puzzle 1. Select any chapter from the icons at the top right. Each chapter opens at its next required puzzle, and completed drawings stay available during the session. Weak begins at Level 23, Strong at 37, and Color at 47.
 
 After a correct check, the replay follows your drawn lines. Tap the checkmark to end the replay early. Once it finishes, the right arrow advances when pressed. Select a completed level's progress marker to review your solution. Hollow progress markers are optional practice. Add `?captions=0` on the web or `-- --no-captions` in Godot to hide the notes, or `?hints=1` / `-- --hints` to show control hints instead. Use `?typeout=1` or `-- --typeout` to watch the LaTeX source type itself out before the equation appears.
 
@@ -51,7 +51,7 @@ Add `?debug=1` to the web URL or launch Godot with `godot --path . -- --debug` t
 - `opening_levels.gd`, `antimatter_levels.gd`, and `chapters.gd` define the puzzles, including fixed edges and brushes.
 - `rules.gd` and `chapter_rules.gd` validate the graph without using its geometry. `particles.gd` defines the particle kinds and allowed interactions.
 - `diagram.gd` owns draft edits and undo. `play.gd` handles input and progression. `paper.gd` and `notation.gd` draw the boards using the curve geometry in `stroke_path.gd`.
-- `cloud_chamber.gd` schedules tracks and reuses a fixed pool of droplets. `mist.gdshader` warps a seamless noise texture at several scales. `droplets.gdshader` spreads and fades the droplets as they drift. See [Cloud chamber](docs/DESIGN.md#cloud-chamber) for references and tuning notes.
+- `cloud_chamber.gd` controls the simulation rate, grid sizes, airflow, and track settings. The GPU carries the mist and particle trails together through a persistent velocity field. See [Cloud chamber](docs/DESIGN.md#cloud-chamber) for the shader pipeline and tuning notes.
 - `solution_replay.gd` collapses ports into continuous paths, times handoffs and exchanges, and uses sketch pulses for loops without a clear ordering. The replay illustrates the diagram, not a physical time history.
 - `tools/figure-notes.tsv` contains figure prose by stable level ID. `tools/build_figure_notes.py` compiles it and the shared equations using pdfLaTeX with shell escape disabled. Run it with PyMuPDF and Pillow to refresh the art and TeX source index. The game uses these checked-in assets offline. The interface, poem, and source use bundled Latin Modern fonts, with their license in `assets/fonts`.
 - `level_editor.gd` and `editor_canvas.gd` author local drafts. `level_pack.gd` validates the shared versioned JSON. Each node's `at` is a two-number array. A stroke can include a fourth number for its signed bend in board coordinates.
@@ -60,6 +60,12 @@ Run the graph tests and full mouse and touch playthrough with:
 
 ```sh
 godot --headless --path . --script res://tests/verify.gd
+```
+
+With a display available, check that a swipe leaves a current and that particles deposit into the mist. This test reads the rendered textures, so it needs the graphical renderer.
+
+```sh
+godot --path . --fixed-fps 30 --script res://tests/chamber_render.gd
 ```
 
 Regenerate the chat editor fragment after changing the shipped campaign:

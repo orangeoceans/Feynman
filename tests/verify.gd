@@ -5,6 +5,7 @@ const Diagram := preload("res://src/game/diagram.gd")
 const Rules := preload("res://src/game/rules.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Notation := preload("res://src/game/notation.gd")
+const Chamber := preload("res://src/game/cloud_chamber.gd")
 const Game := preload("res://src/scenes/main.tscn")
 const Chapters := preload("res://src/game/chapters.gd")
 const P := preload("res://src/game/particles.gd")
@@ -59,30 +60,41 @@ func _run() -> void:
 func _cloud_chamber() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
-	var chamber = game.chamber
+	var chamber: Chamber = game.chamber
 	_expect(chamber.fog.get_global_rect().is_equal_approx(root.get_visible_rect()),
 		"mist covers the viewport including space around the board")
 	_expect(chamber.fog.mouse_filter == Control.MOUSE_FILTER_IGNORE, "mist cannot intercept input")
 	if not chamber.still:
+		_expect(chamber.density.size() == 2 and chamber.velocity.size() == 2,
+			"both evolving fields alternate between two render targets")
+		_expect(chamber.density[0].size == chamber.density[1].size
+			and chamber.velocity[0].size == chamber.velocity[1].size
+			and chamber.velocity[0].size.x < chamber.density[0].size.x,
+			"each pair matches and velocity has a coarser grid than density")
 		var point := Vector2(200, 200)
 		for touch in [false, true]:
 			_click(point, touch)
-			var at: Vector2 = chamber.to_local(game.to_global(point))
-			_expect(chamber.disturbance.is_equal_approx(Vector3(at.x, at.y, 1.0)),
-				"mouse and touch disturb the vapor at the displayed position")
-			chamber._process(0.25)
-			_expect(chamber.disturbance.z < 1.0 and chamber.drops.visible_instance_count > 0,
-				"vapor settles and tracks appear independently of the draft")
+			_expect(chamber.pending_tap, "a click or tap stirs the air without a swipe")
+			var motion = InputEventScreenDrag.new() if touch else InputEventMouseMotion.new()
+			motion.relative = Vector2(8, -3)
+			motion.position = game.to_global(point) + motion.relative
+			root.push_input(motion, true)
+			_expect(chamber.pending_impulse.x > 0 and chamber.pending_impulse.y < 0,
+				"mouse and touch push the air in the swipe direction even off a stroke")
+			var before := chamber.front
+			chamber._process(1.0 / chamber.simulation_hz)
+			_expect(chamber.front != before and not chamber.pending_tap and chamber.pending_impulse.is_zero_approx(),
+				"a simulation step swaps buffers and consumes pointer input once")
 		_expect(game.draft.strokes.is_empty(), "disturbing empty space adds no strokes")
 	game.free()
 
-	var static_chamber := preload("res://src/game/cloud_chamber.gd").new()
+	var static_chamber := Chamber.new()
 	static_chamber.still = true
 	root.add_child(static_chamber)
-	static_chamber.disturb(Vector2.ONE, 1.0)
-	_expect(not static_chamber.is_processing() and static_chamber.disturbance == Vector3.ZERO
-		and static_chamber.drops.instance_count == 0,
-		"reduced motion keeps the vapor still without allocating a droplet pool")
+	static_chamber.disturb(Vector2.ONE)
+	_expect(not static_chamber.is_processing() and not static_chamber.pending_tap
+		and static_chamber.density.is_empty() and static_chamber.velocity.is_empty(),
+		"reduced motion keeps the vapor still without allocating the simulation")
 	static_chamber.free()
 
 

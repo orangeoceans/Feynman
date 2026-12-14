@@ -26,7 +26,8 @@ var show_hints := false
 var show_notes := true
 var typeout := false
 var figure: FigureNote
-var chamber := Chamber.new()
+var chamber: Chamber
+var _options := _launch_options()
 var poem: PoemSidebar
 var poem_levels := {}
 var level := 0
@@ -58,15 +59,18 @@ var selected_stroke := -1
 var edit_at := Vector2.ZERO
 
 
+func _enter_tree() -> void:
+	# Select the static path before the chamber allocates render targets.
+	chamber = $CloudChamber
+	chamber.still = "motion=0" in _options or "--no-motion" in _options or _reduced_motion()
+
+
 func _ready() -> void:
-	var options := _launch_options()
-	debug_tools = debug_tools or "--debug" in options or "debug=1" in options
-	show_hints = show_hints or "--hints" in options or "hints=1" in options
-	show_notes = not show_hints and "captions=0" not in options and "--no-captions" not in options
-	chamber.still = "motion=0" in options or "--no-motion" in options or _reduced_motion()
-	var instant := chamber.still or "--no-typeout" in options
-	typeout = not instant and ("typeout=1" in options or "--typeout" in options)
-	add_child(chamber)
+	debug_tools = debug_tools or "--debug" in _options or "debug=1" in _options
+	show_hints = show_hints or "--hints" in _options or "hints=1" in _options
+	show_notes = not show_hints and "captions=0" not in _options and "--no-captions" not in _options
+	var instant := chamber.still or "--no-typeout" in _options
+	typeout = not instant and ("typeout=1" in _options or "--typeout" in _options)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	for i in boards.size():
@@ -79,7 +83,7 @@ func _ready() -> void:
 	poem.position.x = -PoemSidebar.WIDTH
 	poem.instant = instant
 	add_child(poem)
-	_open(_startup_level(options))
+	_open(_startup_level(_options))
 
 
 func _layout() -> void:
@@ -257,24 +261,28 @@ func _input(event: InputEvent) -> void:
 		if event.canceled and event.index == finger:
 			_cancel()
 		elif event.pressed:
-			chamber.disturb(chamber.to_local(event.position), 1.0)
+			chamber.disturb(chamber.to_local(event.position))
 			if at.x >= 0.0:
 				_press(at, event.index)
 		else:
 			_release(at, event.index)
-	elif event is InputEventScreenDrag and event.index == finger:
-		chamber.disturb(chamber.to_local(event.position), 0.38)
-		_move(to_local(event.position))
+	elif event is InputEventScreenDrag:
+		# Swiping through empty air should work even when no stroke is active.
+		if not event.relative.is_zero_approx():
+			chamber.disturb(chamber.to_local(event.position), event.relative)
+		if event.index == finger:
+			_move(to_local(event.position))
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var at := to_local(event.position)
 		if event.pressed:
-			chamber.disturb(chamber.to_local(event.position), 1.0)
+			chamber.disturb(chamber.to_local(event.position))
 			if at.x >= 0.0:
 				_press(at, MOUSE)
 		else:
 			_release(at, MOUSE)
 	elif event is InputEventMouseMotion and finger in [IDLE, MOUSE]:
-		chamber.disturb(chamber.to_local(event.position), 0.38)
+		if not event.relative.is_zero_approx():
+			chamber.disturb(chamber.to_local(event.position), event.relative)
 		_move(to_local(event.position))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
