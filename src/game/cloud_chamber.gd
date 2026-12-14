@@ -20,6 +20,8 @@ const VAPOR := preload("res://src/game/vapor.tres")
 @export_range(0.1, 4.0) var velocity_drag := 1.25
 @export_range(0.0, 350.0) var curl_strength := 110.0
 @export_group("Interaction")
+## Scale taps and swipes together, including fast swipes that reach the impulse limit.
+@export_range(0.0, 1.0, 0.05) var interaction_strength := 0.5
 @export_range(10.0, 500.0) var pointer_radius := 105.0
 @export var swipe_strength := 3.0
 @export var tap_strength := 330.0
@@ -167,8 +169,8 @@ func _process(delta: float) -> void:
 	wind.set_shader_parameter("forcing", curl_strength)
 	wind.set_shader_parameter("pointer", _pointer)
 	wind.set_shader_parameter("radius", pointer_radius)
-	wind.set_shader_parameter("impulse", pending_impulse.limit_length(270.0))
-	wind.set_shader_parameter("spin", tap_strength if pending_tap else 0.0)
+	wind.set_shader_parameter("impulse", pending_impulse.limit_length(270.0) * interaction_strength)
+	wind.set_shader_parameter("spin", tap_strength * interaction_strength if pending_tap else 0.0)
 	pending_tap = false
 	pending_impulse = Vector2.ZERO
 	vapor.set_shader_parameter("half_life", density_half_life)
