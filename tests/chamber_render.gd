@@ -7,7 +7,20 @@ const P := preload("res://src/game/particles.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const Chapters := preload("res://src/game/chapters.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
+const Type := preload("res://src/game/document_type.gd")
+const FigureNote := preload("res://src/game/figure_note.gd")
 var failures := 0
+
+
+class TextProbe extends Node2D:
+	var text: Chamber.Lettering
+	var value := ""
+	var note := FigureNote.new("o-photon-stub")
+
+	func _draw() -> void:
+		text.begin_draw()
+		text.line("probe", Type.mono, Vector2(-145, -60), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 50, Color.WHITE)
+		note.draw(text, Rect2(-440, 0, 880, 140), Color.WHITE, Color.WHITE)
 
 
 func _initialize() -> void:
@@ -63,6 +76,28 @@ func _profiles(chamber: Chamber) -> void:
 		"the replay deposits on the curved path through the middle of the arc")
 
 
+func _check_letters(control: Chamber, ink: Chamber) -> void:
+	var plain := control.density[control.front].get_texture().get_image()
+	var actual := ink.density[ink.front].get_texture().get_image()
+	var digit := false
+	var caption := false
+	var repeated := false
+	for y in actual.get_height():
+		for x in actual.get_width():
+			if actual.get_pixel(x, y).r - plain.get_pixel(x, y).r < 0.02:
+				continue
+			if y < actual.get_height() / 2:
+				digit = true
+				if absf(x - actual.get_width() * 0.5) > 15:
+					repeated = true
+			elif y < actual.get_height() * 0.68:
+				caption = true
+			else:
+				repeated = true
+	_expect(digit and caption, "new font ink and the changed LaTeX caption reach the density field")
+	_expect(not repeated, "unchanged letters and the shared equation stay quiet")
+
+
 func _run() -> void:
 	if DisplayServer.get_name() == "headless":
 		printerr("Use a display with the compatibility renderer to test the GPU buffers.")
@@ -72,13 +107,34 @@ func _run() -> void:
 	var swipe := _chamber()
 	var track := _chamber()
 	var diagram := _chamber()
+	var ink := _chamber()
+	var probe := TextProbe.new()
+	probe.text = ink.lettering
+	probe.text.canvas = probe
+	probe.note.age = probe.note.typing_time * 0.8
+	root.add_child(probe)
 	diagram.position = Vector2(340, 190)
 	var initial: PackedByteArray
 	for i in 23:
 		await process_frame
 		await RenderingServer.frame_post_draw
+		if i == 4:
+			probe.note.age = probe.note.typing_time
+			probe.queue_redraw()
+		if i == 8:
+			_expect(_pixels(control.density, control.front) == _pixels(ink.density, ink.front)
+				and ink.lettering.pending.is_empty(), "typing raw LaTeX and drawing its cursor leave no condensation")
+			ink.text_condensation_strength = 0.0
+			probe.value = "AAAAA0BBBBB"
+			probe.note = FigureNote.new("o-photon-stub", true)
+			probe.queue_redraw()
 		if i == 12:
 			initial = _pixels(control.density, control.front)
+			_expect(initial == _pixels(ink.density, ink.front), "zero text strength leaves the field untouched")
+			ink.text_condensation_strength = 0.15
+			probe.value = "AAAAA1BBBBB"
+			probe.note = FigureNote.new("o-corner", true)
+			probe.queue_redraw()
 			_expect(initial == _pixels(swipe.density, swipe.front) and initial == _pixels(track.density, track.front)
 				and initial == _pixels(diagram.density, diagram.front),
 				"identical chambers start with the same density")
@@ -89,6 +145,10 @@ func _run() -> void:
 				"a terminal emits in chamber coordinates with the board offset applied")
 		if i == 13:
 			track.next_track = INF
+			probe.queue_redraw()
+		if i == 14:
+			_check_letters(control, ink)
+			_expect(ink.lettering.pending.is_empty(), "a redraw of the same ink queues no new droplets")
 		if i == 22:
 			var density := _pixels(control.density, control.front)
 			_expect(density != initial, "ambient mist evolves without any particle or pointer input")
@@ -100,6 +160,8 @@ func _run() -> void:
 				"a particle deposits density that outlasts the track's arrival")
 			_expect(_pixels(diagram.density, diagram.front) != density,
 				"diagram streaks also persist in the mist after their sweep ends")
+			_expect(_pixels(ink.density, ink.front) != density and not ink._text_layers[ink.front].visible,
+				"the text impression persists after the one-shot emitter stops")
 	_profiles(diagram)
 	print("Chamber render checks completed with %d failures" % failures)
 	quit(int(failures > 0))

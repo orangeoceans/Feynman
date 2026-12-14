@@ -3,6 +3,7 @@ extends Node2D
 
 signal diagram_track_requested
 
+const Lettering := preload("res://src/game/chamber_text.gd")
 const Tracks := preload("res://src/game/chamber_tracks.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const MIST := preload("res://src/game/mist.gdshader")
@@ -37,6 +38,10 @@ const VAPOR := preload("res://src/game/vapor.tres")
 @export_range(0.01, 0.3) var sweep_seconds := 0.12
 @export_range(0.0, 6.0) var track_brightness := 3.0
 
+## Fraction of the available density deposited by newly visible lettering.
+@export_range(0.0, 1.0, 0.01) var text_condensation_strength := 0.15
+
+var lettering := Lettering.new()
 var still := false
 var fog := ColorRect.new()
 var mist := ShaderMaterial.new()
@@ -59,6 +64,7 @@ var _pointer := Vector2.ZERO
 var _accumulated := 0.0
 var _reset := true
 var _emitters: Array[MultiMeshInstance2D] = []
+var _text_layers: Array[Lettering.Layer] = []
 
 
 func _ready() -> void:
@@ -68,6 +74,7 @@ func _ready() -> void:
 	fog.material = mist
 	fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fog)
+	lettering.enabled = not still
 	if still:
 		set_process(false)
 		return
@@ -91,6 +98,9 @@ func _ready() -> void:
 		emitter.multimesh = _drops
 		density[i].add_child(emitter)
 		_emitters.append(emitter)
+		var layer := Lettering.Layer.new()
+		density[i].add_child(layer)
+		_text_layers.append(layer)
 	for i in 2:
 		_material(velocity[i]).set_shader_parameter("previous", velocity[1 - i].get_texture())
 		_material(density[i]).set_shader_parameter("previous", density[1 - i].get_texture())
@@ -139,6 +149,8 @@ func resize(extent: Vector2) -> void:
 		_material(density[i]).set_shader_parameter("extent", extent)
 		_material(velocity[i]).set_shader_parameter("extent", extent)
 		_emitters[i].scale = Vector2(grid) / extent
+		_text_layers[i].scale = _emitters[i].scale
+		_text_layers[i].position = (-position - fog.position) * _emitters[i].scale
 	mist.set_shader_parameter("static_mist", true)
 	_reset = true
 
@@ -181,6 +193,7 @@ func _process(delta: float) -> void:
 	pending_impulse = Vector2.ZERO
 	vapor.set_shader_parameter("half_life", density_half_life)
 	_update_tracks(dt)
+	lettering.deposit(_text_layers[back], text_condensation_strength)
 
 	# Both passes read the previous pair, so there is no read/write feedback
 	# within a frame and no dependence on sibling viewport render order.

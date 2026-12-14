@@ -72,6 +72,7 @@ func _ready() -> void:
 	show_notes = not show_hints and "captions=0" not in _options and "--no-captions" not in _options
 	var instant := chamber.still or "--no-typeout" in _options
 	typeout = not instant and ("typeout=1" in _options or "--typeout" in _options)
+	chamber.lettering.canvas = self
 	chamber.diagram_track_requested.connect(_emit_diagram_track)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -84,6 +85,7 @@ func _ready() -> void:
 	poem = PoemSidebar.new()
 	poem.position.x = -PoemSidebar.WIDTH
 	poem.instant = instant
+	poem.stanza_shown.connect(chamber.lettering.stanza)
 	add_child(poem)
 	_open(_startup_level(_options))
 
@@ -186,6 +188,9 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if not is_instance_valid(draft) or (is_instance_valid(editor) and editor.visible):
 		return
+	var text := chamber.lettering
+	text.begin_draw()
+	var labels := text if show_hints else null
 	var drawing := not source.is_empty()
 	var shown_brush: String = brush if selected_stroke < 0 else draft.strokes[selected_stroke][2]
 	if replay != null and not comparison.is_empty() and replay_elapsed >= replay.play_time:
@@ -209,16 +214,16 @@ func _draw() -> void:
 	if not conflict.is_empty():
 		Paper.conflict_region(self, draft, conflict)
 	if selected_stroke >= 0:
-		Paper.stroke_actions(self, edit_at, draft.can_reverse(selected_stroke), show_hints)
+		Paper.stroke_actions(self, edit_at, draft.can_reverse(selected_stroke), labels)
 	if tag_picker:
 		var current := draft.tag_stroke()
 		Paper.tag_picker(self, draft.nodes[draft.board.tag[0]].at, _tag_colors(), draft.board,
 			"" if current < 0 else draft.strokes[current][2])
 	if show_hints:
-		Paper.messages(self, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
+		Paper.messages(text, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
 	else:
 		if figure != null:
-			figure.draw(self, Paper.NOTE, Paper.INK, Paper.ACCENT)
+			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)
 		if solved:
 			Paper.solved_mark(self)
 	var chapter: int = draft.board.chapter
@@ -228,14 +233,14 @@ func _draw() -> void:
 		func(b: Dictionary) -> bool: return b.get("optional", false))
 	Paper.controls(self, draft.board, shown_brush, not draft.strokes.is_empty(),
 		solved, _checkable(), 0 if playtesting else level - start,
-		[false] if playtesting else completed.slice(start, stop), flash, optional, _can_advance(), rejected, show_hints)
+		[false] if playtesting else completed.slice(start, stop), flash, optional, _can_advance(), rejected, labels)
 	if not playtesting:
 		Paper.chapters(self, chapter)
 	if debug_tools and not playtesting:
-		Paper.debug_caption(self, level + 1, boards.size())
+		Paper.debug_caption(text, level + 1, boards.size())
 	elif show_notes and not debug_tools:
-		Paper.chapter_name(self, chapter)
-	Paper.editor_button(self, level + 1 if playtesting else 0, show_hints or debug_tools)
+		Paper.chapter_name(text, chapter)
+	Paper.editor_button(self, level + 1 if playtesting else 0, text if show_hints or debug_tools else null)
 
 
 func _status() -> String:

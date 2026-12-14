@@ -20,7 +20,7 @@ The seed gives players the same underlying texture. The shader keeps changing wh
 
 1. **Move the air.** [velocity.gdshader](../src/game/velocity.gdshader) transports the previous velocity through itself, damps it and adds ambient currents and pointer input.
 2. **Carry the mist.** [condensation.gdshader](../src/game/condensation.gdshader) uses the previous velocity to transport the previous density. It blends that result toward freshly sampled ambient mist. With the default half-life, half of a local density difference remains after 0.65 seconds, before accounting for spreading.
-3. **Deposit tracks.** [droplets.gdshader](../src/game/droplets.gdshader) adds soft droplets directly into the new density image. From the next update onward, the air carries those droplets just like the surrounding mist.
+3. **Deposit tracks and lettering.** [droplets.gdshader](../src/game/droplets.gdshader) adds soft droplets directly into the new density image. Newly displayed text leaves a fainter impression in that same image. From the next update onward, the air carries both with the surrounding mist.
 4. **Display the result.** [mist.gdshader](../src/game/mist.gdshader) shades the new density in blue-gray, adds fine screen-space grain and lowers contrast behind the diagram and text.
 
 Both transport passes read the same completed state, so their drawing order is immaterial. A swipe first changes velocity. Its effect on density appears on the following step. The CPU schedules passes and supplies input and droplet geometry. The evolving images stay on the GPU during play.
@@ -49,6 +49,12 @@ The game relies on that softening and skips a separate diffusion pass. It also o
 
 Electrons and positrons scatter more toward the end of their tracks. Muons travel farther and straighter. A photon leaves a gap before a pair of tracks appears. Quarks produce a narrow spray of three tracks and gluons a broader spray of four, suggesting charged fragments in a jet. W and Z endpoints suggest decays with one and two visible charged particles respectively. Neutrinos leave no direct track. An occasional faint, detached recoil suggests a rare interaction.
 
+## How text leaves an impression
+
+[chamber_text.gd](../src/game/chamber_text.gd) collects new lettering for a single simulation step. When a gameplay label changes, it skips the matching beginning and end of the old text. Changing one digit leaves just that digit in the mist. A new stanza contributes its visible lines once, after wrapping and automatic scrolling finish. Scrolling back through the poem or redrawing the board leaves existing text alone.
+
+The optional typing animation draws the raw LaTeX source and cursor directly on screen. Neither affects the chamber. When the finished caption and equation appear, [lettering.gdshader](../src/game/lettering.gdshader) uses the opacity of the typeset letters to add a soft impression to the density field. When one typeset note directly replaces another, the game skips an unchanged caption or equation and subtracts overlapping ink in the changed part.
+
 ## Tuning the effect
 
 Open [main.tscn](../src/scenes/main.tscn) in Godot and select **CloudChamber**. The Inspector exposes three groups of settings. Distances use logical screen pixels, so changing the grid resolution preserves the gesture radius and the scale of the diagram.
@@ -68,6 +74,8 @@ The compatibility renderer uses RGBA8 textures. [fields.gdshaderinc](../src/game
 ### Tracks
 
 **Track Interval** targets a mean of 1.8 seconds between ambient tracks. **Diagram Interval** targets 1.3 seconds between opportunities for the whole board to emit. Increase either interval to make that source quieter. **Sweep Seconds** defaults to 0.12 and controls how quickly a streak appears. **Track Brightness** defaults to 3 and scales deposits from all three sources.
+
+**Text Condensation Strength** defaults to 0.15. Set it to zero to turn off text impressions while keeping particle tracks and gestures active.
 
 ## Checking changes
 

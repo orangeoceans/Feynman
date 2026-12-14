@@ -1,5 +1,7 @@
 extends Control
 
+signal stanza_shown(label: Label, clip: Rect2)
+
 const Paper := preload("res://src/game/paper.gd")
 const Type := preload("res://src/game/document_type.gd")
 const WIDTH := 440
@@ -57,6 +59,7 @@ func reveal(count: int, animate := true) -> void:
 		return
 	var bar := scroll.get_v_scroll_bar()
 	var at_end := bar.value >= bar.max_value - bar.page - 8.0
+	var first := revealed
 	for i in range(revealed, limit):
 		var stanza := Label.new()
 		stanza.text = sections[i]
@@ -71,14 +74,17 @@ func reveal(count: int, animate := true) -> void:
 			stanza.modulate.a = 0.0
 			stanza.create_tween().tween_property(stanza, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
 	revealed = limit
-	if at_end:
-		_scroll_to_end.call_deferred()
+	_finish_reveal.call_deferred(first, limit, at_end)
 
 
-func _scroll_to_end() -> void:
+func _finish_reveal(first: int, limit: int, at_end: bool) -> void:
+	# Wait for wrapping and automatic scrolling before locating the new ink.
 	await get_tree().process_frame
-	if touch_index < 0:
+	if at_end and touch_index < 0:
 		scroll.scroll_vertical = ceili(scroll.get_v_scroll_bar().max_value)
+	await get_tree().process_frame
+	for i in range(first, limit):
+		stanza_shown.emit(poetry.get_child(i), scroll.get_global_rect())
 
 
 func _scroll_touch(event: InputEvent) -> void:

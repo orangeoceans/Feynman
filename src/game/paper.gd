@@ -6,6 +6,7 @@ const Diagram := preload("res://src/game/diagram.gd")
 const P := preload("res://src/game/particles.gd")
 const Notation := preload("res://src/game/notation.gd")
 const Path := preload("res://src/game/stroke_path.gd")
+const Lettering := preload("res://src/game/chamber_text.gd")
 const Type := preload("res://src/game/document_type.gd")
 
 const SIZE := Vector2(1120, 830)
@@ -28,26 +29,26 @@ const SECTIONS := ["Electromagnetism", "Matter and antimatter", "Weak interactio
 	"Strong interactions", "Color flow", "Quark flavor"]
 
 
-static func chapter_name(canvas: Node2D, chapter: int) -> void:
-	canvas.draw_string(Type.roman, Vector2(87, 79), SECTIONS[chapter], HORIZONTAL_ALIGNMENT_LEFT, -1, 27, INK)
+static func chapter_name(text: Lettering, chapter: int) -> void:
+	text.line("chapter", Type.roman, Vector2(87, 79), SECTIONS[chapter], HORIZONTAL_ALIGNMENT_LEFT, -1, 27, INK)
 
 
-static func debug_caption(canvas: Node2D, level: int, total: int) -> void:
+static func debug_caption(text: Lettering, level: int, total: int) -> void:
 	var font := Type.roman
 	var enabled := level < total
-	canvas.draw_string(font, Vector2(87, 77), "Level %d / %d" % [level, total],
+	text.line("level", font, Vector2(87, 77), "Level %d / %d" % [level, total],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GRAPHITE)
-	canvas.draw_string(font, Vector2(DEBUG_SKIP.position.x, 77), "Skip",
+	text.line("skip", font, Vector2(DEBUG_SKIP.position.x, 77), "Skip",
 		HORIZONTAL_ALIGNMENT_CENTER, DEBUG_SKIP.size.x, 23, INK if enabled else MUTED)
 
 
-static func editor_button(canvas: Node2D, test_level: int, labeled: bool) -> void:
+static func editor_button(canvas: Node2D, test_level: int, text: Lettering) -> void:
 	var font := Type.roman
-	if labeled and test_level > 0:
-		canvas.draw_string(font, Vector2(87, 77), "Playtest · Level %d" % test_level,
+	if text != null and test_level > 0:
+		text.line("playtest", font, Vector2(87, 77), "Playtest · Level %d" % test_level,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GRAPHITE)
-	if labeled:
-		canvas.draw_string(font, Vector2(EDITOR.position.x, 77), "Editor",
+	if text != null:
+		text.line("editor", font, Vector2(EDITOR.position.x, 77), "Editor",
 			HORIZONTAL_ALIGNMENT_CENTER, EDITOR.size.x, 21, GRAPHITE)
 	else:
 		var at := EDITOR.get_center()
@@ -93,15 +94,15 @@ static func stroke_action_rect(at: Vector2, i: int, reversible: bool) -> Rect2:
 	return Rect2(x + i * width, y, width, 62)
 
 
-static func stroke_actions(canvas: Node2D, at: Vector2, reversible: bool, labeled: bool) -> void:
+static func stroke_actions(canvas: Node2D, at: Vector2, reversible: bool, text: Lettering) -> void:
 	var bounds := stroke_action_rect(at, 0, reversible)
 	if reversible:
 		bounds = bounds.merge(stroke_action_rect(at, 1, true))
 	_box(canvas, bounds.grow(3), WASH, 12)
 	for i in (2 if reversible else 1):
 		var rect := stroke_action_rect(at, i, reversible).grow(-3)
-		if labeled:
-			_label_button(canvas, rect, "Remove" if i == 0 else "Reverse", GRAPHITE)
+		if text != null:
+			_label_button(text, rect, "Remove" if i == 0 else "Reverse", GRAPHITE)
 		else:
 			var mid := rect.get_center()
 			if i == 0:
@@ -116,15 +117,15 @@ static func stroke_actions(canvas: Node2D, at: Vector2, reversible: bool, labele
 						p, p - Vector2(5, -5) * direction]), GRAPHITE, 2.8, true)
 
 
-static func messages(canvas: Node2D, status: String, optional: bool, solved: bool, editable: bool) -> void:
+static func messages(text: Lettering, status: String, optional: bool, solved: bool, editable: bool) -> void:
 	var font := Type.roman
 	if not solved:
 		var goal := "Optional practice · Make one connected diagram" if optional else "Make one connected diagram"
 		if editable:
 			goal += " · Tap a drawn line to edit"
-		canvas.draw_string(font, Vector2(87, 122), goal, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
+		text.line("goal", font, Vector2(87, 122), goal, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
 	if not status.is_empty():
-		canvas.draw_string(font, Vector2(87, 625), status, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
+		text.line("status", font, Vector2(87, 625), status, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
 
 
 static func solved_mark(canvas: Node2D) -> void:
@@ -139,7 +140,7 @@ static func _selected(canvas: CanvasItem, at: Vector2) -> void:
 
 
 static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: bool, solved: bool, checkable: bool,
-		current: int, completed: Array, flash: float, optional: Array, next: bool, rejected: bool, labeled: bool) -> void:
+		current: int, completed: Array, flash: float, optional: Array, next: bool, rejected: bool, text: Lettering) -> void:
 	for i in completed.size():
 		var step := step_rect(i, completed.size())
 		var center := step.get_center()
@@ -170,8 +171,8 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 				kind, INK if active else MUTED, board, 4.0, 5.5)
 
 	var reset_color := INK if edited else HALO
-	if labeled:
-		_label_button(canvas, RESET, "Reset", reset_color)
+	if text != null:
+		_label_button(text, RESET, "Reset", reset_color)
 	else:
 		var center := RESET.get_center()
 		var angle := -0.65
@@ -424,8 +425,8 @@ static func _socket(canvas: Node2D, at: Vector2, active: bool) -> void:
 	canvas.draw_circle(at, 11, GRAPHITE, false, 3.7, true)
 
 
-static func _label_button(canvas: CanvasItem, rect: Rect2, label: String, ink: Color) -> void:
-	canvas.draw_string(Type.roman, Vector2(rect.position.x, rect.get_center().y + 8),
+static func _label_button(text: Lettering, rect: Rect2, label: String, ink: Color) -> void:
+	text.line(label, Type.roman, Vector2(rect.position.x, rect.get_center().y + 8),
 		label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 23, ink)
 
 
