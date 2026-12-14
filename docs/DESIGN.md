@@ -14,31 +14,9 @@ The 64-board campaign opens with two matching straight layouts that teach contin
 
 The game and built-in editor share a single blue-gray background. White lines and Latin Modern text sit directly on the mist. The red, green and blue quark marks carry information. Keep their inset shapes legible. Small selection marks, open ends, junction rings and optional progress markers each convey state.
 
-Real diffusion chambers reveal tracks when vapor condenses on ions left by charged particles. The [diffusion chamber model](https://github.com/broomva/cloud-chamber#how-it-works) describes droplet growth, scattering and settling. The [educational simulator](https://github.com/iamtoci/cloud-chamber-physics) discusses how track shapes can suggest particle types. This game uses those visual cues at illustrative speeds and densities.
+Ambient streaks drift through the mist independently of the puzzle. Identified endpoints emit trails characteristic of their particle family. Blank terminals stay quiet to avoid hinting at a solution. Moving charged particles leave wakes during a replay. A swipe carries the trails and surrounding mist together.
 
-Ambient tracks appear independently of the puzzle. Diagram streaks start at visible particle markers and follow the line outward with some angular variation. Blank terminals stay quiet until the player attaches a line. During a solution replay, moving charged matter leaves a wake along the drawn path, including bends.
-
-`chamber_tracks.gd` uses stylized detector signatures. Electrons and positrons scatter as they slow. Muons leave longer, straighter tracks. A photon crosses a gap before a pair of tracks appears. Quarks and gluons produce narrow and broad sprays of charged fragments, respectively. W and Z endpoints suggest decays with one or two visible charged particles. A neutrino leaves no direct trail, with an occasional detached recoil to suggest an interaction. These effects exaggerate the likelihood of rare events for visibility.
-
-### How a step works
-
-`cloud_chamber.gd` maintains two pairs of render targets. One pair stores two-dimensional velocity, the other stores condensation density. Each update reads the last completed state and writes the next state into the other target in each pair. Only the rendering test reads the textures back to the CPU.
-
-1. `curl.gdshader` takes the perpendicular gradient of the seamless noise texture once. Each step, `velocity.gdshader` samples that field at two drifting scales to drive the air. It transports and damps the previous current. Taps add a local vortex and swipes add a directional push with counter-rotating flow on either side.
-2. `condensation.gdshader` traces each cell backward through the current to sample the previous density. It blends the transported density toward fresh ambient mist. `droplets.gdshader` adds short, dense tracks, straight tracks, and scattering electron tracks directly to this same target. Once deposited, they follow the same flow and decay as the mist.
-3. `mist.gdshader` shades the density and reduces contrast behind the board and text. Reduced motion uses the static ambient pattern and skips simulation.
-
-### Tuning
-
-Open `src/scenes/main.tscn` in Godot and select **CloudChamber**. The Inspector groups its settings under **Simulation**, **Interaction** and **Tracks**. Increase **Curl Strength** for livelier air, **Velocity Drag** to settle a swipe sooner, or **Density Half Life** to keep trails visible longer. **Pointer Radius** sets the reach of a gesture in logical pixels.
-
-**Track Interval** sets the mean wait between ambient tracks (1.8 seconds). **Diagram Interval** sets a separate wait across all endpoints on the board (1.3 seconds). **Sweep Seconds** controls how long a particle takes to deposit its track. Replays use the timing of the moving markers.
-
-The default target is 30 updates per second. At a density width of 1024, a velocity divisor of 4 gives a width of 256. Both fields follow the aspect ratio of the viewport. The coarser grid limits how small an eddy can be while the denser grid keeps fine particle tracks legible.
-
-Transport uses bilinear interpolation, which introduces numerical diffusion. With uniform motion across a grid axis, an exact shift of one cell per update moves a sharp edge intact. Half a cell mixes neighboring values equally, producing the most blur per update. The fractional part of the shift matters independently along each axis. Changing grid spacing or update rate will therefore change the softness of the tracks. The simulation omits a separate diffusion pass and a pressure solve. Treat the results as a visual effect.
-
-The advection technique follows the approach popularized in computer graphics by Jos Stam, *Stable Fluids* (1999). The turbulence follows the idea of using a perpendicular gradient in two dimensions from Bridson, Houriham and Nordenstam, *Curl-Noise for Procedural Fluid Flow* (2007).
+See [Cloud chamber simulation](CLOUD_CHAMBER.md) for the visual model, GPU passes, particle signatures, tuning controls and rendering tests.
 
 # First playable build (original brief)
 
