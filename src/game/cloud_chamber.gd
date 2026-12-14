@@ -1,6 +1,10 @@
 extends Node2D
 ## A top-down slice of supersaturated vapor. Distances are in logical screen pixels.
 
+signal diagram_track_requested
+
+const Tracks := preload("res://src/game/chamber_tracks.gd")
+const Replay := preload("res://src/game/solution_replay.gd")
 const MIST := preload("res://src/game/mist.gdshader")
 const DENSITY := preload("res://src/game/condensation.gdshader")
 const VELOCITY := preload("res://src/game/velocity.gdshader")
@@ -26,8 +30,10 @@ const VAPOR := preload("res://src/game/vapor.tres")
 @export var swipe_strength := 3.0
 @export var tap_strength := 330.0
 @export_group("Tracks")
-## Mean seconds between tracks, subject to the sweep duration.
-@export_range(0.1, 5.0) var track_interval := 0.43
+## Mean seconds between unrelated background tracks.
+@export_range(0.1, 5.0) var track_interval := 1.8
+## Mean seconds between emissions across the entire diagram.
+@export_range(0.1, 5.0) var diagram_interval := 1.3
 @export_range(0.01, 0.3) var sweep_seconds := 0.12
 @export_range(0.0, 6.0) var track_brightness := 3.0
 
@@ -44,7 +50,9 @@ var pending_tap := false
 var pending_impulse := Vector2.ZERO
 
 var _curl: SubViewport
-var _drops := MultiMesh.new()
+var _drops: Tracks
+var _next_diagram := 0.5
+var _wakes_pending := false
 var _deposit := ShaderMaterial.new()
 var _sweep := 1.0
 var _pointer := Vector2.ZERO
@@ -70,11 +78,7 @@ func _ready() -> void:
 	VAPOR.changed.connect(_bake_curl)
 	_bake_curl()
 
-	_drops.transform_format = MultiMesh.TRANSFORM_2D
-	_drops.use_colors = true
-	_drops.mesh = QuadMesh.new()
-	_drops.instance_count = 1024
-	_drops.visible_instance_count = 0
+	_drops = Tracks.new(rng)
 	_deposit.shader = DROPLETS
 	for i in 2:
 		velocity.append(_surface(VELOCITY))
@@ -125,6 +129,8 @@ func resize(extent: Vector2) -> void:
 	mist.set_shader_parameter("extent", extent)
 	if still:
 		return
+	_sweep = 1.0
+	_wakes_pending = false
 	# Bound the longer dimension even in portrait windows.
 	var grid := Vector2i((extent * density_width / maxf(extent.x, extent.y)).round()).max(Vector2i(2, 2))
 	for i in 2:
@@ -174,16 +180,7 @@ func _process(delta: float) -> void:
 	pending_tap = false
 	pending_impulse = Vector2.ZERO
 	vapor.set_shader_parameter("half_life", density_half_life)
-	if seconds >= next_track:
-		_track()
-		var wait := track_interval * (0.3 - 0.7 * log(maxf(0.0001, rng.randf())))
-		next_track = seconds + maxf(sweep_seconds, wait)
-	if _sweep < 1.0:
-		var start := _sweep
-		_sweep += dt / sweep_seconds
-		_deposit.set_shader_parameter("slice", Vector2(start, _sweep))
-	else:
-		_drops.visible_instance_count = 0
+	_update_tracks(dt)
 
 	# Both passes read the previous pair, so there is no read/write feedback
 	# within a frame and no dependence on sibling viewport render order.
@@ -195,32 +192,46 @@ func _process(delta: float) -> void:
 	_reset = false
 
 
-func _track() -> void:
-	var roll := rng.randf()
-	var alpha := roll < 0.28
-	var electron := roll > 0.58
-	var length := rng.randf_range(95, 210) if alpha else rng.randf_range(420, 1050)
-	if electron:
-		length *= 0.48
-	var direction := Vector2.from_angle(rng.randf() * TAU)
-	var mid := Vector2(rng.randf(), rng.randf()) * fog.size
-	var point := mid - direction * length * 0.5
-	var spacing := 0.45 if alpha else 1.15
-	var count := mini(int(length / spacing), _drops.instance_count)
-	var brightness := rng.randf_range(0.11, 0.19) * track_brightness
-	for i in count:
-		var fraction := float(i) / count
-		# Multiple scattering becomes more pronounced as an electron slows.
-		if electron and i % 7 == 0:
-			direction = direction.rotated(rng.randfn(0, 0.05 + 0.28 * fraction * fraction))
-		point += direction * spacing
-		var spread := 0.9 + fraction if alpha else 0.48
-		var at := point + Vector2(rng.randfn(), rng.randfn()) * spread
-		var intensity := brightness * rng.randf_range(0.18, 1.0)
-		if alpha:
-			intensity *= 0.45 + fraction * fraction
-		var size := Vector2.ONE * rng.randf_range(3.5, 7.0)
-		_drops.set_instance_transform_2d(i, Transform2D(0, size, 0, at))
-		_drops.set_instance_color(i, Color(1, fraction, 0, intensity))
-	_drops.visible_instance_count = count
-	_sweep = 0.0
+# Diagram positions are relative to the parent. The density grid starts at the fog's top left.
+func emit_particle(kind: String, at: Vector2, outward: Vector2) -> void:
+	if still:
+		return
+	_drops.particle(kind, at - position - fog.position, outward, track_brightness)
+	if _drops.count > 0:
+		_sweep = 0.0
+
+
+func trace_replay(replay: Replay, previous: float, now: float) -> void:
+	if still:
+		return
+	# Several game frames may arrive before the next simulation step.
+	if not _wakes_pending:
+		_drops.count = 0
+		_wakes_pending = true
+	_drops.append_wakes(replay, replay.story_at(previous), replay.story_at(now),
+		-position - fog.position, track_brightness)
+
+
+func _update_tracks(dt: float) -> void:
+	if _wakes_pending:
+		# Wakes are already timed by the moving markers. Deposit the whole batch once.
+		_wakes_pending = false
+		_sweep = 1.0
+		_deposit.set_shader_parameter("slice", Vector2(0.0, 1.0))
+		_drops.visible_instance_count = _drops.count
+		return
+	if _sweep >= 1.0 and seconds >= _next_diagram and _next_diagram <= next_track:
+		_next_diagram = seconds + diagram_interval * rng.randf_range(0.72, 1.28)
+		diagram_track_requested.emit()
+	if _sweep >= 1.0 and seconds >= next_track:
+		_drops.ambient(fog.size, track_brightness)
+		_sweep = 0.0
+		var wait := track_interval * (0.3 - 0.7 * log(maxf(0.0001, rng.randf())))
+		next_track = seconds + maxf(sweep_seconds, wait)
+	if _sweep < 1.0:
+		var start := _sweep
+		_sweep += dt / sweep_seconds
+		_deposit.set_shader_parameter("slice", Vector2(start, _sweep))
+		_drops.visible_instance_count = _drops.count
+	else:
+		_drops.visible_instance_count = 0

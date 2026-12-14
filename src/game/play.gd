@@ -27,6 +27,7 @@ var show_notes := true
 var typeout := false
 var figure: FigureNote
 var chamber: Chamber
+var _last_emitter := ""
 var _options := _launch_options()
 var poem: PoemSidebar
 var poem_levels := {}
@@ -71,6 +72,7 @@ func _ready() -> void:
 	show_notes = not show_hints and "captions=0" not in _options and "--no-captions" not in _options
 	var instant := chamber.still or "--no-typeout" in _options
 	typeout = not instant and ("typeout=1" in _options or "--typeout" in _options)
+	chamber.diagram_track_requested.connect(_emit_diagram_track)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	for i in boards.size():
@@ -131,6 +133,7 @@ func _open(index: int) -> void:
 
 func _start(board: Dictionary, solution: Diagram = null) -> void:
 	draft = solution if solution != null else Diagram.new(board)
+	_last_emitter = ""
 	figure = FigureNote.new(board.id, not typeout) if show_notes else null
 	brush = draft.board.brush
 	solved = solution != null
@@ -139,6 +142,28 @@ func _start(board: Dictionary, solution: Diagram = null) -> void:
 	replay = null
 	comparison.clear()
 	_cancel()
+
+
+func _emit_diagram_track() -> void:
+	if replay != null or (is_instance_valid(editor) and editor.visible):
+		return
+	# Only use identities the player can already see. Unconnected terminals are blank.
+	var candidates: Array[String] = []
+	for id: String in draft.nodes:
+		if draft.nodes[id].role == Boards.TERMINAL and not draft.analysis.links[id].is_empty():
+			candidates.append(id)
+	if candidates.is_empty():
+		return
+	if candidates.size() > 1:
+		candidates.erase(_last_emitter)
+	var id := candidates[chamber.rng.randi_range(0, candidates.size() - 1)]
+	_last_emitter = id
+	var edge: int = draft.analysis.links[id][0]
+	var path := draft.centerlines[edge]
+	var at: Vector2 = draft.nodes[id].at
+	# Continue the tangent out of the terminal even on a bent or reversed edge.
+	var neighbor := path[1] if draft.edges[edge][0] == id else path[-2]
+	chamber.emit_particle(draft.terminal_kind(id, solved), at, neighbor.direction_to(at))
 
 
 func _process(dt: float) -> void:
@@ -151,6 +176,7 @@ func _process(dt: float) -> void:
 		flash = maxf(0.0, flash - dt * (1.7 if solved else 1.25))
 		queue_redraw()
 	if replay != null:
+		chamber.trace_replay(replay, replay_elapsed, replay_elapsed + dt)
 		replay_elapsed += dt
 		if replay_elapsed >= _play_time():
 			_finish_replay()

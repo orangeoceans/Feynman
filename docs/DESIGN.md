@@ -14,7 +14,11 @@ The 64-board campaign opens with two matching straight layouts that teach contin
 
 The game and built-in editor share a single blue-gray background. White lines and Latin Modern text sit directly on the mist. The red, green and blue quark marks carry information. Keep their inset shapes legible. Small selection marks, open ends, junction rings and optional progress markers each convey state.
 
-Real diffusion chambers reveal tracks when vapor condenses on ions left by charged particles. The [diffusion chamber model](https://github.com/broomva/cloud-chamber#how-it-works) describes droplet growth, scattering and settling. The [educational simulator](https://github.com/iamtoci/cloud-chamber-physics) discusses how track shapes can suggest particle types. This game uses those visual cues at illustrative speeds and densities. Background tracks have no connection to a puzzle’s solution.
+Real diffusion chambers reveal tracks when vapor condenses on ions left by charged particles. The [diffusion chamber model](https://github.com/broomva/cloud-chamber#how-it-works) describes droplet growth, scattering and settling. The [educational simulator](https://github.com/iamtoci/cloud-chamber-physics) discusses how track shapes can suggest particle types. This game uses those visual cues at illustrative speeds and densities.
+
+Ambient tracks appear independently of the puzzle. Diagram streaks start at visible particle markers and follow the line outward with some angular variation. Blank terminals stay quiet until the player attaches a line. During a solution replay, moving charged matter leaves a wake along the drawn path, including bends.
+
+`chamber_tracks.gd` uses stylized detector signatures. Electrons and positrons scatter as they slow. Muons leave longer, straighter tracks. A photon crosses a gap before a pair of tracks appears. Quarks and gluons produce narrow and broad sprays of charged fragments, respectively. W and Z endpoints suggest decays with one or two visible charged particles. A neutrino leaves no direct trail, with an occasional detached recoil to suggest an interaction. These effects exaggerate the likelihood of rare events for visibility.
 
 ### How a step works
 
@@ -26,7 +30,9 @@ Real diffusion chambers reveal tracks when vapor condenses on ions left by charg
 
 ### Tuning
 
-Open `src/scenes/main.tscn` in Godot and select **CloudChamber**. The Inspector groups its settings under **Simulation**, **Interaction** and **Tracks**. Increase **Curl Strength** for livelier air, **Velocity Drag** to settle a swipe sooner, or **Density Half Life** to keep trails visible longer. **Pointer Radius** sets the reach of a gesture in logical pixels. **Sweep Seconds** controls how long a particle takes to deposit its track.
+Open `src/scenes/main.tscn` in Godot and select **CloudChamber**. The Inspector groups its settings under **Simulation**, **Interaction** and **Tracks**. Increase **Curl Strength** for livelier air, **Velocity Drag** to settle a swipe sooner, or **Density Half Life** to keep trails visible longer. **Pointer Radius** sets the reach of a gesture in logical pixels.
+
+**Track Interval** sets the mean wait between ambient tracks (1.8 seconds). **Diagram Interval** sets a separate wait across all endpoints on the board (1.3 seconds). **Sweep Seconds** controls how long a particle takes to deposit its track. Replays use the timing of the moving markers.
 
 The default target is 30 updates per second. At a density width of 1024, a velocity divisor of 4 gives a width of 256. Both fields follow the aspect ratio of the viewport. The coarser grid limits how small an eddy can be while the denser grid keeps fine particle tracks legible.
 

@@ -31,6 +31,7 @@ func _run() -> void:
 	Engine.time_scale = 4.0
 	_figure_notes()
 	_cloud_chamber()
+	_diagram_tracks()
 	_continuation_rules()
 	_opening_audit()
 	_rounded_strokes()
@@ -92,10 +93,47 @@ func _cloud_chamber() -> void:
 	static_chamber.still = true
 	root.add_child(static_chamber)
 	static_chamber.disturb(Vector2.ONE)
+	static_chamber.emit_particle(B.CIRCLE, Vector2.ZERO, Vector2.RIGHT)
 	_expect(not static_chamber.is_processing() and not static_chamber.pending_tap
-		and static_chamber.density.is_empty() and static_chamber.velocity.is_empty(),
+		and static_chamber.density.is_empty() and static_chamber.velocity.is_empty() and static_chamber._drops == null,
 		"reduced motion keeps the vapor still without allocating the simulation")
 	static_chamber.free()
+
+
+func _diagram_tracks() -> void:
+	var game := Game.instantiate()
+	root.add_child(game)
+	var chamber: Chamber = game.chamber
+	if chamber.still:
+		game.free()
+		return
+	chamber.rng.seed = 42
+	chamber.next_track = INF
+	game._open(5)
+	chamber._next_diagram = 0.0
+	chamber._process(0.05)
+	_expect(chamber._drops.visible_instance_count == 0, "blank terminals do not give away a solution")
+	game.draft.add("tl", "a", B.SOLID)
+	chamber._next_diagram = 0.0
+	chamber._process(0.05)
+	_expect(game._last_emitter == "tl" and chamber._drops.visible_instance_count > 0,
+		"a newly identified terminal emits even with ambient tracks disabled")
+
+	game._open(0)
+	game.draft.add("lp", "rp", B.SOLID)
+	game._submit()
+	var replay: Replay = game.replay
+	var track := replay.tracks[0]
+	var halfway := replay.playback_at(lerpf(track.begin, track.end, 0.5))
+	game._process(halfway * 0.5)
+	game._process(halfway * 0.5)
+	chamber._process(0.05)
+	var samples := ceili(track.distance / Chamber.Tracks.SPACING)
+	_expect(chamber._drops.visible_instance_count == ceili(samples * 0.5),
+		"successive replay frames deposit the distance covered before the next mist step")
+	chamber._process(0.05)
+	_expect(chamber._drops.visible_instance_count == 0, "the wake is deposited only once")
+	game.free()
 
 
 func _figure_notes() -> void:
