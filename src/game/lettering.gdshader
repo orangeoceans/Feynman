@@ -15,6 +15,7 @@ void fragment() {
 	if (stamp.x > 0.5) {
 		coverage = max(0.0, coverage - texture(TEXTURE, UV + previous_offset).a);
 	}
-	// Lift the soft edges of fine strokes. Only red contributes to density.
-	COLOR = vec4(1.0, 0.0, 0.0, sqrt(coverage) * stamp.y);
+	// Red joins the mist. Green marks fresh lettering for just one velocity
+	// update, since the density pass only carries red and its fraction in blue.
+	COLOR = vec4(1.0, 1.0, 0.0, sqrt(coverage) * stamp.y);
 }

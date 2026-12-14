@@ -123,6 +123,7 @@ func _run() -> void:
 			probe.queue_redraw()
 		if i == 8:
 			_expect(_pixels(control.density, control.front) == _pixels(ink.density, ink.front)
+				and _pixels(control.velocity, control.front) == _pixels(ink.velocity, ink.front)
 				and ink.lettering.pending.is_empty(), "typing raw LaTeX and drawing its cursor leave no condensation")
 			ink.text_condensation_strength = 0.0
 			probe.value = "AAAAA0BBBBB"
@@ -130,8 +131,10 @@ func _run() -> void:
 			probe.queue_redraw()
 		if i == 12:
 			initial = _pixels(control.density, control.front)
-			_expect(initial == _pixels(ink.density, ink.front), "zero text strength leaves the field untouched")
-			ink.text_condensation_strength = 0.15
+			_expect(initial == _pixels(ink.density, ink.front)
+				and _pixels(control.velocity, control.front) == _pixels(ink.velocity, ink.front),
+				"zero text strength leaves both fields untouched")
+			ink.text_condensation_strength = control.text_condensation_strength
 			probe.value = "AAAAA1BBBBB"
 			probe.note = FigureNote.new("o-corner", true)
 			probe.queue_redraw()
@@ -149,6 +152,14 @@ func _run() -> void:
 		if i == 14:
 			_check_letters(control, ink)
 			_expect(ink.lettering.pending.is_empty(), "a redraw of the same ink queues no new droplets")
+		if i == 15:
+			var air := _pixels(control.velocity, control.front)
+			var lifted := _pixels(ink.velocity, ink.front)
+			var strongest := 0
+			for j in range(1, air.size(), 4):
+				strongest = maxi(strongest, air[j] - lifted[j])
+			_expect(strongest > 0, "the air above new letters moves upward")
+			_expect(air == _pixels(track.velocity, track.front), "particle deposits do not trigger text lift")
 		if i == 22:
 			var density := _pixels(control.density, control.front)
 			_expect(density != initial, "ambient mist evolves without any particle or pointer input")

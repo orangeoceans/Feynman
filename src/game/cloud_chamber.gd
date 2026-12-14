@@ -39,7 +39,9 @@ const VAPOR := preload("res://src/game/vapor.tres")
 @export_range(0.0, 6.0) var track_brightness := 3.0
 
 ## Fraction of the available density deposited by newly visible lettering.
-@export_range(0.0, 1.0, 0.01) var text_condensation_strength := 0.15
+@export_range(0.0, 1.0, 0.01) var text_condensation_strength := 0.75
+## Peak upward speed in logical pixels per second added once above new letters.
+@export_range(0.0, 120.0, 1.0) var text_lift := 95.0
 
 var lettering := Lettering.new()
 var still := false
@@ -103,6 +105,7 @@ func _ready() -> void:
 		_text_layers.append(layer)
 	for i in 2:
 		_material(velocity[i]).set_shader_parameter("previous", velocity[1 - i].get_texture())
+		_material(velocity[i]).set_shader_parameter("deposits", density[1 - i].get_texture())
 		_material(density[i]).set_shader_parameter("previous", density[1 - i].get_texture())
 		_material(density[i]).set_shader_parameter("velocity", velocity[1 - i].get_texture())
 
@@ -185,6 +188,7 @@ func _process(delta: float) -> void:
 		shader.set_shader_parameter("reset", _reset)
 	wind.set_shader_parameter("drag", velocity_drag)
 	wind.set_shader_parameter("forcing", curl_strength)
+	wind.set_shader_parameter("text_lift", text_lift if _text_layers[front].visible else 0.0)
 	wind.set_shader_parameter("pointer", _pointer)
 	wind.set_shader_parameter("radius", pointer_radius)
 	wind.set_shader_parameter("impulse", pending_impulse.limit_length(270.0) * interaction_strength)

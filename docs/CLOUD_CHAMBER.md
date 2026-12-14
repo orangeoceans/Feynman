@@ -18,7 +18,7 @@ The seed gives players the same underlying texture. The shader keeps changing wh
 
 [CloudChamber](../src/game/cloud_chamber.gd) keeps two Godot `SubViewport` targets for each field. One holds the last completed image, called the front buffer. The other receives the next image, called the back buffer. After each update they trade jobs. This is **ping-pong rendering**.
 
-1. **Move the air.** [velocity.gdshader](../src/game/velocity.gdshader) transports the previous velocity through itself, damps it and adds ambient currents and pointer input.
+1. **Move the air.** [velocity.gdshader](../src/game/velocity.gdshader) transports the previous velocity through itself, damps it and adds ambient currents, pointer input and a brief lift over fresh lettering.
 2. **Carry the mist.** [condensation.gdshader](../src/game/condensation.gdshader) uses the previous velocity to transport the previous density. It blends that result toward freshly sampled ambient mist. With the default half-life, half of a local density difference remains after 0.65 seconds, before accounting for spreading.
 3. **Deposit tracks and lettering.** [droplets.gdshader](../src/game/droplets.gdshader) adds soft droplets directly into the new density image. Newly displayed text leaves a fainter impression in that same image. From the next update onward, the air carries both with the surrounding mist.
 4. **Display the result.** [mist.gdshader](../src/game/mist.gdshader) shades the new density in blue-gray, adds fine screen-space grain and lowers contrast behind the diagram and text.
@@ -55,6 +55,8 @@ Electrons and positrons scatter more toward the end of their tracks. Muons trave
 
 The optional typing animation draws the raw LaTeX source and cursor directly on screen. Neither affects the chamber. When the finished caption and equation appear, [lettering.gdshader](../src/game/lettering.gdshader) uses the opacity of the typeset letters to add a soft impression to the density field. When one typeset note directly replaces another, the game skips an unchanged caption or equation and subtracts overlapping ink in the changed part.
 
+To let the mist drift clear of the white letters, the shader also marks fresh ink in the density image’s spare green channel. On the next step the velocity shader averages four samples of that mask per airflow cell and nudges the air upward just above the strokes. The density pass clears the mask as it carries the mist forward. The current then blends with swipes and ambient motion. Steps without fresh ink skip those extra samples.
+
 ## Tuning the effect
 
 Open [main.tscn](../src/scenes/main.tscn) in Godot and select **CloudChamber**. The Inspector exposes three groups of settings. Distances use logical screen pixels, so changing the grid resolution preserves the gesture radius and the scale of the diagram.
@@ -75,7 +77,7 @@ The compatibility renderer uses RGBA8 textures. [fields.gdshaderinc](../src/game
 
 **Track Interval** targets a mean of 1.8 seconds between ambient tracks. **Diagram Interval** targets 1.3 seconds between opportunities for the whole board to emit. Increase either interval to make that source quieter. **Sweep Seconds** defaults to 0.12 and controls how quickly a streak appears. **Track Brightness** defaults to 3 and scales deposits from all three sources.
 
-**Text Condensation Strength** defaults to 0.15. Set it to zero to turn off text impressions while keeping particle tracks and gestures active.
+**Text Condensation Strength** defaults to 0.75. Set it to zero to disable both text impressions and their lift while keeping particle tracks and gestures active. **Text Lift** caps the upward impulse at 95 logical pixels per second by default. Set just the lift to zero to let existing currents carry the impressions.
 
 ## Checking changes
 
