@@ -8,7 +8,8 @@ const Path := preload("res://src/game/stroke_path.gd")
 const P := preload("res://src/game/particles.gd")
 const Paper := preload("res://src/game/paper.gd")
 const SPEED := 0.67
-const LEAD := 0.12
+# Let the diagram settle above the caption before the first particle launches.
+const LEAD := 0.30
 const HOLD := 0.15
 const LANDING := 0.26
 const EXCHANGE_SPAN := 0.30
@@ -575,8 +576,12 @@ func _is_cycle(track: Track, incident: Dictionary) -> bool:
 	return false
 
 
+func entrance(elapsed: float) -> float:
+	return smoothstep(0.0, LEAD, elapsed)
+
+
 func opacity(elapsed: float) -> float:
-	return lerpf(1.0, 0.22, smoothstep(0.0, LEAD, elapsed))
+	return lerpf(1.0, 0.22, entrance(elapsed))
 
 
 func draw(canvas: Node2D, elapsed: float) -> void:

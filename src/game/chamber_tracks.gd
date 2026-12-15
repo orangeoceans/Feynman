@@ -87,8 +87,10 @@ func append_wakes(replay: Replay, previous: float, now: float, offset: Vector2, 
 			continue
 		# Sample by distance along the actual bent strand, independent of frame rate.
 		var steps := ceili(track.distance / SPACING)
-		var start := ceili(track.progress_at(previous) * steps)
-		var stop := mini(ceili(track.progress_at(now) * steps), start + instance_count - count)
+		# Converting the replay clock back to story time can push an exact
+		# droplet boundary a few floating-point units past the integer.
+		var start := ceili(track.progress_at(previous) * steps - 1e-7)
+		var stop := mini(ceili(track.progress_at(now) * steps - 1e-7), start + instance_count - count)
 		var spread := 0.65 if track.kind == B.TRIANGLE else (3.0 if P.quark(track.kind) else 1.8)
 		# Slightly wider droplets keep the wake visible underneath the faded stroke.
 		for i in range(start, stop):

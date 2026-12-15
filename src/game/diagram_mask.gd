@@ -39,11 +39,11 @@ func resize(grid: Vector2i, extent: Vector2, layout: Transform2D) -> void:
 	_material.set_shader_parameter("spread", Vector2.ONE * 2.8 / extent)
 
 
-func place(draft: Diagram) -> void:
+func place(draft: Diagram, offset: Vector2) -> void:
 	# Capture the accepted edge now. More inputs can arrive before the next mist step.
 	var index := draft.edges.size() - 1
 	var edge: Array = draft.edges[index]
-	_lines.append(Notation.stroke.bind(_ink, draft.nodes[edge[0]].at, draft.nodes[edge[1]].at,
+	_lines.append(Notation.stroke.bind(_ink, draft.nodes[edge[0]].at + offset, draft.nodes[edge[1]].at + offset,
 		draft.stroke_kind(index), Paper.INK, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge)))
 
 

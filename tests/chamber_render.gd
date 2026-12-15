@@ -10,6 +10,7 @@ const Chapters := preload("res://src/game/chapters.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const Type := preload("res://src/game/document_type.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
+const Paper := preload("res://src/game/paper.gd")
 var failures := 0
 
 
@@ -17,11 +18,12 @@ class TextProbe extends Node2D:
 	var text: Chamber.Lettering
 	var value := ""
 	var note := FigureNote.new("o-photon-stub")
+	var progress := 0.7
 
 	func _draw() -> void:
 		text.begin_draw()
 		text.line("probe", Type.mono, Vector2(-145, -60), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 50, Color.WHITE)
-		note.draw(text, Rect2(-440, 0, 880, 140), Color.WHITE, Color.WHITE)
+		note.draw(text, Rect2(-440, 0, 880, 140), Color.WHITE, Color.WHITE, progress)
 
 
 func _initialize() -> void:
@@ -162,20 +164,24 @@ func _diagram_impressions() -> void:
 	await process_frame
 	await _expect_ink(game, points, [], "opening a board")
 	game.brush = B.WAVE
-	game._press(nodes.upper.at, game.MOUSE)
-	game._move(nodes.lower.at)
-	await _expect_ink(game, points, [], "preview")
+	var shift: Vector2 = game.diagram_offset
+	var editing := points.duplicate()
+	for key in editing:
+		editing[key] += shift
+	game._press(nodes.upper.at + shift, game.MOUSE)
+	game._move(nodes.lower.at + shift)
+	await _expect_ink(game, editing, [], "preview")
 	game._release(Vector2.ZERO, game.MOUSE)
-	await _expect_ink(game, points, [], "rejected drop")
-	game._press(nodes.upper.at, game.MOUSE)
-	game._release(nodes.lower.at, game.MOUSE)
-	await _expect_ink(game, points, ["wave", "junction"], "mouse placement")
+	await _expect_ink(game, editing, [], "rejected drop")
+	game._press(nodes.upper.at + shift, game.MOUSE)
+	game._release(nodes.lower.at + shift, game.MOUSE)
+	await _expect_ink(game, editing, ["wave", "junction"], "mouse placement")
 	game.queue_redraw()
-	await _expect_ink(game, points, [], "redraw")
+	await _expect_ink(game, editing, [], "redraw")
 	game.brush = B.SOLID
-	game._press(nodes.lowerrp.at, 2)
-	game._release(nodes.lower.at, 2)
-	await _expect_ink(game, points, ["muon"], "touch placement")
+	game._press(nodes.lowerrp.at + shift, 2)
+	game._release(nodes.lower.at + shift, 2)
+	await _expect_ink(game, editing, ["muon"], "touch placement")
 	game._submit()
 	await _expect_ink(game, points, [], "replay start")
 	game.replay_elapsed = game._play_time() - 0.01
@@ -206,6 +212,15 @@ func _diagram_impressions() -> void:
 	game.queue_free()
 
 
+func _has_caption_pixels(frame: Image, game: Node2D) -> bool:
+	var area := Rect2i(game.to_global(Paper.NOTE.position), Paper.NOTE.size)
+	var data := frame.get_region(area).get_data()
+	for i in range(0, data.size(), 4):
+		if data[i] > 100:
+			return true
+	return false
+
+
 func _replay_fade() -> void:
 	# Use a uniform background to isolate opacity from the moving mist.
 	var view := SubViewport.new()
@@ -214,25 +229,51 @@ func _replay_fade() -> void:
 	root.add_child(view)
 	var game := Game.instantiate()
 	game.get_node("Music").autoplay = false
-	game._options = PackedStringArray(["--no-motion"])
+	game._options = PackedStringArray()
 	view.add_child(game)
 	game.chamber.fog.hide()
 	game.set_process(false)
 	game._open(game.chapter_starts[2])
 	game.draft.add("lowerrp", "lower", B.SOLID)
 	game.draft.add("upper", "lower", B.WAVE)
-	game._submit()
-	# Sample just before the moving markers appear on the terminals.
-	game.replay_elapsed = game.replay.playback_at(Replay.LEAD * 0.95)
+	var joint := Vector2i(game.to_global(game.draft.nodes.upper.at))
+	var terminal := Vector2i(game.to_global(game.draft.nodes.upperl.at))
+	var shift := Vector2i(game.diagram_offset)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var frame := view.get_texture().get_image()
-	var joint := Vector2i(game.to_global(game.draft.nodes.upper.at))
-	var terminal := Vector2i(game.to_global(game.draft.nodes.upperl.at))
+	_expect(shift.y > 0 and frame.get_pixelv(joint + shift).r8 > 240 and not _has_caption_pixels(frame, game),
+		"the editable diagram is centered without a caption, even with a valid solution drawn")
+	game._submit()
+	game._process(game.replay.playback_at(Replay.LEAD * 0.5))
+	await process_frame
+	await RenderingServer.frame_post_draw
+	frame = view.get_texture().get_image()
+	var mid := frame.get_pixelv(joint + shift / 2).r8
+	_expect(mid > 100 and mid < 220 and _has_caption_pixels(frame, game)
+		and not game.chamber.lettering._current.has("tile"),
+		"the diagram lifts and fades while the source starts typing")
+	# Sample just before the moving markers appear on the terminals.
+	game.replay_elapsed = game.replay.playback_at(Replay.LEAD * 0.95)
+	game.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	frame = view.get_texture().get_image()
 	var line := frame.get_pixelv(joint + Vector2i(40, 0)).r8
 	_expect(line > 50 and line < 100 and absi(frame.get_pixelv(joint).r8 - line) <= 1
 		and absi(frame.get_pixelv(terminal).r8 - line) <= 1,
 		"the replay fades a line, its junction and its terminal to the same brightness")
+	game.replay_elapsed = game._play_time() - 0.01
+	game.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	_expect(not game.chamber.lettering._current.has("tile"), "the typeset caption waits for the last frame")
+	game._process(0.02)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	frame = view.get_texture().get_image()
+	_expect(game.chamber.lettering._current.has("tile") and _has_caption_pixels(frame, game)
+		and frame.get_pixelv(joint).r8 > 240, "caption and restored diagram appear on the same frame")
 	view.queue_free()
 
 
@@ -249,7 +290,6 @@ func _run() -> void:
 	var probe := TextProbe.new()
 	probe.text = ink.lettering
 	probe.text.canvas = probe
-	probe.note.age = probe.note.typing_time * 0.8
 	root.add_child(probe)
 	diagram.position = Vector2(340, 190)
 	var initial: PackedByteArray
@@ -257,7 +297,7 @@ func _run() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		if i == 4:
-			probe.note.age = probe.note.typing_time
+			probe.progress = 0.90
 			probe.queue_redraw()
 		if i == 8:
 			_expect(_pixels(control.density, control.front) == _pixels(ink.density, ink.front)
@@ -265,7 +305,7 @@ func _run() -> void:
 				and ink.lettering.pending.is_empty(), "typing raw LaTeX and drawing its cursor leave no condensation")
 			ink.text_condensation_strength = 0.0
 			probe.value = "AAAAA0BBBBB"
-			probe.note = FigureNote.new("o-photon-stub", true)
+			probe.progress = 1.0
 			probe.queue_redraw()
 		if i == 12:
 			initial = _pixels(control.density, control.front)
@@ -274,7 +314,7 @@ func _run() -> void:
 				"zero text strength leaves both fields untouched")
 			ink.text_condensation_strength = control.text_condensation_strength
 			probe.value = "AAAAA1BBBBB"
-			probe.note = FigureNote.new("o-corner", true)
+			probe.note = FigureNote.new("o-corner")
 			probe.queue_redraw()
 			_expect(initial == _pixels(swipe.density, swipe.front) and initial == _pixels(track.density, track.front)
 				and initial == _pixels(diagram.density, diagram.front),

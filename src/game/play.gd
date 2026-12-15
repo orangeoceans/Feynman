@@ -37,6 +37,15 @@ var brush := ""
 var solved := false
 var replay: Replay
 var replay_elapsed := 0.0
+# Center the editable field in the space it shares with the solved caption.
+var diagram_offset: Vector2:
+	get:
+		if not show_notes or chamber.still or (solved and replay == null):
+			return Vector2.ZERO
+		var shift := Vector2.DOWN * roundf(Paper.NOTE.size.y * 0.5)
+		if replay == null:
+			return shift
+		return shift * (1.0 - replay.entrance(replay.story_at(replay_elapsed)))
 @onready var _replay_group: CanvasGroup = $ReplayDiagram
 @onready var _replay_ink: Node2D = $ReplayDiagram/Ink
 var _replay_board: Diagram
@@ -146,9 +155,9 @@ func _start(board: Dictionary, solution: Diagram = null) -> void:
 	chamber.clear_diagram()
 	draft = solution if solution != null else Diagram.new(board)
 	_last_emitter = ""
-	figure = FigureNote.new(board.id, not typeout) if show_notes else null
 	brush = draft.board.brush
 	solved = solution != null
+	figure = FigureNote.new(board.id) if solved and show_notes else null
 	_clear_feedback()
 	tag_shortcut = false
 	replay = null
@@ -170,15 +179,12 @@ func _emit_diagram_track() -> void:
 		candidates.erase(_last_emitter)
 	var id := candidates[chamber.rng.randi_range(0, candidates.size() - 1)]
 	_last_emitter = id
-	chamber.emit_particle(draft.terminal_kind(id, solved), draft.nodes[id].at)
+	chamber.emit_particle(draft.terminal_kind(id, solved), draft.nodes[id].at + diagram_offset)
 
 
 func _process(dt: float) -> void:
 	if is_instance_valid(editor) and editor.visible:
 		return
-	if figure != null and figure.active():
-		figure.age += dt
-		queue_redraw()
 	if flash > 0.0:
 		flash = maxf(0.0, flash - dt * (1.7 if solved else 1.25))
 		queue_redraw()
@@ -206,6 +212,7 @@ func _draw() -> void:
 	var shown_brush: String = brush if selected_stroke < 0 else draft.strokes[selected_stroke][2]
 	if replay == null:
 		_replay_board = null
+		draw_set_transform(diagram_offset)
 		Paper.diagram(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
 			solved, selected_stroke)
@@ -213,6 +220,7 @@ func _draw() -> void:
 			Paper.blocked_drop(self, pointer)
 	else:
 		# Composite the opaque diagram first. Fade it once behind the moving highlights.
+		_replay_group.position = diagram_offset
 		var comparing := not comparison.is_empty() and replay_elapsed >= replay.play_time
 		var board: Diagram = comparison.draft if comparing else draft
 		if _replay_board != board:
@@ -239,11 +247,13 @@ func _draw() -> void:
 		var current := draft.tag_stroke()
 		Paper.tag_picker(self, draft.nodes[draft.board.tag[0]].at, _tag_colors(), draft.board,
 			"" if current < 0 else draft.strokes[current][2])
+	draw_set_transform(Vector2.ZERO)
 	if show_hints:
 		Paper.messages(text, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
 	else:
-		if figure != null:
-			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)
+		if figure != null and (replay == null or typeout):
+			var progress := replay_elapsed / _play_time() if replay != null else 1.0
+			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)
 		if solved:
 			Paper.solved_mark(self)
 	var chapter: int = draft.board.chapter
@@ -349,26 +359,27 @@ func _notification(what: int) -> void:
 		_cancel()
 
 
-func _press(at: Vector2, id: int) -> void:
+func _press(screen_at: Vector2, id: int) -> void:
 	if finger != IDLE:
 		return
-	if Paper.EDITOR.has_point(at):
+	if Paper.EDITOR.has_point(screen_at):
 		_open_editor()
 		return
-	if debug_tools and not playtesting and Paper.DEBUG_SKIP.has_point(at):
+	if debug_tools and not playtesting and Paper.DEBUG_SKIP.has_point(screen_at):
 		if level + 1 < boards.size():
 			_open(level + 1)
 		return
-	if Paper.RESET.has_point(at):
+	if Paper.RESET.has_point(screen_at):
 		_reset()
 		return
-	if Paper.CHECK.has_point(at):
+	if Paper.CHECK.has_point(screen_at):
 		_submit()
 		return
-	if not playtesting and _select_board(at):
+	if not playtesting and _select_board(screen_at):
 		return
 	if solved:
 		return
+	var at := screen_at - diagram_offset
 	var tag: Array = draft.board.get("tag", [])
 	var start := draft.nearest(at, SNAP)
 	var taps_tag: bool = not tag.is_empty() and (start == tag[0]
@@ -386,7 +397,7 @@ func _press(at: Vector2, id: int) -> void:
 	if selected_stroke >= 0 and _stroke_action(at):
 		return
 	for i in draft.board.tools.size():
-		if Paper.tool_rect(i, draft.board.tools.size()).has_point(at):
+		if Paper.tool_rect(i, draft.board.tools.size()).has_point(screen_at):
 			brush = draft.board.tools[i]
 			tag_shortcut = not tag.is_empty() and brush in P.COLORED_QUARKS
 			if tag_shortcut:
@@ -407,7 +418,7 @@ func _press(at: Vector2, id: int) -> void:
 		press_at = at
 		if not aiming:
 			source = start
-		_move(at)
+		_move(screen_at)
 	elif start.is_empty():
 		var hit := draft.editable_stroke_at(at, 20.0)
 		if hit >= 0 and hit == draft.tag_stroke():
@@ -452,7 +463,7 @@ func _assign_tag(kind: String) -> void:
 	var placing := draft.tag_stroke() < 0
 	if draft.set_tag(kind):
 		if placing:
-			chamber.place_line(draft)
+			chamber.place_line(draft, diagram_offset)
 		_clear_feedback()
 	if tag_shortcut:
 		brush = draft.board.brush
@@ -508,8 +519,8 @@ func _select_board(at: Vector2) -> bool:
 
 
 func _move(at: Vector2) -> void:
-	pointer = at
-	var nearest := draft.nearest(at, SNAP)
+	pointer = at - diagram_offset
+	var nearest := draft.nearest(pointer, SNAP)
 	hover = nearest if not solved and draft.can_attach(nearest) else ""
 	queue_redraw()
 
@@ -528,10 +539,11 @@ func _drop_on_ink() -> bool:
 	return _free_target() and draft.over_ink(pointer)
 
 
-func _release(at: Vector2, id: int) -> void:
+func _release(screen_at: Vector2, id: int) -> void:
 	if finger != id:
 		return
-	_move(at)
+	_move(screen_at)
+	var at := pointer
 	if not aiming and press_at.distance_to(at) < TAP:
 		aiming = true
 		finger = IDLE
@@ -548,7 +560,7 @@ func _release(at: Vector2, id: int) -> void:
 			else:
 				added = draft.add(source, "", brush, at)
 		if added:
-			chamber.place_line(draft)
+			chamber.place_line(draft, diagram_offset)
 			_clear_feedback()
 	_cancel()
 
@@ -632,6 +644,7 @@ func _submit() -> void:
 				feedback = "The pieces connect, but the lines don’t form a valid interaction."
 		return
 	solved = true
+	figure = FigureNote.new(draft.board.id) if show_notes else null
 	replay = Replay.new(draft)
 	comparison = draft.companion()
 	replay_elapsed = 0.0

@@ -159,24 +159,39 @@ func _diagram_tracks() -> void:
 
 
 func _figure_notes() -> void:
-	for option in ["", "--no-typeout", "typeout=0", "--no-motion", "motion=0"]:
+	for option in ["", "--no-typeout", "typeout=0", "--no-motion", "motion=0", "--no-captions", "hints=1"]:
 		var game := Game.instantiate()
 		game._options = PackedStringArray() if option.is_empty() else PackedStringArray([option])
 		root.add_child(game)
-		_expect(game.figure.active() == option.is_empty(), "raw TeX types by default and respects %s" % option)
 		game._process(4.0)
-		_expect(not game.figure.active(), "the finished equation replaces the source")
+		_expect(game.figure == null, "time alone cannot reveal the caption")
+		game.draft.add("lp", "rp", B.SOLID)
+		_expect(game.figure == null, "a valid draft still waits for Check")
+		var start: Vector2 = game.diagram_offset
+		game._submit()
+		var notes: bool = option not in ["--no-captions", "hints=1"]
+		_expect((game.figure != null) == notes and (not notes or game.typeout == option.is_empty()),
+			"a successful check respects the caption and typing options %s" % option)
+		game._process(game.replay.playback_at(Replay.LEAD * 0.5))
+		_expect(game.diagram_offset.is_equal_approx(start * 0.5), "the diagram rises during the fade")
+		game._process(game._play_time())
+		_expect(game.diagram_offset.is_zero_approx() and game.replay == null and (game.figure != null) == notes,
+			"the caption and diagram settle together")
+		game._open(1)
+		_expect(game.figure == null, "the next puzzle starts without a caption")
+		game._open(0)
+		_expect(game.replay == null and (game.figure != null) == notes, "review opens the finished caption")
+		game._reset()
+		_expect(game.figure == null and game.diagram_offset == start, "reset restores the drawing layout")
 		game.free()
 	var boards := Chapters.all()
 	for i in boards.size():
 		var note := FigureNote.new(boards[i].id)
 		_expect(note.tile == i and not note.source.contains("\\textbf{Figure")
-			and note.source.contains("\\mathcal{L}") and note.active(),
+			and note.source.contains("\\mathcal{L}"),
 			"figure %d has editable TeX and the matching compiled Lagrangian" % (i + 1))
-	var first := FigureNote.new(boards[0].id, true)
-	_expect(not first.active() and first.tile == 0, "reduced motion starts with the typeset figure")
 	var draft := FigureNote.new("draft-without-a-caption")
-	_expect(not draft.active() and draft.tile < 0, "custom playtests need not have a shipped caption")
+	_expect(draft.tile < 0, "custom playtests need not have a shipped caption")
 	_expect(FigureNote.ATLAS.get_width() <= 4096 and FigureNote.ATLAS.get_height() <= 4096,
 		"the caption atlas fits in a portable WebGL texture")
 
@@ -1241,15 +1256,15 @@ func _interaction_review() -> void:
 	game._start(blank)
 	_draw_moves(game, [["tlp", "trp", B.WAVE]], true)
 	var on_ink := Vector2(560, 225)
-	game._press(_point(game, "blp"), 2)
-	game._move(on_ink)
+	game._press(_point(game, "blp") + game.diagram_offset, 2)
+	game._move(on_ink + game.diagram_offset)
 	_expect(game._drop_on_ink(), "the preview distinguishes a drop on a stroke from a junction")
-	game._release(on_ink, 2)
+	game._release(on_ink + game.diagram_offset, 2)
 	_expect(game.draft.strokes.size() == 1 and not game.feedback.is_empty() and not game.draft.nodes.has("@1"),
 		"a drop on an existing line cannot create a false junction")
 	_draw_moves(game, [["blp", "brp", B.WAVE]], true)
 	_click(Paper.CHECK.get_center(), true)
-	_expect(game.feedback.begins_with("2 separate pieces") and game.draft.analysis.mismatches.is_empty()
+	_expect(game.figure == null and game.feedback.begins_with("2 separate pieces") and game.draft.analysis.mismatches.is_empty()
 		and game.pieces.size() == 2 and game.draft.strokes.size() == 2,
 		"straight photon rows are accepted as strokes and explained as two separate pieces")
 	game._start(blank)
@@ -1575,20 +1590,23 @@ func _click(at: Vector2, touch: bool) -> void:
 
 func _drag(from: Vector2, to: Vector2, touch: bool) -> void:
 	_button(from, true, touch)
+	var game := root.get_node("Feynman")
+	var target: Vector2 = game.to_global(to + game.diagram_offset)
 	if touch:
 		var motion := InputEventScreenDrag.new()
 		motion.index = 2
-		motion.position = root.get_node("Feynman").to_global(to)
+		motion.position = target
 		root.push_input(motion, true)
 	else:
 		var motion := InputEventMouseMotion.new()
-		motion.position = root.get_node("Feynman").to_global(to)
+		motion.position = target
 		root.push_input(motion, true)
 	_button(to, false, touch)
 
 
 func _button(at: Vector2, pressed: bool, touch: bool) -> void:
-	at = root.get_node("Feynman").to_global(at)
+	var game := root.get_node("Feynman")
+	at = game.to_global(at + game.diagram_offset if Paper.FIELD.has_point(at) else at)
 	if touch:
 		var event := InputEventScreenTouch.new()
 		event.index = 2

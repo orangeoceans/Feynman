@@ -246,9 +246,9 @@ func _process(delta: float) -> void:
 	_reset = false
 
 
-func place_line(draft: Diagram) -> void:
+func place_line(draft: Diagram, offset: Vector2) -> void:
 	if not still:
-		_diagram_mask.place(draft)
+		_diagram_mask.place(draft, offset)
 
 
 func restore_diagram(draft: Diagram) -> void:
