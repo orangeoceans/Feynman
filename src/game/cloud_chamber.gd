@@ -12,6 +12,7 @@ const VELOCITY := preload("res://src/game/velocity.gdshader")
 const CURL := preload("res://src/game/curl.gdshader")
 const DROPLETS := preload("res://src/game/droplets.gdshader")
 const VAPOR := preload("res://src/game/vapor.tres")
+const MAX_IMPULSE := 270.0
 
 @export_group("Simulation")
 ## Cells along the longer side. The shorter side follows the window aspect ratio.
@@ -27,14 +28,16 @@ const VAPOR := preload("res://src/game/vapor.tres")
 @export_group("Interaction")
 ## Scale taps and swipes together, including fast swipes that reach the impulse limit.
 @export_range(0.0, 1.0, 0.05) var interaction_strength := 0.5
+## Fraction of drag strength for mouse movement with no button down.
+@export_range(0.0, 1.0, 0.05) var hover_strength := 0.5
 @export_range(10.0, 500.0) var pointer_radius := 105.0
 @export var swipe_strength := 3.0
 @export var tap_strength := 330.0
 @export_group("Tracks")
 ## Mean seconds between unrelated background tracks.
-@export_range(0.1, 5.0) var track_interval := 1.8
+@export_range(0.1, 5.0) var track_interval := 2.7
 ## Mean seconds between emissions across the entire diagram.
-@export_range(0.1, 5.0) var diagram_interval := 1.3
+@export_range(0.1, 5.0, 0.05) var diagram_interval := 1.95
 @export_range(0.01, 0.3) var sweep_seconds := 0.12
 @export_range(0.0, 6.0) var track_brightness := 3.0
 
@@ -54,7 +57,11 @@ var seconds := 0.0
 var rng := RandomNumberGenerator.new()
 var next_track := 0.0
 var pending_tap := false
-var pending_impulse := Vector2.ZERO
+var pending_impulse: Vector2:
+	get:
+		# Scale after limiting so even a fast hover pushes half as hard as a drag.
+		var hover := _hover_impulse.limit_length(MAX_IMPULSE) * hover_strength
+		return (_drag_impulse + hover).limit_length(MAX_IMPULSE)
 
 var _curl: SubViewport
 var _drops: Tracks
@@ -63,6 +70,8 @@ var _wakes_pending := false
 var _deposit := ShaderMaterial.new()
 var _sweep := 1.0
 var _pointer := Vector2.ZERO
+var _hover_impulse := Vector2.ZERO
+var _drag_impulse := Vector2.ZERO
 var _accumulated := 0.0
 var _reset := true
 var _emitters: Array[MultiMeshInstance2D] = []
@@ -158,11 +167,15 @@ func resize(extent: Vector2) -> void:
 	_reset = true
 
 
-func disturb(at: Vector2, motion := Vector2.ZERO) -> void:
+func disturb(at: Vector2, motion := Vector2.ZERO, hovering := false) -> void:
 	if not still:
 		_pointer = at
-		pending_tap = pending_tap or motion.is_zero_approx()
-		pending_impulse += motion * swipe_strength
+		if hovering:
+			_hover_impulse += motion * swipe_strength
+		elif motion.is_zero_approx():
+			pending_tap = true
+		else:
+			_drag_impulse += motion * swipe_strength
 
 
 func _process(delta: float) -> void:
@@ -191,10 +204,11 @@ func _process(delta: float) -> void:
 	wind.set_shader_parameter("text_lift", text_lift if _text_layers[front].visible else 0.0)
 	wind.set_shader_parameter("pointer", _pointer)
 	wind.set_shader_parameter("radius", pointer_radius)
-	wind.set_shader_parameter("impulse", pending_impulse.limit_length(270.0) * interaction_strength)
+	wind.set_shader_parameter("impulse", pending_impulse * interaction_strength)
 	wind.set_shader_parameter("spin", tap_strength * interaction_strength if pending_tap else 0.0)
 	pending_tap = false
-	pending_impulse = Vector2.ZERO
+	_drag_impulse = Vector2.ZERO
+	_hover_impulse = Vector2.ZERO
 	vapor.set_shader_parameter("half_life", density_half_life)
 	_update_tracks(dt)
 	lettering.deposit(_text_layers[back], text_condensation_strength)
@@ -210,10 +224,10 @@ func _process(delta: float) -> void:
 
 
 # Diagram positions are relative to the parent. The density grid starts at the fog's top left.
-func emit_particle(kind: String, at: Vector2, outward: Vector2) -> void:
+func emit_particle(kind: String, at: Vector2) -> void:
 	if still:
 		return
-	_drops.particle(kind, at - position - fog.position, outward, track_brightness)
+	_drops.particle(kind, at - position - fog.position, track_brightness)
 	if _drops.count > 0:
 		_sweep = 0.0
 

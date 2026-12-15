@@ -173,9 +173,14 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 		var b: Vector2 = draft.nodes[edge[1]].at
 		track.chord_distance += a.distance_to(b)
 		var kind := draft.stroke_kind(index, true)
-		var path := Notation.trace_path(a, b, kind, _board, Path.bend(edge))
-		if from != edge[0]:
-			path.reverse()
+		var path: PackedVector2Array
+		if from != edge[0] and P.muon_family(kind):
+			# Follow the same strand through a continuation drawn in reverse.
+			path = Notation.trace_path(b, a, kind, _board, -Path.bend(edge))
+		else:
+			path = Notation.trace_path(a, b, kind, _board, Path.bend(edge))
+			if from != edge[0]:
+				path.reverse()
 		for point in path:
 			if track.points.is_empty() or point != track.points[-1]:
 				track.points.append(point)
@@ -195,6 +200,10 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 			track.kind = choices[0]
 		elif track.kind == P.DASH:
 			track.kind = P.NU_E
+	if P.muon_family(track.kind):
+		# Center the marker only at the two ends of the complete rail.
+		track.points[0] = draft.nodes[track.from].at
+		track.points[-1] = draft.nodes[track.to].at
 	var backwards: bool = rank[track.from] > rank[track.to]
 	if backwards:
 		track.reverse()

@@ -24,7 +24,7 @@ var solutions := {}
 var debug_tools := false
 var show_hints := false
 var show_notes := true
-var typeout := false
+var typeout := true
 var figure: FigureNote
 var chamber: Chamber
 var _last_emitter := ""
@@ -70,8 +70,7 @@ func _ready() -> void:
 	debug_tools = debug_tools or "--debug" in _options or "debug=1" in _options
 	show_hints = show_hints or "--hints" in _options or "hints=1" in _options
 	show_notes = not show_hints and "captions=0" not in _options and "--no-captions" not in _options
-	var instant := chamber.still or "--no-typeout" in _options
-	typeout = not instant and ("typeout=1" in _options or "--typeout" in _options)
+	typeout = not chamber.still and "typeout=0" not in _options and "--no-typeout" not in _options
 	chamber.lettering.canvas = self
 	chamber.diagram_track_requested.connect(_emit_diagram_track)
 	get_viewport().size_changed.connect(_layout)
@@ -84,7 +83,7 @@ func _ready() -> void:
 	completed.fill(false)
 	poem = PoemSidebar.new()
 	poem.position.x = -PoemSidebar.WIDTH
-	poem.instant = instant
+	poem.instant = not typeout
 	poem.stanza_shown.connect(chamber.lettering.stanza)
 	add_child(poem)
 	_open(_startup_level(_options))
@@ -160,12 +159,7 @@ func _emit_diagram_track() -> void:
 		candidates.erase(_last_emitter)
 	var id := candidates[chamber.rng.randi_range(0, candidates.size() - 1)]
 	_last_emitter = id
-	var edge: int = draft.analysis.links[id][0]
-	var path := draft.centerlines[edge]
-	var at: Vector2 = draft.nodes[id].at
-	# Continue the tangent out of the terminal even on a bent or reversed edge.
-	var neighbor := path[1] if draft.edges[edge][0] == id else path[-2]
-	chamber.emit_particle(draft.terminal_kind(id, solved), at, neighbor.direction_to(at))
+	chamber.emit_particle(draft.terminal_kind(id, solved), draft.nodes[id].at)
 
 
 func _process(dt: float) -> void:
@@ -313,7 +307,7 @@ func _input(event: InputEvent) -> void:
 			_release(at, MOUSE)
 	elif event is InputEventMouseMotion and finger in [IDLE, MOUSE]:
 		if not event.relative.is_zero_approx():
-			chamber.disturb(chamber.to_local(event.position), event.relative)
+			chamber.disturb(chamber.to_local(event.position), event.relative, event.button_mask == 0)
 		_move(to_local(event.position))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:

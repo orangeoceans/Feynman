@@ -33,9 +33,9 @@ func ambient(extent: Vector2, brightness: float) -> void:
 		1.0 if electron else 0.0, alpha)
 
 
-func particle(kind: String, at: Vector2, outward: Vector2, brightness: float) -> void:
+func particle(kind: String, at: Vector2, brightness: float) -> void:
 	count = 0
-	var axis := outward.rotated(rng.randf_range(-0.32, 0.32))
+	var axis := Vector2.from_angle(rng.randf() * TAU)
 	var light := rng.randf_range(0.17, 0.23) * brightness
 	if kind in [B.CIRCLE, B.SOLID]:
 		_ray(at, axis, rng.randf_range(180, 340), light, 1.0)

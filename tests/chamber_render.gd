@@ -58,12 +58,19 @@ func _branches(drops: Chamber.Tracks) -> int:
 func _profiles(chamber: Chamber) -> void:
 	var drops := chamber._drops
 	for kind: String in [B.CIRCLE, B.TRIANGLE, B.WAVE, "qr", P.CURL]:
-		drops.particle(kind, Vector2.ZERO, Vector2.RIGHT, 1.0)
+		drops.particle(kind, Vector2.ZERO, 1.0)
 		var first := drops.get_instance_transform_2d(0).origin
 		var branches: int = {B.WAVE: 2, "qr": 3, P.CURL: 4}.get(kind, 1)
 		_expect(_branches(drops) == branches, "%s emits the expected number of trails" % kind)
-		_expect(first.x > 20.0 if kind == B.WAVE else first.length() < 5.0,
+		_expect(first.length() > 20.0 if kind == B.WAVE else first.length() < 5.0,
 			"only the photon travels a gap before its pair appears")
+
+	var sectors := {}
+	for i in 96:
+		drops.particle(B.TRIANGLE, Vector2.ZERO, 1.0)
+		var end := drops.get_instance_transform_2d(drops.count - 1).origin
+		sectors[floori((end.angle() + PI) * 8.0 / TAU)] = true
+	_expect(sectors.size() == 8, "a single diagram endpoint can emit into all eight octants")
 
 	var arc := Diagram.new(Chapters.all()[11])
 	arc.add("a", "b", B.SOLID)
@@ -143,7 +150,7 @@ func _run() -> void:
 				"identical chambers start with the same density")
 			swipe.disturb(Vector2.ZERO, Vector2(28, 0))
 			track.next_track = 0.0
-			diagram.emit_particle(B.CIRCLE, Vector2(120, 170), Vector2.RIGHT)
+			diagram.emit_particle(B.CIRCLE, Vector2(120, 170))
 			_expect(diagram._drops.get_instance_transform_2d(0).origin.distance_to(Vector2(230, 220)) < 5.0,
 				"a terminal emits in chamber coordinates with the board offset applied")
 		if i == 13:

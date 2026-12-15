@@ -87,13 +87,31 @@ func _cloud_chamber() -> void:
 			_expect(chamber.front != before and not chamber.pending_tap and chamber.pending_impulse.is_zero_approx(),
 				"a simulation step swaps buffers and consumes pointer input once")
 		_expect(game.draft.strokes.is_empty(), "disturbing empty space adds no strokes")
+		for speed in [12.0, 200.0]:
+			var hover := InputEventMouseMotion.new()
+			hover.position = game.to_global(point)
+			hover.relative = Vector2(speed, 0)
+			root.push_input(hover, true)
+			var light := chamber.pending_impulse
+			chamber._process(1.0 / chamber.simulation_hz)
+			hover.button_mask = MOUSE_BUTTON_MASK_LEFT
+			root.push_input(hover, true)
+			var drag := chamber.pending_impulse
+			chamber._process(1.0 / chamber.simulation_hz)
+			var swipe := InputEventScreenDrag.new()
+			swipe.position = hover.position
+			swipe.relative = hover.relative
+			root.push_input(swipe, true)
+			_expect(drag.x > 0 and light.is_equal_approx(drag * 0.5) and chamber.pending_impulse.is_equal_approx(drag),
+				"hover stirs half as strongly as mouse and finger drags, including at the speed cap")
+			chamber._process(1.0 / chamber.simulation_hz)
 	game.free()
 
 	var static_chamber := Chamber.new()
 	static_chamber.still = true
 	root.add_child(static_chamber)
 	static_chamber.disturb(Vector2.ONE)
-	static_chamber.emit_particle(B.CIRCLE, Vector2.ZERO, Vector2.RIGHT)
+	static_chamber.emit_particle(B.CIRCLE, Vector2.ZERO)
 	_expect(not static_chamber.is_processing() and not static_chamber.pending_tap
 		and static_chamber.density.is_empty() and static_chamber.velocity.is_empty() and static_chamber._drops == null
 		and not static_chamber.lettering.enabled and static_chamber._text_layers.is_empty(),
@@ -105,6 +123,8 @@ func _diagram_tracks() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
 	var chamber: Chamber = game.chamber
+	_expect(is_equal_approx(chamber.track_interval, 2.7) and is_equal_approx(chamber.diagram_interval, 1.95),
+		"ambient and diagram streaks run at two-thirds of their former rates")
 	if chamber.still:
 		game.free()
 		return
@@ -138,6 +158,14 @@ func _diagram_tracks() -> void:
 
 
 func _figure_notes() -> void:
+	for option in ["", "--no-typeout", "typeout=0", "--no-motion", "motion=0"]:
+		var game := Game.instantiate()
+		game._options = PackedStringArray() if option.is_empty() else PackedStringArray([option])
+		root.add_child(game)
+		_expect(game.figure.active() == option.is_empty(), "raw TeX types by default and respects %s" % option)
+		game._process(4.0)
+		_expect(not game.figure.active(), "the finished equation replaces the source")
+		game.free()
 	var boards := Chapters.all()
 	for i in boards.size():
 		var note := FigureNote.new(boards[i].id)
@@ -619,6 +647,21 @@ func _muon_notation() -> void:
 		var track := replay.tracks[0]
 		_expect(track.kind == kind and absf(track.at(0.5).y - draft.nodes.lp.at.y) > 2.0,
 			"the replay follows a drawn muon strand through a generic continuation")
+		var reversed := Diagram.new(board)
+		reversed.add("rp", "lp", brush)
+		var reverse_track := Replay.new(reversed).tracks[0]
+		if kind == B.TRIANGLE:
+			for solution in [draft, reversed]:
+				var span := Paper._muon_span(solution, 2)
+				_expect(Paper._muon_span(solution, 0).is_empty() and Paper._muon_span(solution, 1).is_empty()
+					and span.has(draft.nodes.l.at) and span.has(draft.nodes.r.at),
+					"the full muon continuation draws once with no caps at its ports")
+		for rail in [track, reverse_track]:
+			var straight := true
+			for point in rail.points.slice(1, -1):
+				if not is_equal_approx(point.y, rail.points[1].y):
+					straight = false
+			_expect(straight, "muon strands keep their spacing through ports in both draw directions")
 
 
 func _quark_ink() -> void:

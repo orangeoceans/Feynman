@@ -218,15 +218,18 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 	var earlier: Array[PackedVector2Array] = []
 	for i in draft.edges.size():
 		var edge: Array = draft.edges[i]
-		var a: Vector2 = draft.nodes[edge[0]].at
-		var b: Vector2 = draft.nodes[edge[1]].at
 		var path := draft.centerlines[i]
-		_clear_crossings(canvas, path, earlier)
 		var kind: String = draft.stroke_kind(i, settled)
+		if kind == Board.TRIANGLE and not draft.board.get("directed", false) and path.size() == 2:
+			path = _muon_span(draft, i)
+		if not path.is_empty():
+			_clear_crossings(canvas, path, earlier)
 		if selected >= 0 and i == draft.board.fixed.size() + selected:
 			var width := 39.0 if kind == P.CURL or kind in P.COLOR_CURLS else 27.0
-			canvas.draw_polyline(path, Color(ACCENT, 0.21), width, true)
-		Notation.stroke(canvas, a, b, kind, ink, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
+			canvas.draw_polyline(draft.centerlines[i], Color(ACCENT, 0.21), width, true)
+		if path.is_empty():
+			continue
+		Notation.stroke(canvas, path[0], path[-1], kind, ink, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
 		earlier.append(path)
 	if not source.is_empty():
 		var target: Vector2 = pointer if snap.is_empty() else draft.nodes[snap].at
@@ -270,6 +273,32 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 				canvas.draw_circle(at + Vector2(0, -22), 3.0, MUTED, true, -1, true)
 		elif draft.can_attach(id):
 			_tip(canvas, draft, id, id in [source, snap, hover])
+
+
+# Draw collinear muon segments once at the last edge so antialiased caps
+# never overlap at a completed port. Each piece stays independently editable.
+static func _muon_span(draft: Diagram, index: int) -> PackedVector2Array:
+	var ends: Array = draft.edges[index].slice(0, 2)
+	for side in 2:
+		var current := index
+		while draft.nodes[ends[side]].role == Board.PORT:
+			var links: Array = draft.analysis.links[ends[side]]
+			if links.size() != 2:
+				break
+			var next: int = links[1] if links[0] == current else links[0]
+			if draft.stroke_kind(next) != Board.TRIANGLE or draft.centerlines[next].size() != 2:
+				break
+			var edge: Array = draft.edges[next]
+			var far: String = edge[1] if edge[0] == ends[side] else edge[0]
+			var at: Vector2 = draft.nodes[ends[side]].at
+			var origin: Vector2 = draft.nodes[ends[1 - side]].at
+			if origin == at or not origin.direction_to(at).is_equal_approx(at.direction_to(draft.nodes[far].at)):
+				break
+			if next > index:
+				return PackedVector2Array()
+			ends[side] = far
+			current = next
+	return PackedVector2Array([draft.nodes[ends[0]].at, draft.nodes[ends[1]].at])
 
 
 static func _diagram_center(nodes: Dictionary) -> Vector2:

@@ -44,7 +44,7 @@ The game relies on that softening and skips a separate diffusion pass. It also o
 [chamber_tracks.gd](../src/game/chamber_tracks.gd) builds batches of up to 1,024 droplets in a shared `MultiMesh`. Each droplet stores its progress along the track in the green channel of its instance color. During a sweep, the shader deposits only the newly reached portion. Three sources share this path.
 
 - **Ambient streaks** occur independently of the puzzle. They include short dense alpha-like tracks, long straight tracks and wandering electron tracks.
-- **Diagram streaks** start at a visible particle marker and continue outward along the tangent of its line, with a small random angle. All endpoints share one timer. Blank terminals stay quiet, and the game avoids repeating the same endpoint when another is available.
+- **Diagram streaks** start at a visible particle marker. Each emission picks a heading uniformly around the full circle, independent of the line’s direction. The branches of a pair or jet share that heading and fan out around it. All endpoints share one timer. Blank terminals stay quiet, and the game avoids repeating the same endpoint when another is available.
 - **Solution replays** take priority over scheduled streaks. Moving charged matter leaves a wake along the actual drawn path, including bends. The game samples the distance covered between replay times and collects those samples until the next mist update. This keeps the wake aligned when the game draws more frames than the chamber simulates.
 
 Electrons and positrons scatter more toward the end of their tracks. Muons travel farther and straighter. A photon leaves a gap before a pair of tracks appears. Quarks produce a narrow spray of three tracks and gluons a broader spray of four, suggesting charged fragments in a jet. W and Z endpoints suggest decays with one and two visible charged particles respectively. Neutrinos leave no direct track. An occasional faint, detached recoil suggests a rare interaction.
@@ -53,7 +53,7 @@ Electrons and positrons scatter more toward the end of their tracks. Muons trave
 
 [chamber_text.gd](../src/game/chamber_text.gd) collects new lettering for a single simulation step. When a gameplay label changes, it skips the matching beginning and end of the old text. Changing one digit leaves just that digit in the mist. A new stanza contributes its visible lines once, after wrapping and automatic scrolling finish. Scrolling back through the poem or redrawing the board leaves existing text alone.
 
-The optional typing animation draws the raw LaTeX source and cursor directly on screen. Neither affects the chamber. When the finished caption and equation appear, [lettering.gdshader](../src/game/lettering.gdshader) uses the opacity of the typeset letters to add a soft impression to the density field. When one typeset note directly replaces another, the game skips an unchanged caption or equation and subtracts overlapping ink in the changed part.
+By default, the typing animation draws the raw LaTeX source and cursor directly on screen. Neither affects the chamber. When the finished caption and equation appear, [lettering.gdshader](../src/game/lettering.gdshader) uses the opacity of the typeset letters to add a soft impression to the density field. When one typeset note directly replaces another, the game skips an unchanged caption or equation and subtracts overlapping ink in the changed part.
 
 To let the mist drift clear of the white letters, the shader also marks fresh ink in the density image’s spare green channel. On the next step the velocity shader averages four samples of that mask per airflow cell and nudges the air upward just above the strokes. The density pass clears the mask as it carries the mist forward. The current then blends with swipes and ambient motion. Steps without fresh ink skip those extra samples.
 
@@ -71,11 +71,11 @@ The compatibility renderer uses RGBA8 textures. [fields.gdshaderinc](../src/game
 
 ### Interaction
 
-**Interaction Strength** defaults to 0.5 and scales both taps and swipes. **Pointer Radius** defaults to 105 pixels. **Swipe Strength** defaults to 3 and **Tap Strength** to 330. To soften both gestures while preserving their reach, lower Interaction Strength.
+**Interaction Strength** defaults to 0.5 and scales both taps and swipes. **Pointer Radius** defaults to 105 pixels. **Swipe Strength** defaults to 3 and **Tap Strength** to 330. **Hover Strength** defaults to 0.5 and applies only to mouse movement with no button held. A fast hover still pushes half as hard as a fast drag because the speed limit applies before this multiplier.
 
 ### Tracks
 
-**Track Interval** targets a mean of 1.8 seconds between ambient tracks. **Diagram Interval** targets 1.3 seconds between opportunities for the whole board to emit. Increase either interval to make that source quieter. **Sweep Seconds** defaults to 0.12 and controls how quickly a streak appears. **Track Brightness** defaults to 3 and scales deposits from all three sources.
+**Track Interval** targets a mean of 2.7 seconds between ambient tracks. **Diagram Interval** targets 1.95 seconds between opportunities for the whole board to emit. Increase either interval to make that source quieter. **Sweep Seconds** defaults to 0.12 and controls how quickly a streak appears. **Track Brightness** defaults to 3 and scales deposits from all three sources.
 
 **Text Condensation Strength** defaults to 0.75. Set it to zero to disable both text impressions and their lift while keeping particle tracks and gestures active. **Text Lift** caps the upward impulse at 95 logical pixels per second by default. Set just the lift to zero to let existing currents carry the impressions.
 

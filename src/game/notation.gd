@@ -58,9 +58,11 @@ static func trace_path(a: Vector2, b: Vector2, kind: String, board: Dictionary, 
 		return Path.centerline(a, b, bend)
 	var path := PackedVector2Array()
 	var samples := maxi(2, ceili(length / 3.0))
+	var parallel := P.muon_family(kind)
 	for i in samples + 1:
-		path.append(_strand_point(a, axis, length, length * i / samples, -2.6))
-	path[-1] = b
+		path.append(_strand_point(a, axis, length, length * i / samples, -2.6, parallel))
+	if not parallel:
+		path[-1] = b
 	return Path.warp(path, a, b, bend)
 
 
@@ -101,9 +103,12 @@ static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
 	return path
 
 
-static func _strand_point(a: Vector2, axis: Vector2, length: float, x: float, offset: float) -> Vector2:
-	var taper := minf(1.0, minf(x, length - x) / 13.0)
-	return a + axis * x + axis.orthogonal() * offset * smoothstep(0.0, 1.0, taper)
+static func _strand_point(a: Vector2, axis: Vector2, length: float, x: float, offset: float,
+		parallel: bool) -> Vector2:
+	# Muon strands keep their spacing across ports and underneath junction dots.
+	if not parallel:
+		offset *= smoothstep(0.0, 13.0, minf(x, length - x))
+	return a + axis * x + axis.orthogonal() * offset
 
 
 static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2, axis: Vector2,
@@ -118,6 +123,7 @@ static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2, axis: Vector2,
 		for end: Vector2 in [a, b]:
 			canvas.draw_circle(end, width / 2, line_ink, true, -1, true)
 	else:
+		var parallel := P.muon_family(kind)
 		for i in count:
 			var offset := 5.2 * (i - (count - 1) * 0.5)
 			var samples := maxi(2, ceili(length / 3.0))
@@ -126,7 +132,7 @@ static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2, axis: Vector2,
 				if dashed and j % 8 > 4:
 					continue
 				var x := length * j / samples
-				path.append(_strand_point(a, axis, length, x, offset))
+				path.append(_strand_point(a, axis, length, x, offset, parallel))
 				if dashed and j % 8 == 4:
 					canvas.draw_polyline(Path.warp(path, a, b, bend), line_ink, width if count == 1 else width * 0.55, true)
 					path.clear()
