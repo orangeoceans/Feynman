@@ -84,7 +84,7 @@ The compatibility renderer uses RGBA8 textures. [fields.gdshaderinc](../src/game
 
 ### Interaction
 
-**Interaction Strength** defaults to 0.5 and scales both taps and swipes. **Pointer Radius** defaults to 105 pixels. **Swipe Strength** defaults to 3 and **Tap Strength** to 330. **Hover Strength** defaults to 0.5 and applies only to mouse movement with no button held. A fast hover still pushes half as hard as a fast drag because the speed limit applies before this multiplier.
+**Interaction Strength** defaults to 0.5 and scales both taps and swipes. **Pointer Radius** defaults to 105 pixels. **Swipe Strength** defaults to 3 and **Tap Strength** to 330. **Hover Strength** defaults to 0.25 and applies only to mouse movement with no button held. A fast hover still pushes a quarter as hard as a fast drag because the speed limit applies before this multiplier.
 
 ### Tracks
 

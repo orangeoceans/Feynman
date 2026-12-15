@@ -140,6 +140,7 @@ func _expect_ink(game: Node2D, points: Dictionary, expected: Array, action: Stri
 
 func _diagram_impressions() -> void:
 	var game := Game.instantiate()
+	game.get_node("Music").autoplay = false
 	game._options = PackedStringArray(["--no-typeout"])
 	root.add_child(game)
 	game._open(game.chapter_starts[2])
@@ -212,6 +213,7 @@ func _replay_fade() -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
 	var game := Game.instantiate()
+	game.get_node("Music").autoplay = false
 	game._options = PackedStringArray(["--no-motion"])
 	view.add_child(game)
 	game.chamber.fog.hide()

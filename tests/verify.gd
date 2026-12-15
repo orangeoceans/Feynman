@@ -102,8 +102,8 @@ func _cloud_chamber() -> void:
 			swipe.position = hover.position
 			swipe.relative = hover.relative
 			root.push_input(swipe, true)
-			_expect(drag.x > 0 and light.is_equal_approx(drag * 0.5) and chamber.pending_impulse.is_equal_approx(drag),
-				"hover stirs half as strongly as mouse and finger drags, including at the speed cap")
+			_expect(drag.x > 0 and light.is_equal_approx(drag * 0.25) and chamber.pending_impulse.is_equal_approx(drag),
+				"hover stirs a quarter as strongly as mouse and finger drags, including at the speed cap")
 			chamber._process(1.0 / chamber.simulation_hz)
 	game.free()
 
@@ -918,6 +918,8 @@ func _rules_and_undo() -> void:
 
 func _playthrough() -> void:
 	var game := Game.instantiate()
+	# Music is exercised in _campaign_session. Keep the input playthrough silent.
+	game.get_node("Music").autoplay = false
 	root.add_child(game)
 	await process_frame
 
@@ -1448,11 +1450,23 @@ func _campaign_session() -> void:
 	var old_contents := FileAccess.get_file_as_string(path) if had_file else ""
 	var first := Game.instantiate()
 	root.add_child(first)
+	var music: AudioStreamPlayer = first.get_node("Music")
+	_expect(music.playing and music.stream is AudioStreamOggVorbis and music.stream.loop,
+		"the background music starts automatically and loops")
+	var playback := music.get_stream_playback()
 	first.draft.add("lp", "rp", B.SOLID)
 	first._submit()
 	first._process(first._play_time())
 	first._submit()
 	_expect(first.level == 1 and first.poem.revealed == 2, "progress and stanzas advance within the session")
+	_expect(music.playing and music.get_stream_playback() == playback, "advancing keeps the same music playback")
+	var toggle := InputEventKey.new()
+	toggle.keycode = KEY_M
+	toggle.pressed = true
+	root.push_input(toggle, true)
+	_expect(music.stream_paused, "M pauses the music")
+	root.push_input(toggle, true)
+	_expect(not music.stream_paused and music.get_stream_playback() == playback, "M resumes the same track")
 	first.free()
 
 	var fresh := Game.instantiate()

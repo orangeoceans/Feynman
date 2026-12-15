@@ -337,6 +337,7 @@ func _input(event: InputEvent) -> void:
 		_move(to_local(event.position))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_M: $Music.stream_paused = not $Music.stream_paused
 			KEY_Z: _undo()
 			KEY_R: _reset()
 			KEY_SPACE, KEY_ENTER: _submit()

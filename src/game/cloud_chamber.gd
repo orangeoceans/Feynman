@@ -33,7 +33,7 @@ const MAX_IMPULSE := 270.0
 ## Scale taps and swipes together, including fast swipes that reach the impulse limit.
 @export_range(0.0, 1.0, 0.05) var interaction_strength := 0.5
 ## Fraction of drag strength for mouse movement with no button down.
-@export_range(0.0, 1.0, 0.05) var hover_strength := 0.5
+@export_range(0.0, 1.0, 0.05) var hover_strength := 0.25
 @export_range(10.0, 500.0) var pointer_radius := 105.0
 @export var swipe_strength := 3.0
 @export var tap_strength := 330.0
