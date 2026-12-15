@@ -5,7 +5,7 @@ render_mode unshaded, blend_disabled;
 
 uniform sampler2D previous : filter_linear, repeat_disable;
 uniform sampler2D deposits : filter_linear, repeat_disable;
-uniform float text_lift;
+uniform float ink_lift;
 uniform sampler2D curl : filter_linear, repeat_enable;
 uniform bool reset;
 uniform vec2 extent;
@@ -28,16 +28,16 @@ void fragment() {
 		vec2 large = texture(curl, p + seconds * vec2(-0.009, 0.004)).rg - 0.5;
 		vec2 small = texture(curl, p * 2.4 + seconds * vec2(0.006, 0.014)).rg - 0.5;
 		v = v * exp(-drag * dt) + (large + small * 0.45) * forcing * dt;
-		if (text_lift > 0.0) {
+		if (ink_lift > 0.0) {
 			// Average fresh ink over the coarser velocity cell so thin strokes
 			// lift a soft wisp instead of producing isolated jets.
-			// Start the current just above the strokes to pull mist clear of the type.
+			// Start the current just above the strokes to pull mist clear of the ink.
 			vec2 at = UV + vec2(0.0, 4.0 / extent.y);
 			vec2 d = SCREEN_PIXEL_SIZE * 0.25;
 			vec2 e = vec2(d.x, -d.y);
 			float ink = 0.25 * (texture(deposits, at + d).g + texture(deposits, at - d).g
 				+ texture(deposits, at + e).g + texture(deposits, at - e).g);
-			v.y -= text_lift * smoothstep(0.0, 0.24, ink);
+			v.y -= ink_lift * smoothstep(0.0, 0.24, ink);
 		}
 	}
 

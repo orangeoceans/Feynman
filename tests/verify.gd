@@ -114,7 +114,8 @@ func _cloud_chamber() -> void:
 	static_chamber.emit_particle(B.CIRCLE, Vector2.ZERO)
 	_expect(not static_chamber.is_processing() and not static_chamber.pending_tap
 		and static_chamber.density.is_empty() and static_chamber.velocity.is_empty() and static_chamber._drops == null
-		and not static_chamber.lettering.enabled and static_chamber._text_layers.is_empty(),
+		and not static_chamber.lettering.enabled and static_chamber._text_layers.is_empty()
+		and static_chamber._diagram_mask == null and static_chamber._diagram_layers.is_empty(),
 		"reduced motion keeps the vapor still without allocating the simulation")
 	static_chamber.free()
 

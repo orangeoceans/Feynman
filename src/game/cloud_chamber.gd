@@ -4,6 +4,8 @@ extends Node2D
 signal diagram_track_requested
 
 const Lettering := preload("res://src/game/chamber_text.gd")
+const DiagramMask := preload("res://src/game/diagram_mask.gd")
+const Diagram := preload("res://src/game/diagram.gd")
 const Tracks := preload("res://src/game/chamber_tracks.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const MIST := preload("res://src/game/mist.gdshader")
@@ -20,6 +22,8 @@ const MAX_IMPULSE := 270.0
 ## Divide each density dimension by this number to get the airflow grid.
 @export_range(1, 8) var velocity_divisor := 4
 @export_range(10, 60) var simulation_hz := 30
+## Speed of the independent sampling windows, separate from the airflow.
+@export_range(0.0, 3.0, 0.05) var mist_evolution_speed := 1.0
 ## Seconds for a track or displaced wisp to fade halfway back to ambient density.
 @export_range(0.1, 4.0) var density_half_life := 0.65
 ## Damping per second. Higher values make currents settle sooner.
@@ -43,8 +47,11 @@ const MAX_IMPULSE := 270.0
 
 ## Fraction of the available density deposited by newly visible lettering.
 @export_range(0.0, 1.0, 0.01) var text_condensation_strength := 0.75
-## Peak upward speed in logical pixels per second added once above new letters.
-@export_range(0.0, 120.0, 1.0) var text_lift := 95.0
+## Strength of one new line and the full diagram as it returns after a replay.
+@export_range(0.0, 1.0, 0.01) var line_condensation_strength := 0.70
+@export_range(0.0, 1.0, 0.01) var replay_condensation_strength := 0.55
+## Peak upward speed in logical pixels per second added once above fresh ink.
+@export_range(0.0, 120.0, 1.0) var ink_lift := 95.0
 
 var lettering := Lettering.new()
 var still := false
@@ -64,6 +71,9 @@ var pending_impulse: Vector2:
 		return (_drag_impulse + hover).limit_length(MAX_IMPULSE)
 
 var _curl: SubViewport
+var _vapor_time := 0.0
+var _diagram_mask: DiagramMask
+var _diagram_layers: Array[Sprite2D] = []
 var _drops: Tracks
 var _next_diagram := 0.5
 var _wakes_pending := false
@@ -98,6 +108,8 @@ func _ready() -> void:
 
 	_drops = Tracks.new(rng)
 	_deposit.shader = DROPLETS
+	_diagram_mask = DiagramMask.new()
+	add_child(_diagram_mask)
 	for i in 2:
 		velocity.append(_surface(VELOCITY))
 		density.append(_surface(DENSITY))
@@ -112,6 +124,9 @@ func _ready() -> void:
 		var layer := Lettering.Layer.new()
 		density[i].add_child(layer)
 		_text_layers.append(layer)
+		var diagram := _diagram_mask.layer()
+		density[i].add_child(diagram)
+		_diagram_layers.append(diagram)
 	for i in 2:
 		_material(velocity[i]).set_shader_parameter("previous", velocity[1 - i].get_texture())
 		_material(velocity[i]).set_shader_parameter("deposits", density[1 - i].get_texture())
@@ -163,6 +178,7 @@ func resize(extent: Vector2) -> void:
 		_emitters[i].scale = Vector2(grid) / extent
 		_text_layers[i].scale = _emitters[i].scale
 		_text_layers[i].position = (-position - fog.position) * _emitters[i].scale
+	_diagram_mask.resize(grid, extent, _text_layers[0].transform)
 	mist.set_shader_parameter("static_mist", true)
 	_reset = true
 
@@ -192,16 +208,18 @@ func _process(delta: float) -> void:
 	else:
 		_accumulated = maxf(0.0, _accumulated - interval)
 	seconds += dt
+	_vapor_time += dt * mist_evolution_speed
 	var back := 1 - front
 	var wind := _material(velocity[back])
 	var vapor := _material(density[back])
 	for shader: ShaderMaterial in [wind, vapor]:
-		shader.set_shader_parameter("seconds", seconds)
 		shader.set_shader_parameter("dt", dt)
 		shader.set_shader_parameter("reset", _reset)
+	wind.set_shader_parameter("seconds", seconds)
 	wind.set_shader_parameter("drag", velocity_drag)
 	wind.set_shader_parameter("forcing", curl_strength)
-	wind.set_shader_parameter("text_lift", text_lift if _text_layers[front].visible else 0.0)
+	var fresh_ink := _text_layers[front].visible or _diagram_layers[front].visible
+	wind.set_shader_parameter("ink_lift", ink_lift if fresh_ink else 0.0)
 	wind.set_shader_parameter("pointer", _pointer)
 	wind.set_shader_parameter("radius", pointer_radius)
 	wind.set_shader_parameter("impulse", pending_impulse * interaction_strength)
@@ -210,8 +228,10 @@ func _process(delta: float) -> void:
 	_drag_impulse = Vector2.ZERO
 	_hover_impulse = Vector2.ZERO
 	vapor.set_shader_parameter("half_life", density_half_life)
+	vapor.set_shader_parameter("vapor_time", _vapor_time)
 	_update_tracks(dt)
 	lettering.deposit(_text_layers[back], text_condensation_strength)
+	_diagram_mask.deposit(_diagram_layers[back], line_condensation_strength, replay_condensation_strength)
 
 	# Both passes read the previous pair, so there is no read/write feedback
 	# within a frame and no dependence on sibling viewport render order.
@@ -221,6 +241,21 @@ func _process(delta: float) -> void:
 	mist.set_shader_parameter("field", density[front].get_texture())
 	mist.set_shader_parameter("static_mist", false)
 	_reset = false
+
+
+func place_line(draft: Diagram) -> void:
+	if not still:
+		_diagram_mask.place(draft)
+
+
+func restore_diagram(draft: Diagram) -> void:
+	if not still:
+		_diagram_mask.restore(draft)
+
+
+func clear_diagram() -> void:
+	if not still:
+		_diagram_mask.clear_pending()
 
 
 # Diagram positions are relative to the parent. The density grid starts at the fog's top left.

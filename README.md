@@ -16,6 +16,8 @@ Tap a line you drew to replace it with another brush, remove it, or reverse it i
 
 Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist half as strongly. The current carries any nearby particle tracks along with it. Below the diagram, a short explanation and its equation appear in Computer Modern. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft. A fresh launch starts at puzzle 1. Select any chapter from the icons at the top right. Each chapter opens at its next required puzzle, and completed drawings stay available during the session. Weak begins at Level 23, Strong at 37, and Color at 47.
 
+The cloud pattern keeps changing as a swirl settles. When a line snaps into place, a wisp of condensation lifts off the new stroke. The whole diagram leaves an impression when it returns to full brightness after a replay.
+
 Particle streaks can travel in any direction from the ends of the diagram. Electrons leave wandering trails, muons leave long straight ones, and photons can produce a pair of tracks after a short gap. During a solution replay, moving charged particles leave wakes in the mist along the lines you drew.
 
 After a correct check, the replay follows your drawn lines. Tap the checkmark to end the replay early. Once it finishes, the right arrow advances when pressed. Select a completed level's progress marker to review your solution. Hollow progress markers are optional practice. Add `?captions=0` on the web or `-- --no-captions` in Godot to hide the notes, or `?hints=1` / `-- --hints` to show control hints instead. The LaTeX source types itself out before the finished caption and equation appear. Use `?typeout=0` or `-- --no-typeout` to skip the animation.
@@ -64,7 +66,7 @@ Run the graph tests and full mouse and touch playthrough with:
 godot --headless --path . --script res://tests/verify.gd
 ```
 
-With a display available, check that a swipe leaves a current and that particles deposit into the mist. This test reads the rendered textures, so it needs the graphical renderer.
+With a display available, check the evolving mist, swipe currents, particle tracks, text and diagram impressions. This test reads the rendered textures, so it needs the graphical renderer.
 
 ```sh
 godot --path . --fixed-fps 30 --script res://tests/chamber_render.gd

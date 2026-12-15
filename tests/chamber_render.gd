@@ -106,6 +106,89 @@ func _check_letters(control: Chamber, ink: Chamber) -> void:
 	_expect(not repeated, "unchanged letters and the shared equation stay quiet")
 
 
+func _source_motion(fixed: Chamber, moving: Chamber) -> void:
+	# Refill directly from the source to isolate it from airflow and old density.
+	fixed.mist_evolution_speed = 0.0
+	moving.mist_evolution_speed = 0.0
+	for i in 2:
+		fixed._reset = true
+		moving._reset = true
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var same := _pixels(fixed.density, fixed.front) == _pixels(moving.density, moving.front)
+		_expect(same == (i == 0), "moving the sampling windows changes the replenishing mist independently of airflow")
+		moving.mist_evolution_speed = 1.0
+
+
+func _expect_ink(game: Node2D, points: Dictionary, expected: Array, action: String) -> void:
+	# Only new deposits write green. Red may still contain an earlier impression.
+	await RenderingServer.frame_post_draw
+	var chamber: Chamber = game.chamber
+	var field := chamber.density[chamber.front].get_texture().get_image()
+	var scale := Vector2(field.get_size()) / chamber.fog.size
+	var found := []
+	for key in points:
+		var pixel := Vector2i(game.to_global(points[key]) * scale)
+		var sample := field.get_region(Rect2i(pixel - Vector2i(7, 7), Vector2i(15, 15))).get_data()
+		for offset in range(1, sample.size(), 4):
+			if sample[offset] > 0:
+				found.append(key)
+				break
+	_expect(found == expected, "%s expected fresh ink at %s, got %s" % [action, expected, found])
+	await process_frame
+
+
+func _diagram_impressions() -> void:
+	var game := Game.instantiate()
+	game._options = PackedStringArray(["--no-typeout"])
+	root.add_child(game)
+	game._open(game.chapter_starts[2])
+	game.set_process(false)
+	game.chamber.text_condensation_strength = 0.0
+	game.chamber.next_track = INF
+	game.chamber._next_diagram = INF
+	var nodes: Dictionary = game.draft.nodes
+	var points := {
+		"wave": nodes.upper.at.lerp(nodes.lower.at, 0.5),
+		"muon": nodes.lower.at.lerp(nodes.lowerrp.at, 0.5),
+		"fixed": nodes.upperl.at.lerp(nodes.upper.at, 0.5),
+		"terminal": nodes.upperl.at,
+		"junction": nodes.upper.at,
+	}
+	await process_frame
+	await _expect_ink(game, points, [], "opening a board")
+	game.brush = B.WAVE
+	game._press(nodes.upper.at, game.MOUSE)
+	game._move(nodes.lower.at)
+	await _expect_ink(game, points, [], "preview")
+	game._release(Vector2.ZERO, game.MOUSE)
+	await _expect_ink(game, points, [], "rejected drop")
+	game._press(nodes.upper.at, game.MOUSE)
+	game._release(nodes.lower.at, game.MOUSE)
+	await _expect_ink(game, points, ["wave", "junction"], "mouse placement")
+	game.queue_redraw()
+	await _expect_ink(game, points, [], "redraw")
+	game.brush = B.SOLID
+	game._press(nodes.lowerrp.at, 2)
+	game._release(nodes.lower.at, 2)
+	await _expect_ink(game, points, ["muon"], "touch placement")
+	game._submit()
+	await _expect_ink(game, points, [], "replay start")
+	game.replay_elapsed = game._play_time() - 0.01
+	game._process(0.02)
+	await _expect_ink(game, points, points.keys(), "full brightness after replay")
+	await _expect_ink(game, points, [], "next step after replay")
+
+	game._start(game.draft.board)
+	game.draft.add("upper", "lower", B.WAVE)
+	game.draft.add("lowerrp", "lower", B.SOLID)
+	game._submit()
+	game._submit()
+	await _expect_ink(game, points, points.keys(), "skipping the replay")
+	await _expect_ink(game, points, [], "next step after skipping")
+	game.queue_free()
+
+
 func _replay_fade() -> void:
 	# Use a uniform background to isolate opacity from the moving mist.
 	var view := SubViewport.new()
@@ -211,6 +294,8 @@ func _run() -> void:
 			_expect(_pixels(ink.density, ink.front) != density and not ink._text_layers[ink.front].visible,
 				"the text impression persists after the one-shot emitter stops")
 	_profiles(diagram)
+	await _source_motion(control, swipe)
+	await _diagram_impressions()
 	await _replay_fade()
 	print("Chamber render checks completed with %d failures" % failures)
 	quit(int(failures > 0))

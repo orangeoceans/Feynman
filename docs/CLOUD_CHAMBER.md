@@ -10,7 +10,9 @@ Godot generates one seamless 512 × 512 noise texture from [vapor.tres](../src/g
 
 The fractal part happens **when Godot builds the texture**. Starting with seed 19 and frequency 0.008, FastNoiseLite adds five layers of noise, called octaves. Each octave doubles the frequency and contributes 44% as much amplitude as the preceding one. Broad shapes dominate, with progressively smaller variations on top. Godot combines the octaves into one texture and generates lower-resolution copies for filtering.
 
-At runtime, [vapor.gdshaderinc](../src/game/vapor.gdshaderinc) samples that texture several times. Some samples shift the coordinates of others, a technique called domain warping. Other samples supply the broad clouds, wisps, thin veil and fine strands. The texture wraps seamlessly, and the different scales, distortions and drift speeds make the underlying repetition harder to spot.
+At runtime, [vapor.gdshaderinc](../src/game/vapor.gdshaderinc) slides several sampling windows across this texture. Imagine following a broad cloud. As it drifts, fine wisps cross it and the currents that warp its outline move in their own directions. The cloud changes shape as it moves, so the mist filling in after a swipe looks different from the mist that was there before.
+
+This takes eight texture samples per density cell. Four form two vectors that shift the coordinates of later samples, a technique called domain warping. The other four supply the broad clouds, wisps, thin veil and fine strands. Each window has its own speed and direction. The texture wraps seamlessly at the edges.
 
 The seed gives players the same underlying texture. The shader keeps changing where it samples that texture. There is no scheduled loop or restart. Random streaks, player input and the history stored in the two fields make individual sessions diverge.
 
@@ -18,9 +20,9 @@ The seed gives players the same underlying texture. The shader keeps changing wh
 
 [CloudChamber](../src/game/cloud_chamber.gd) keeps two Godot `SubViewport` targets for each field. One holds the last completed image, called the front buffer. The other receives the next image, called the back buffer. After each update they trade jobs. This is **ping-pong rendering**.
 
-1. **Move the air.** [velocity.gdshader](../src/game/velocity.gdshader) transports the previous velocity through itself, damps it and adds ambient currents, pointer input and a brief lift over fresh lettering.
+1. **Move the air.** [velocity.gdshader](../src/game/velocity.gdshader) transports the previous velocity through itself, damps it and adds ambient currents, pointer input and a brief lift over fresh ink.
 2. **Carry the mist.** [condensation.gdshader](../src/game/condensation.gdshader) uses the previous velocity to transport the previous density. It blends that result toward freshly sampled ambient mist. With the default half-life, half of a local density difference remains after 0.65 seconds, before accounting for spreading.
-3. **Deposit tracks and lettering.** [droplets.gdshader](../src/game/droplets.gdshader) adds soft droplets directly into the new density image. Newly displayed text leaves a fainter impression in that same image. From the next update onward, the air carries both with the surrounding mist.
+3. **Deposit tracks and ink.** [droplets.gdshader](../src/game/droplets.gdshader) adds soft droplets directly into the new density image. New lettering and diagram strokes leave impressions in that same image. From the next update onward, the air carries them with the surrounding mist.
 4. **Display the result.** [mist.gdshader](../src/game/mist.gdshader) shades the new density in blue-gray, adds fine screen-space grain and lowers contrast behind the diagram and text.
 
 Both transport passes read the same completed state, so their drawing order is immaterial. A swipe first changes velocity. Its effect on density appears on the following step. The CPU schedules passes and supplies input and droplet geometry. The evolving images stay on the GPU during play.
@@ -49,13 +51,17 @@ The game relies on that softening and skips a separate diffusion pass. It also o
 
 Electrons and positrons scatter more toward the end of their tracks. Muons travel farther and straighter. A photon leaves a gap before a pair of tracks appears. Quarks produce a narrow spray of three tracks and gluons a broader spray of four, suggesting charged fragments in a jet. W and Z endpoints suggest decays with one and two visible charged particles respectively. Neutrinos leave no direct track. An occasional faint, detached recoil suggests a rare interaction.
 
-## How text leaves an impression
+## How text and diagrams leave impressions
 
 [chamber_text.gd](../src/game/chamber_text.gd) collects new lettering for a single simulation step. When a gameplay label changes, it skips the matching beginning and end of the old text. Changing one digit leaves just that digit in the mist. A new stanza contributes its visible lines once, after wrapping and automatic scrolling finish. Scrolling back through the poem or redrawing the board leaves existing text alone.
 
 By default, the typing animation draws the raw LaTeX source and cursor directly on screen. Neither affects the chamber. When the finished caption and equation appear, [lettering.gdshader](../src/game/lettering.gdshader) uses the opacity of the typeset letters to add a soft impression to the density field. When one typeset note directly replaces another, the game skips an unchanged caption or equation and subtracts overlapping ink in the changed part.
 
-To let the mist drift clear of the white letters, the shader also marks fresh ink in the density image’s spare green channel. On the next step the velocity shader averages four samples of that mask per airflow cell and nudges the air upward just above the strokes. The density pass clears the mask as it carries the mist forward. The current then blends with swipes and ambient motion. Steps without fresh ink skip those extra samples.
+When the player places a line, [diagram_mask.gd](../src/game/diagram_mask.gd) records the accepted stroke, including its bend and particle type. Previews, rejected drops and ordinary redraws leave the mist alone. When a replay finishes or the player skips it, the whole restored solution contributes once, including its fixed lines, junctions and terminal markers.
+
+The game draws these shapes with the same routines that draw the board. A transparent viewport at density resolution renders the mask only when needed. [diagram_ink.gdshader](../src/game/diagram_ink.gdshader) samples the mask at the center and four nearby points to soften the impression and let it extend past the visible line. The mask stays on the GPU.
+
+Both the text and diagram shaders mark fresh ink in the density image’s spare green channel. On the next step the velocity shader averages four samples of that mask per airflow cell and nudges the air upward just above the strokes. The density pass clears the mask as it carries the mist forward. The current then blends with swipes and ambient motion. Steps without fresh ink skip those extra samples.
 
 ## Tuning the effect
 
@@ -65,6 +71,7 @@ Open [main.tscn](../src/scenes/main.tscn) in Godot and select **CloudChamber**. 
 
 - **Density Width** defaults to 1,024 cells along the longer side. The shorter side follows the viewport aspect ratio. **Velocity Divisor** defaults to 4, giving the airflow grid one sixteenth as many cells. A coarser grid costs less but loses small eddies.
 - **Simulation Hz** defaults to 30. The chamber advances at most once per rendered frame and caps a slow step at 0.1 seconds to limit jumps after a tab resumes.
+- **Mist Evolution Speed** defaults to 1. It scales how fast all the sampling windows travel. Zero holds the ambient source still while airflow, gestures and tracks continue.
 - **Density Half Life** defaults to 0.65 seconds. Increase it for longer-lived trails. **Velocity Drag** defaults to 1.25 per second. Increase it to settle currents sooner. **Curl Strength** defaults to 110 and controls ambient stirring.
 
 The compatibility renderer uses RGBA8 textures. [fields.gdshaderinc](../src/game/fields.gdshaderinc) pairs a coarse channel with a fractional channel for each component to preserve small changes. Each velocity component covers −300 to +300 logical pixels per second. Density ranges from zero to four, leaving room for bright deposits.
@@ -77,7 +84,9 @@ The compatibility renderer uses RGBA8 textures. [fields.gdshaderinc](../src/game
 
 **Track Interval** targets a mean of 2.7 seconds between ambient tracks. **Diagram Interval** targets 1.95 seconds between opportunities for the whole board to emit. Increase either interval to make that source quieter. **Sweep Seconds** defaults to 0.12 and controls how quickly a streak appears. **Track Brightness** defaults to 3 and scales deposits from all three sources.
 
-**Text Condensation Strength** defaults to 0.75. Set it to zero to disable both text impressions and their lift while keeping particle tracks and gestures active. **Text Lift** caps the upward impulse at 95 logical pixels per second by default. Set just the lift to zero to let existing currents carry the impressions.
+**Text Condensation Strength** defaults to 0.75, **Line Condensation Strength** to 0.70 and **Replay Condensation Strength** to 0.55. Set any one to zero to disable that impression and its lift. The replay setting controls the restored diagram. Moving particles still leave their usual wakes.
+
+**Ink Lift** caps the upward impulse at 95 logical pixels per second by default. Set just the lift to zero to let existing currents carry the impressions.
 
 ## Checking changes
 

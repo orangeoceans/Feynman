@@ -137,6 +137,7 @@ func _open(index: int) -> void:
 
 
 func _start(board: Dictionary, solution: Diagram = null) -> void:
+	chamber.clear_diagram()
 	draft = solution if solution != null else Diagram.new(board)
 	_last_emitter = ""
 	figure = FigureNote.new(board.id, not typeout) if show_notes else null
@@ -441,7 +442,10 @@ func _tag_colors() -> Array:
 
 
 func _assign_tag(kind: String) -> void:
+	var placing := draft.tag_stroke() < 0
 	if draft.set_tag(kind):
+		if placing:
+			chamber.place_line(draft)
 		_clear_feedback()
 	if tag_shortcut:
 		brush = draft.board.brush
@@ -537,6 +541,7 @@ func _release(at: Vector2, id: int) -> void:
 			else:
 				added = draft.add(source, "", brush, at)
 		if added:
+			chamber.place_line(draft)
 			_clear_feedback()
 	_cancel()
 
@@ -637,12 +642,15 @@ func _play_time() -> float:
 
 
 func _finish_replay() -> void:
+	if replay != null:
+		chamber.restore_diagram(draft)
 	replay = null
 	comparison.clear()
 	queue_redraw()
 
 
 func _open_editor() -> void:
+	chamber.clear_diagram()
 	if not is_instance_valid(editor):
 		editor = LevelEditor.new()
 		add_child(editor)
