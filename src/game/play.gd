@@ -37,6 +37,9 @@ var brush := ""
 var solved := false
 var replay: Replay
 var replay_elapsed := 0.0
+@onready var _replay_group: CanvasGroup = $ReplayDiagram
+@onready var _replay_ink: Node2D = $ReplayDiagram/Ink
+var _replay_board: Diagram
 var comparison := {}
 var flash := 0.0
 var rejected := false
@@ -73,6 +76,7 @@ func _ready() -> void:
 	typeout = not chamber.still and "typeout=0" not in _options and "--no-typeout" not in _options
 	chamber.lettering.canvas = self
 	chamber.diagram_track_requested.connect(_emit_diagram_track)
+	_replay_ink.draw.connect(_draw_replay_board)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	for i in boards.size():
@@ -179,25 +183,40 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 
+func _draw_replay_board() -> void:
+	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true)
+
+
 func _draw() -> void:
-	if not is_instance_valid(draft) or (is_instance_valid(editor) and editor.visible):
+	var playing := is_instance_valid(draft) and not (is_instance_valid(editor) and editor.visible)
+	_replay_group.visible = playing and replay != null
+	if not playing:
 		return
 	var text := chamber.lettering
 	text.begin_draw()
 	var labels := text if show_hints else null
 	var drawing := not source.is_empty()
 	var shown_brush: String = brush if selected_stroke < 0 else draft.strokes[selected_stroke][2]
-	if replay != null and not comparison.is_empty() and replay_elapsed >= replay.play_time:
-		shown_brush = Paper.companion(self, comparison.draft, comparison.edge, replay_elapsed - replay.play_time)
-	else:
-		var story_time := replay.story_at(replay_elapsed) if replay != null else 0.0
-		var opacity := replay.opacity(story_time) if replay != null else 1.0
+	if replay == null:
+		_replay_board = null
 		Paper.diagram(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
-			opacity, solved, selected_stroke)
+			solved, selected_stroke)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
-		if replay != null:
+	else:
+		# Composite the opaque diagram first. Fade it once behind the moving highlights.
+		var comparing := not comparison.is_empty() and replay_elapsed >= replay.play_time
+		var board: Diagram = comparison.draft if comparing else draft
+		if _replay_board != board:
+			_replay_board = board
+			_replay_ink.queue_redraw()
+		if comparing:
+			_replay_group.self_modulate.a = 0.24
+			shown_brush = Paper.companion(self, board, comparison.edge, replay_elapsed - replay.play_time)
+		else:
+			var story_time := replay.story_at(replay_elapsed)
+			_replay_group.self_modulate.a = replay.opacity(story_time)
 			replay.draw(self, story_time)
 	if rejected and pieces.is_empty():
 		Paper.rejection(self, draft, maxf(flash, 0.22))

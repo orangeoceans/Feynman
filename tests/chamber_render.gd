@@ -2,6 +2,7 @@ extends SceneTree
 ## Requires a rendering device. Run with --fixed-fps 30 to make updates repeatable.
 
 const Chamber := preload("res://src/game/cloud_chamber.gd")
+const Game := preload("res://src/scenes/main.tscn")
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const Diagram := preload("res://src/game/diagram.gd")
@@ -105,6 +106,35 @@ func _check_letters(control: Chamber, ink: Chamber) -> void:
 	_expect(not repeated, "unchanged letters and the shared equation stay quiet")
 
 
+func _replay_fade() -> void:
+	# Use a uniform background to isolate opacity from the moving mist.
+	var view := SubViewport.new()
+	view.size = Vector2i(1560, 830)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var game := Game.instantiate()
+	game._options = PackedStringArray(["--no-motion"])
+	view.add_child(game)
+	game.chamber.fog.hide()
+	game.set_process(false)
+	game._open(game.chapter_starts[2])
+	game.draft.add("lowerrp", "lower", B.SOLID)
+	game.draft.add("upper", "lower", B.WAVE)
+	game._submit()
+	# Sample just before the moving markers appear on the terminals.
+	game.replay_elapsed = game.replay.playback_at(Replay.LEAD * 0.95)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := view.get_texture().get_image()
+	var joint := Vector2i(game.to_global(game.draft.nodes.upper.at))
+	var terminal := Vector2i(game.to_global(game.draft.nodes.upperl.at))
+	var line := frame.get_pixelv(joint + Vector2i(40, 0)).r8
+	_expect(line > 50 and line < 100 and absi(frame.get_pixelv(joint).r8 - line) <= 1
+		and absi(frame.get_pixelv(terminal).r8 - line) <= 1,
+		"the replay fades a line, its junction and its terminal to the same brightness")
+	view.queue_free()
+
+
 func _run() -> void:
 	if DisplayServer.get_name() == "headless":
 		printerr("Use a display with the compatibility renderer to test the GPU buffers.")
@@ -181,5 +211,6 @@ func _run() -> void:
 			_expect(_pixels(ink.density, ink.front) != density and not ink._text_layers[ink.front].visible,
 				"the text impression persists after the one-shot emitter stops")
 	_profiles(diagram)
+	await _replay_fade()
 	print("Chamber render checks completed with %d failures" % failures)
 	quit(int(failures > 0))

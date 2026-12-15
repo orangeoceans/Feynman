@@ -199,9 +199,7 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
-		pointer: Vector2, snap: String, hover: String, free_target: bool, opacity := 1.0, settled := false,
-		selected := -1) -> void:
-	var ink := Color(INK, opacity)
+		pointer: Vector2, snap: String, hover: String, free_target: bool, settled := false, selected := -1) -> void:
 	var guide: Array = draft.board.guide
 	if not guide.is_empty() and draft.strokes.is_empty():
 		var a: Vector2 = draft.nodes[guide[0]].at
@@ -229,7 +227,7 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			canvas.draw_polyline(draft.centerlines[i], Color(ACCENT, 0.21), width, true)
 		if path.is_empty():
 			continue
-		Notation.stroke(canvas, path[0], path[-1], kind, ink, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
+		Notation.stroke(canvas, path[0], path[-1], kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
 		earlier.append(path)
 	if not source.is_empty():
 		var target: Vector2 = pointer if snap.is_empty() else draft.nodes[snap].at
@@ -250,15 +248,15 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			if not settled and not tag.is_empty() and id == tag[0]:
 				_tag_badge(canvas, at, draft.can_attach(id))
 			if kind.is_empty():
-				canvas.draw_circle(at, 7.5, ink, false, 2.3, true)
+				canvas.draw_circle(at, 7.5, INK, false, 2.3, true)
 				var outward := center.direction_to(at) if at != center else Vector2.RIGHT
 				var side := outward.orthogonal() * 4.0
 				var base := at + outward * 16.0
 				canvas.draw_colored_polygon(PackedVector2Array([
 					at + outward * 7.0, base - side, base + side,
-				]), ink)
+				]), INK)
 			else:
-				Notation.terminal(canvas, at, kind, ink, PAPER, draft.board)
+				Notation.terminal(canvas, at, kind, INK, PAPER, draft.board)
 			if id in [source, snap, hover]:
 				canvas.draw_circle(at, 22, GRAPHITE, false, 1.8, true)
 		elif node.role == Board.JUNCTION:
@@ -267,7 +265,7 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			if open and not ready:
 				_socket(canvas, at, id in [source, snap, hover])
 			else:
-				canvas.draw_circle(at, 6.5, ink, true, -1, true)
+				canvas.draw_circle(at, 6.5, INK, true, -1, true)
 			if open and node.get("capacity", 3) == 4:
 				# The pip marks the fourth slot, even when a flexible junction is already valid.
 				canvas.draw_circle(at + Vector2(0, -22), 3.0, MUTED, true, -1, true)
@@ -382,7 +380,6 @@ static func separate_pieces(canvas: CanvasItem, draft: Diagram, pieces: Array, s
 
 static func companion(canvas: Node2D, draft: Diagram, index: int, elapsed: float) -> String:
 	var edge: Array = draft.edges[index]
-	diagram(canvas, draft, edge[2], "", Vector2.ZERO, "", "", false, 0.24, true)
 	var tint := Color(INK, smoothstep(0.0, 0.14, elapsed))
 	Notation.stroke(canvas, draft.nodes[edge[0]].at, draft.nodes[edge[1]].at, edge[2], tint,
 		draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
