@@ -50,6 +50,8 @@ const MAX_IMPULSE := 270.0
 ## Strength of one new line and the full diagram as it returns after a replay.
 @export_range(0.0, 1.0, 0.01) var line_condensation_strength := 0.70
 @export_range(0.0, 1.0, 0.01) var replay_condensation_strength := 0.55
+## A broad cloud in the shape of the outgoing solution when advancing a puzzle.
+@export_range(0.0, 1.0, 0.01) var advance_condensation_strength := 1.0
 ## Peak upward speed in logical pixels per second added once above fresh ink.
 @export_range(0.0, 120.0, 1.0) var ink_lift := 95.0
 
@@ -220,6 +222,7 @@ func _process(delta: float) -> void:
 	wind.set_shader_parameter("forcing", curl_strength)
 	var fresh_ink := _text_layers[front].visible or _diagram_layers[front].visible
 	wind.set_shader_parameter("ink_lift", ink_lift if fresh_ink else 0.0)
+	wind.set_shader_parameter("disperse", _diagram_mask.dispersing)
 	wind.set_shader_parameter("pointer", _pointer)
 	wind.set_shader_parameter("radius", pointer_radius)
 	wind.set_shader_parameter("impulse", pending_impulse * interaction_strength)
@@ -231,7 +234,7 @@ func _process(delta: float) -> void:
 	vapor.set_shader_parameter("vapor_time", _vapor_time)
 	_update_tracks(dt)
 	lettering.deposit(_text_layers[back], text_condensation_strength)
-	_diagram_mask.deposit(_diagram_layers[back], line_condensation_strength, replay_condensation_strength)
+	_diagram_mask.deposit(_diagram_layers[back], line_condensation_strength)
 
 	# Both passes read the previous pair, so there is no read/write feedback
 	# within a frame and no dependence on sibling viewport render order.
@@ -250,7 +253,12 @@ func place_line(draft: Diagram) -> void:
 
 func restore_diagram(draft: Diagram) -> void:
 	if not still:
-		_diagram_mask.restore(draft)
+		_diagram_mask.imprint(draft, replay_condensation_strength)
+
+
+func dissolve_diagram(draft: Diagram) -> void:
+	if not still:
+		_diagram_mask.imprint(draft, advance_condensation_strength, true)
 
 
 func clear_diagram() -> void:

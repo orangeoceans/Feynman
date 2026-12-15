@@ -155,6 +155,9 @@ func _diagram_impressions() -> void:
 		"terminal": nodes.upperl.at,
 		"junction": nodes.upper.at,
 	}
+	var outline := points.keys()
+	# Only the outgoing cloud should reach this far beyond the upper rail.
+	points["halo"] = points.fixed + Vector2.UP * 24.0
 	await process_frame
 	await _expect_ink(game, points, [], "opening a board")
 	game.brush = B.WAVE
@@ -176,7 +179,7 @@ func _diagram_impressions() -> void:
 	await _expect_ink(game, points, [], "replay start")
 	game.replay_elapsed = game._play_time() - 0.01
 	game._process(0.02)
-	await _expect_ink(game, points, points.keys(), "full brightness after replay")
+	await _expect_ink(game, points, outline, "full brightness after replay")
 	await _expect_ink(game, points, [], "next step after replay")
 
 	game._start(game.draft.board)
@@ -184,8 +187,21 @@ func _diagram_impressions() -> void:
 	game.draft.add("lowerrp", "lower", B.SOLID)
 	game._submit()
 	game._submit()
-	await _expect_ink(game, points, points.keys(), "skipping the replay")
+	await _expect_ink(game, points, outline, "skipping the replay")
 	await _expect_ink(game, points, [], "next step after skipping")
+	game._submit()
+	_expect(game.draft.board.id == "w-first-dash", "advancing opens the next required puzzle immediately")
+	var cloud := points.keys()
+	points["new terminal"] = game.draft.nodes.nr.at
+	await _expect_ink(game, points, cloud, "dissolving the outgoing diagram")
+	_expect(game.chamber._diagram_mask.dispersing, "the departing diagram stirs the surrounding air")
+	await _expect_ink(game, points, [], "next step after advancing")
+	_expect(not game.chamber._diagram_mask.dispersing, "the dispersal impulse lasts for one step")
+	game._open(game.chapter_starts[2])
+	await _expect_ink(game, points, [], "returning to a solved puzzle")
+	game.chamber.advance_condensation_strength = 0.0
+	game._submit()
+	await _expect_ink(game, points, [], "disabled advance effect")
 	game.queue_free()
 
 

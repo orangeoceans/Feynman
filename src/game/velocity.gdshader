@@ -6,6 +6,7 @@ render_mode unshaded, blend_disabled;
 uniform sampler2D previous : filter_linear, repeat_disable;
 uniform sampler2D deposits : filter_linear, repeat_disable;
 uniform float ink_lift;
+uniform bool disperse;
 uniform sampler2D curl : filter_linear, repeat_enable;
 uniform bool reset;
 uniform vec2 extent;
@@ -37,7 +38,21 @@ void fragment() {
 			vec2 e = vec2(d.x, -d.y);
 			float ink = 0.25 * (texture(deposits, at + d).g + texture(deposits, at - d).g
 				+ texture(deposits, at + e).g + texture(deposits, at - e).g);
-			v.y -= ink_lift * smoothstep(0.0, 0.24, ink);
+			if (disperse) {
+				// Stir the air on both sides of the outgoing strokes, so the cloud
+				// rolls into eddies instead of keeping a hard edge as it rises.
+				vec2 dx = vec2(15.0 / extent.x, 0.0);
+				vec2 dy = vec2(0.0, 15.0 / extent.y);
+				vec2 left_top = vec2(texture(deposits, UV - dx).g, texture(deposits, UV - dy).g);
+				vec2 right_bottom = vec2(texture(deposits, UV + dx).g, texture(deposits, UV + dy).g);
+				vec2 outward = left_top - right_bottom;
+				float nearby = dot(left_top + right_bottom, vec2(1.0));
+				vec2 eddy = texture(curl, pos / 680.0 + seconds * vec2(0.03, -0.02)).rg - 0.5;
+				vec2 drift = vec2(0.0, -0.6) + eddy * 6.0 + large * 3.5;
+				v += ink_lift * (0.38 * outward + drift * smoothstep(0.0, 0.55, ink + nearby));
+			} else {
+				v.y -= ink_lift * smoothstep(0.0, 0.24, ink);
+			}
 		}
 	}
 

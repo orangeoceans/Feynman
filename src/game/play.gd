@@ -124,8 +124,14 @@ func _startup_level(options: PackedStringArray) -> int:
 
 
 func _open(index: int) -> void:
+	# Keep the old solution across _start(), which clears pending ink and changes drafts.
+	var outgoing: Diagram
+	if solved and replay == null and (index == level + 1 or index == _next_required()):
+		outgoing = draft
 	level = index
 	_start(boards[level], solutions.get(level))
+	if outgoing != null:
+		chamber.dissolve_diagram(outgoing)
 	if debug_tools:
 		poem.reveal(maxi(index + 1, poem_levels.size()))
 		return

@@ -1,15 +1,19 @@
 extends SubViewport
-## Rasterize newly placed lines or a restored solution once, at density resolution.
+## Rasterize newly placed lines or a full solution once, at density resolution.
 
 const Diagram := preload("res://src/game/diagram.gd")
 const Notation := preload("res://src/game/notation.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 
+## The velocity pass reads the last deposit, independently of newly queued ink.
+var dispersing := false
 var _ink := Node2D.new()
 var _material := ShaderMaterial.new()
 var _lines: Array[Callable] = []
 var _solution: Diagram
+var _solution_strength := 0.0
+var _outgoing := false
 
 
 func _init() -> void:
@@ -43,9 +47,11 @@ func place(draft: Diagram) -> void:
 		draft.stroke_kind(index), Paper.INK, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge)))
 
 
-func restore(draft: Diagram) -> void:
+func imprint(draft: Diagram, strength: float, outgoing := false) -> void:
 	_lines.clear()
 	_solution = draft
+	_solution_strength = strength
+	_outgoing = outgoing
 
 
 func clear_pending() -> void:
@@ -53,13 +59,15 @@ func clear_pending() -> void:
 	_solution = null
 
 
-func deposit(target: Sprite2D, line_strength: float, replay_strength: float) -> void:
-	var strength := replay_strength if _solution != null else line_strength
+func deposit(target: Sprite2D, line_strength: float) -> void:
+	var strength := _solution_strength if _solution != null else line_strength
 	target.visible = strength > 0.0 and (_solution != null or not _lines.is_empty())
+	dispersing = target.visible and _solution != null and _outgoing
 	if not target.visible:
 		clear_pending()
 		return
 	target.modulate.a = strength
+	_material.set_shader_parameter("disperse", dispersing)
 	# Take only this step's commands. The mask stays idle between placements.
 	_ink.draw.connect(_draw_mask.bind(_lines, _solution), CONNECT_ONE_SHOT)
 	_lines = []

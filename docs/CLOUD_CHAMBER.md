@@ -63,6 +63,12 @@ The game draws these shapes with the same routines that draw the board. A transp
 
 Both the text and diagram shaders mark fresh ink in the density image’s spare green channel. On the next step the velocity shader averages four samples of that mask per airflow cell and nudges the air upward just above the strokes. The density pass clears the mask as it carries the mist forward. The current then blends with swipes and ambient motion. Steps without fresh ink skip those extra samples.
 
+### Advancing to the next puzzle
+
+The game keeps the outgoing solution long enough to draw its mask once while the next puzzle opens. The shader samples 24 extra points in a spiral out to about 31 logical pixels from each stroke. Rotating that spiral at each pixel scatters the droplets into a broad cloud while preserving the shape of the drawing at its core.
+
+On the following step, the velocity shader samples the fresh deposit on both sides of each airflow cell. The difference pushes the cloud outward from the old lines. A stronger burst of curl noise rolls it into wisps. After that single impulse, the usual currents and density decay take over. Resetting a board or going back to review a solution skips the burst.
+
 ## Tuning the effect
 
 Open [main.tscn](../src/scenes/main.tscn) in Godot and select **CloudChamber**. The Inspector exposes three groups of settings. Distances use logical screen pixels, so changing the grid resolution preserves the gesture radius and the scale of the diagram.
@@ -86,7 +92,9 @@ The compatibility renderer uses RGBA8 textures. [fields.gdshaderinc](../src/game
 
 **Text Condensation Strength** defaults to 0.75, **Line Condensation Strength** to 0.70 and **Replay Condensation Strength** to 0.55. Set any one to zero to disable that impression and its lift. The replay setting controls the restored diagram. Moving particles still leave their usual wakes.
 
-**Ink Lift** caps the upward impulse at 95 logical pixels per second by default. Set just the lift to zero to let existing currents carry the impressions.
+**Advance Condensation Strength** defaults to 1.0 and controls the outgoing cloud independently of the replay impression. Zero disables the transition effect.
+
+**Ink Lift** defaults to 95 logical pixels per second. It sets the peak upward impulse for ordinary impressions and scales the stronger currents that disperse the outgoing cloud. Set just the lift to zero to let existing currents carry the impressions.
 
 ## Checking changes
 
