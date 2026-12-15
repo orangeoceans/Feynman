@@ -15,7 +15,10 @@ const NOTE := Rect2(87, 594, 946, 151.36)
 const RESET := Rect2(66, 752, 84, 57)
 const CHECK := Rect2(970, 752, 84, 57)
 const DEBUG_SKIP := Rect2(253, 42, 110, 56)
-const EDITOR := Rect2(704, 42, 89, 56)
+const LEVELS_PER_PAGE := 8
+const PREVIOUS_LEVELS := Rect2(370, 38, 60, 64)
+const NEXT_LEVELS := Rect2(910, 38, 60, 64)
+const EDITOR := Rect2(984, 38, 84, 64)
 const TAG_BADGE := Vector2(20, -14)
 const PAPER := Color("#1a2029")
 const INK := Color.WHITE
@@ -58,9 +61,47 @@ static func editor_button(canvas: Node2D, test_level: int, text: Lettering) -> v
 		]), GRAPHITE)
 
 
-static func step_rect(i: int, total: int) -> Rect2:
-	var width := minf(35.0, 280.0 / maxi(1, total))
-	return Rect2(560 + (i - total / 2.0) * width, 47, width, 46)
+static func step_rect(slot: int) -> Rect2:
+	var rect := PREVIOUS_LEVELS
+	rect.position.x += (slot + 1) * rect.size.x
+	return rect
+
+
+static func level_bar(text: Lettering, first: int, current: int, boards: Array, completed: Array,
+		unlocked: Callable) -> void:
+	var canvas := text.canvas
+	var mouse := canvas.get_local_mouse_position()
+	var stop := mini(first + LEVELS_PER_PAGE, boards.size())
+	_page_arrow(canvas, PREVIOUS_LEVELS, -1, first > 0, mouse)
+	_page_arrow(canvas, NEXT_LEVELS, 1, stop < boards.size(), mouse)
+	for index in range(first, stop):
+		var rect := step_rect(index - first)
+		var center := rect.get_center() - Vector2(0, 2)
+		var available: bool = unlocked.call(index)
+		var tint := INK if available else HALO
+		if index == current:
+			canvas.draw_circle(center, 22, INK, true, -1, true)
+			tint = PAPER
+		elif available and rect.has_point(mouse):
+			canvas.draw_circle(center, 22, Color(INK, 0.16), true, -1, true)
+		text.line("level-%d" % index, Type.roman, Vector2(rect.position.x, center.y + 10),
+			str(index + 1), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 31, tint)
+
+		var mark := center + Vector2(0, 30)
+		if completed[index]:
+			canvas.draw_polyline(PackedVector2Array([mark + Vector2(-5, 0), mark + Vector2(-1, 3),
+				mark + Vector2(5, -4)]), INK, 2.2, true)
+		elif boards[index].get("optional", false):
+			canvas.draw_circle(mark, 3.6, INK if available else HALO, false, 1.7, true)
+
+
+static func _page_arrow(canvas: Node2D, rect: Rect2, direction: int, enabled: bool, mouse: Vector2) -> void:
+	var center := rect.get_center()
+	if enabled and rect.has_point(mouse):
+		canvas.draw_circle(center, 22, Color(INK, 0.16), true, -1, true)
+	var reach := Vector2(4.5 * direction, 0)
+	canvas.draw_polyline(PackedVector2Array([center - reach + Vector2(0, -9), center + reach,
+		center - reach + Vector2(0, 9)]), INK if enabled else HAIRLINE, 2.8, true)
 
 
 static func tool_rect(i: int, total: int) -> Rect2:
@@ -140,23 +181,7 @@ static func _selected(canvas: CanvasItem, at: Vector2) -> void:
 
 
 static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: bool, solved: bool, checkable: bool,
-		current: int, completed: Array, flash: float, optional: Array, next: bool, rejected: bool, text: Lettering) -> void:
-	for i in completed.size():
-		var step := step_rect(i, completed.size())
-		var center := step.get_center()
-		var practice: bool = not optional.is_empty() and optional[i]
-		if i == current:
-			var reach := Vector2(minf(8, step.size.x * 0.29), 0)
-			canvas.draw_line(center - reach, center + reach, INK, 5.0, true)
-			if practice:
-				canvas.draw_circle(center, 4.3, PAPER, true, -1, true)
-				canvas.draw_circle(center, 4.3, INK, false, 1.6, true)
-		elif practice:
-			canvas.draw_circle(center, 4.3, MUTED if completed[i] else HALO, completed[i],
-				-1.0 if completed[i] else 1.6, true)
-		else:
-			canvas.draw_circle(center, 4.3, MUTED if completed[i] else HAIRLINE, true, -1.0, true)
-
+		flash: float, next: bool, rejected: bool, text: Lettering) -> void:
 	for i in board.tools.size():
 		var rect := tool_rect(i, board.tools.size())
 		var middle := rect.get_center()
@@ -426,23 +451,6 @@ static func conflict_region(canvas: Node2D, draft: Diagram, region: Dictionary) 
 	for id: String in region.sites:
 		var at: Vector2 = draft.nodes[id].at
 		canvas.draw_circle(at, 24, ACCENT, false, 2.7, true)
-
-
-static func chapter_rect(i: int) -> Rect2:
-	return Rect2(794 + i * 45, 47, 45, 46)
-
-
-static func chapters(canvas: Node2D, current: int) -> void:
-	var icons := [Board.WAVE, Board.SOLID, P.W, P.CURL, "rg", P.STRANGE]
-	for i in icons.size():
-		var rect := chapter_rect(i)
-		if i == current:
-			_selected(canvas, rect.get_center())
-		var mid := rect.get_center()
-		var tint := INK if i == current else MUTED
-		Notation.stroke(canvas, mid - Vector2(14, 0), mid + Vector2(14, 0),
-			icons[i], tint, {"directed": i in [1, 5], "bundles": i == 5},
-			2.4, 4.0)
 
 
 static func _socket(canvas: Node2D, at: Vector2, active: bool) -> void:

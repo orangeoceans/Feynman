@@ -52,6 +52,7 @@ func _run() -> void:
 	_poem_progress()
 	_campaign_session()
 	_debug_controls()
+	_level_bar()
 	_level_editor()
 	await _playthrough()
 	print("%d/%d checks passed" % [checks - failures, checks])
@@ -636,9 +637,6 @@ func _continuation_rules() -> void:
 			and not diagram.can_attach("l") and not diagram.can_attach("r"), "only the inner tips are open")
 		_expect(diagram.add("rp", "lp", brush) and diagram.analysis.valid,
 			"one drag from right to left also completes the board")
-	var count: int = Chapters.IDS[0].size()
-	_expect(not Paper.step_rect(count - 1, count).intersects(Paper.EDITOR),
-		"all opening progress markers fit before the editor button")
 
 
 func _muon_notation() -> void:
@@ -943,9 +941,7 @@ func _playthrough() -> void:
 	for i in opening_count:
 		if game.boards[i].get("optional", false):
 			_expect(game.level > i and game._unlocked(i), "the opening skips rehearsal without locking it")
-			if game.draft.board.chapter != 0:
-				_click(Paper.chapter_rect(0).get_center(), true)
-			_click(Paper.step_rect(i, opening_count).get_center(), true)
+			_select_level(game, i, true)
 		_expect(game.level == i, "playthrough reaches board %d in order" % (i + 1))
 		var moves: Array = solutions[game.draft.board.id]
 		var touch := i % 2 == 1
@@ -1000,21 +996,18 @@ func _playthrough() -> void:
 		_click(Paper.CHECK.get_center(), touch)
 
 	_later_playthrough(game, solutions)
-	_click(Paper.chapter_rect(2).get_center(), true)
-	var weak_ids: Array = Chapters.IDS[2]
-	_click(Paper.step_rect(weak_ids.find("w-radiate"), weak_ids.size()).get_center(), true)
-	_expect(game.draft.board.id == "w-radiate", "the Weak radiation board has its own progress marker")
-	_click(Paper.chapter_rect(0).get_center(), true)
-	_click(Paper.step_rect(opening_count - 1, opening_count).get_center(), true)
-	_expect(game.draft.board.id == "o-nested", "the last opening board has its own progress marker")
-	_click(Paper.step_rect(0, opening_count).get_center(), true)
+	_select_level(game, game.chapter_starts[2] + Chapters.IDS[2].find("w-radiate"), true)
+	_expect(game.draft.board.id == "w-radiate", "the Weak radiation board has its own level number")
+	_select_level(game, opening_count - 1, false)
+	_expect(game.draft.board.id == "o-nested", "the last opening board has its own level number")
+	_select_level(game, 0, true)
 	_expect(game.level == 0 and game.solved and game.draft.analysis.valid and game.draft.strokes.size() == 1,
-		"completed boards retain the solution when reopened through the progress markers")
+		"completed boards retain the solution when reopened through the level bar")
 	_click(Paper.RESET.get_center(), true)
 	_expect(not game.solved and game.draft.strokes.is_empty() and game._unlocked(1),
 		"Reset removes the solution while preserving the next board's unlock")
-	_click(Paper.step_rect(1, opening_count).get_center(), true)
-	_click(Paper.step_rect(0, opening_count).get_center(), true)
+	_select_level(game, 1, true)
+	_select_level(game, 0, true)
 	_expect(not game.solved and game.draft.strokes.is_empty(), "a cleared drawing stays reset after revisiting")
 	_button(_point(game, "lp"), true, true)
 	var cancel := InputEventScreenTouch.new()
@@ -1153,8 +1146,8 @@ func _practice_levels() -> void:
 	var resume: int = ids.find("w-first-dash")
 	for i in resume:
 		game.completed[i] = not game.boards[i].get("practice", false)
-	_expect(game._chapter_targets()[2] == resume and game._unlocked(ids.find("w-dashed")),
-		"chapter navigation keeps the current frontier and leave inserted practice available")
+	_expect(game._unlocked(resume) and game._unlocked(ids.find("w-dashed")),
+		"the next required puzzle and the preceding optional practice are both available")
 	game.free()
 
 
@@ -1226,8 +1219,8 @@ func _review_changes() -> void:
 	var optional: int = ids.find("f-p2")
 	for i in optional:
 		game.completed[i] = true
-	_expect(game._chapter_targets()[5] == optional + 1 and game._unlocked(optional)
-		and game._unlocked(optional + 1), "the flavor rehearsal is available but does not block the next required board")
+	_expect(game._unlocked(optional) and game._unlocked(optional + 1),
+		"the flavor rehearsal is available but does not block the next required board")
 	game.free()
 
 
@@ -1505,35 +1498,84 @@ func _debug_controls() -> void:
 	game.draft.add("lp", "rp", B.WAVE)
 	game._submit()
 	_expect(game.solved and game.completed[1], "debug play uses the same in-session progress")
-	_click(Paper.chapter_rect(3).get_center(), true)
-	_expect(game.level == game.chapter_starts[3], "debug can jump straight to Strong without unlocking it")
+	_select_level(game, game.chapter_starts[3] + 2, true)
+	_expect(game.level == game.chapter_starts[3] + 2, "debug can jump to a locked level")
 	game._open(game.boards.size() - 1)
 	_click(Paper.DEBUG_SKIP.get_center(), true)
 	_expect(game.level == game.boards.size() - 1, "debug skip stops at the last board")
 	game.free()
 
-	game = Game.instantiate()
+
+func _level_bar() -> void:
+	var targets := [Paper.PREVIOUS_LEVELS]
+	for slot in Paper.LEVELS_PER_PAGE:
+		targets.append(Paper.step_rect(slot))
+	targets.append(Paper.NEXT_LEVELS)
+	var previous := Paper.DEBUG_SKIP
+	for rect: Rect2 in targets:
+		_expect(rect.size.x >= 56 and rect.size.y >= 56 and rect.position.x >= previous.end.x
+			and rect.end.y <= Paper.FIELD.position.y, "level bar targets are large and separate")
+		previous = rect
+	_expect(previous.end.x <= Paper.EDITOR.position.x, "the level bar ends before the editor")
+
+	var game := Game.instantiate()
 	root.add_child(game)
 	_expect(game._startup_level(PackedStringArray(["level=50"])) == 0, "level links cannot bypass normal progression")
+	_drag(_point(game, "lp"), _point(game, "rp"), false)
+	_click(Paper.PREVIOUS_LEVELS.get_center(), false)
+	_expect(game.level_page_start == 0, "the first page cannot scroll back")
+	_click(Paper.NEXT_LEVELS.end - Vector2(2, 2), true)
+	_click(Paper.step_rect(0).get_center(), false)
+	_expect(game.level_page_start == Paper.LEVELS_PER_PAGE and game.level == 0
+		and game.draft.strokes.size() == 1 and game.poem.revealed == 1,
+		"paging and tapping a locked number preserve the current puzzle, drawing and poem")
+	_click(Paper.PREVIOUS_LEVELS.position + Vector2(2, 2), false)
+	_expect(game.level_page_start == 0 and game.draft.strokes.size() == 1, "paging back keeps the drawing")
+	_click(Paper.NEXT_LEVELS.get_center(), true)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape, true)
+	_expect(game.level_page_start == 0 and game.draft.strokes.size() == 1,
+		"Escape returns to the current level's page without clearing the drawing")
+	_click(Paper.NEXT_LEVELS.get_center(), false)
+	_click(Paper.step_rect(game.chapter_starts[1] % Paper.LEVELS_PER_PAGE).position + Vector2(2, 2), true)
+	_expect(game.level == game.chapter_starts[1], "tapping the corner of a level selects it")
 	for chapter in [1, 2, 3, 4, 5, 0]:
-		_click(Paper.chapter_rect(chapter).get_center(), true)
-		_expect(game.draft.board.chapter == chapter and game._unlocked(game.level)
-			and not game.draft.board.get("optional", false) and not game.completed.has(true),
-			"chapter %d opens at its first required puzzle on a fresh launch" % (chapter + 1))
+		var index: int = game.chapter_starts[chapter]
+		while game.boards[index].get("optional", false):
+			index += 1
+		_select_level(game, index, chapter % 2 == 0)
+		_expect(game.level == index and not game.completed.has(true),
+			"the first required puzzle in chapter %d is available on a fresh launch" % (chapter + 1))
+		if chapter == 5:
+			_click(Paper.NEXT_LEVELS.get_center(), true)
+			_expect(game.level_page_start + Paper.LEVELS_PER_PAGE == game.boards.size(),
+				"the last page cannot scroll forward")
 	_click(Paper.DEBUG_SKIP.get_center(), true)
 	_expect(game.level == 0, "normal play has no debug hit target")
-	_click(Paper.chapter_rect(4).get_center(), true)
-	var color: int = game.level
-	var color_count: int = Chapters.IDS[4].size()
-	_click(Paper.step_rect(1, color_count).get_center(), true)
+	var color: int = game.chapter_starts[4]
+	_select_level(game, color, false)
+	_select_level(game, color + 1, true)
 	_expect(game.level == color, "later puzzles still require the previous puzzle in their own chapter")
 	_draw_moves(game, Moves.solutions()["c-swap"], true)
 	_click(Paper.CHECK.get_center(), true)
-	_click(Paper.chapter_rect(0).get_center(), true)
-	_click(Paper.chapter_rect(4).get_center(), true)
+	_select_level(game, 0, false)
+	_select_level(game, color + 1, true)
 	_expect(game.level == color + 1 and game.completed[color] and not game.completed[0],
-		"returning to a chapter resumes its own unlocked progress")
+		"the newly unlocked number remains available after changing levels")
 	game.free()
+
+
+func _select_level(game, index: int, touch: bool) -> void:
+	var slot := index % Paper.LEVELS_PER_PAGE
+	var first := index - slot
+	var distance: int = first - game.level_page_start
+	var arrow := Paper.NEXT_LEVELS if distance > 0 else Paper.PREVIOUS_LEVELS
+	for offset in range(0, absi(distance), Paper.LEVELS_PER_PAGE):
+		_click(arrow.get_center(), touch)
+	_expect(game.level_page_start == first, "paging reaches level %d" % (index + 1))
+	_click(Paper.step_rect(slot).get_center(), touch)
 
 
 func _later_playthrough(game, solutions: Dictionary) -> void:
@@ -1541,9 +1583,10 @@ func _later_playthrough(game, solutions: Dictionary) -> void:
 		if game.boards[number].get("optional", false):
 			_expect(game.level > number and game._unlocked(number),
 				"the campaign skips optional rehearsal without locking it")
-			var chapter: int = game.boards[number].chapter
-			_click(Paper.step_rect(number - game.chapter_starts[chapter], Chapters.IDS[chapter].size()).get_center(), true)
+			_select_level(game, number, true)
 		_expect(game.level == number, "campaign advances to board %d" % (number + 1))
+		_expect(number >= game.level_page_start and number < game.level_page_start + Paper.LEVELS_PER_PAGE,
+			"the current number stays visible on level %d" % (number + 1))
 		if game.level != number:
 			return
 		var moves: Array = solutions[game.draft.board.id]

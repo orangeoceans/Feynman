@@ -32,6 +32,7 @@ var _options := _launch_options()
 var poem: PoemSidebar
 var poem_levels := {}
 var level := 0
+var level_page_start := 0
 var draft: Diagram
 var brush := ""
 var solved := false
@@ -256,20 +257,14 @@ func _draw() -> void:
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)
 		if solved:
 			Paper.solved_mark(self)
-	var chapter: int = draft.board.chapter
-	var start := chapter_starts[chapter]
-	var stop := chapter_starts[chapter + 1]
-	var optional: Array = [] if playtesting else boards.slice(start, stop).map(
-		func(b: Dictionary) -> bool: return b.get("optional", false))
-	Paper.controls(self, draft.board, shown_brush, not draft.strokes.is_empty(),
-		solved, _checkable(), 0 if playtesting else level - start,
-		[false] if playtesting else completed.slice(start, stop), flash, optional, _can_advance(), rejected, labels)
+	Paper.controls(self, draft.board, shown_brush, not draft.strokes.is_empty(), solved,
+		_checkable(), flash, _can_advance(), rejected, labels)
 	if not playtesting:
-		Paper.chapters(self, chapter)
+		Paper.level_bar(text, level_page_start, level, boards, completed, _unlocked)
 	if debug_tools and not playtesting:
 		Paper.debug_caption(text, level + 1, boards.size())
 	elif show_notes and not debug_tools:
-		Paper.chapter_name(text, chapter)
+		Paper.chapter_name(text, draft.board.chapter)
 	Paper.editor_button(self, level + 1 if playtesting else 0, text if show_hints or debug_tools else null)
 
 
@@ -472,6 +467,8 @@ func _assign_tag(kind: String) -> void:
 
 
 func _unlocked(index: int) -> bool:
+	if debug_tools:
+		return true
 	var start := chapter_starts[boards[index].chapter]
 	var previous := index - 1
 	while previous >= start and boards[previous].get("optional", false):
@@ -486,34 +483,19 @@ func _next_required() -> int:
 	return next
 
 
-func _chapter_targets() -> Array[int]:
-	var targets: Array[int] = []
-	for chapter in chapter_starts.size() - 1:
-		var target := chapter_starts[chapter]
-		if not debug_tools:
-			for i in range(target, chapter_starts[chapter + 1]):
-				if not completed[i] and not boards[i].get("optional", false):
-					target = i
-					break
-		targets.append(target)
-	return targets
-
-
 func _select_board(at: Vector2) -> bool:
-	var chapter: int = draft.board.chapter
-	var start := chapter_starts[chapter]
-	var size := chapter_starts[chapter + 1] - start
-	for i in size:
-		if Paper.step_rect(i, size).has_point(at):
-			var index := start + i
+	# Paging changes just the visible numbers. Only selecting a level replaces the draft.
+	if Paper.PREVIOUS_LEVELS.has_point(at) or Paper.NEXT_LEVELS.has_point(at):
+		var direction := -1 if Paper.PREVIOUS_LEVELS.has_point(at) else 1
+		var start := level_page_start + direction * Paper.LEVELS_PER_PAGE
+		if start >= 0 and start < boards.size():
+			level_page_start = start
+			queue_redraw()
+		return true
+	for index in range(level_page_start, mini(level_page_start + Paper.LEVELS_PER_PAGE, boards.size())):
+		if Paper.step_rect(index - level_page_start).has_point(at):
 			if _unlocked(index) and (index != level or solved):
 				_open(index)
-			return true
-	var targets := _chapter_targets()
-	for i in targets.size():
-		if Paper.chapter_rect(i).has_point(at):
-			if i != chapter:
-				_open(targets[i])
 			return true
 	return false
 
@@ -566,6 +548,7 @@ func _release(screen_at: Vector2, id: int) -> void:
 
 
 func _cancel() -> void:
+	level_page_start = level - level % Paper.LEVELS_PER_PAGE
 	finger = IDLE
 	source = ""
 	hover = ""

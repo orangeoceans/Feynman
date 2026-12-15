@@ -14,21 +14,23 @@ Drag from a loose tip or ring and release near the target, or tap the start and 
 
 Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. Tap the marked terminal to open its color swatches, even after choosing a color. Reset restores the current puzzle to its starting layout.
 
-Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft. A fresh launch starts at puzzle 1. Select any chapter from the icons at the top right. Each chapter opens at its next required puzzle, and completed drawings stay available during the session. Weak begins at Level 23, Strong at 37, and Color at 47.
+Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft.
+
+A fresh launch starts at puzzle 1. Use the arrows at the top to browse eight levels at a time without disturbing your drawing. Tap a white number to open that puzzle. The current level has a white circle around it. Dim numbers are locked. Each chapter’s first required puzzle is available from the start. Weak begins at Level 23, Strong at 37, and Color at 47.
 
 The cloud pattern keeps changing as a swirl settles. When a line snaps into place, a wisp of condensation lifts off the new stroke. The whole diagram leaves an impression when it returns to full brightness after a replay. Advance to the next puzzle and the old diagram dissolves into a much denser cloud. You can start drawing immediately as it drifts away.
 
 Particle streaks can travel in any direction from the ends of the diagram. Electrons leave wandering trails, muons leave long straight ones, and photons can produce a pair of tracks after a short gap. During a solution replay, moving charged particles leave wakes in the mist along the lines you drew.
 
-The diagram stays centered while you draw. After a correct check, it slides up and fades as the LaTeX source starts typing underneath. The replay follows your lines. When it ends, the diagram returns to full brightness and the typeset caption and equation appear together. Tap the checkmark during the replay to jump to that view. The right arrow advances to the next puzzle.
+The diagram stays centered while you draw. After a correct check, it slides up and fades as the LaTeX source starts typing underneath. The replay follows your lines. When it ends, the diagram returns to full brightness and the typeset caption and equation appear together. Tap the checkmark during the replay to jump to that view. The arrow at the bottom right advances to the next puzzle.
 
-Select a completed level's progress marker to review your solution and caption. Hollow progress markers are optional practice. Add `?captions=0` on the web or `-- --no-captions` in Godot to hide the notes, or `?hints=1` / `-- --hints` to show control hints instead. Use `?typeout=0` or `-- --no-typeout` to skip typing and show only the finished caption after the replay.
+A small ring below a number marks optional practice. Completed puzzles have a checkmark. Tap a completed puzzle’s number to review your solution and caption during the session. Add `?captions=0` on the web or `-- --no-captions` in Godot to hide the notes, or `?hints=1` / `-- --hints` to show control hints instead. Use `?typeout=0` or `-- --no-typeout` to skip typing and show only the finished caption after the replay.
 
 The browser’s reduced-motion preference, `?motion=0`, or `-- --no-motion` keeps the mist still, turns off particle tracks and pointer disturbances, and skips the slide and text animations. The solution replay still works and reveals the finished caption when it ends.
 
 The background track, *Plutonium Jazz*, loops across puzzles. Press **M** during play to pause or resume the music. In a browser, audio may start after the first click, tap, or keypress.
 
-Keyboard shortcuts are **Z** to undo while drawing, **Enter** or **Space** to activate Check or the right arrow, **R** to reset the current board, and **Esc** to cancel a gesture.
+Keyboard shortcuts are **Z** to undo while drawing, **Enter** or **Space** to activate Check or the bottom arrow, **R** to reset the current board, and **Esc** to cancel a gesture and return the level bar to the current puzzle.
 
 ## Edit a level
 
@@ -52,7 +54,7 @@ python3 -m http.server 3000 --directory build/web
 
 Open `http://localhost:3000` on the machine running the server. To play from a phone, serve the same files over HTTPS and use landscape orientation.
 
-Add `?debug=1` to the web URL or launch Godot with `godot --path . -- --debug` to show the level number and Skip button, and to jump via the chapter icons. Add `&level=26` to that URL or `--level=26` to those Godot arguments to open a specific board.
+Add `?debug=1` to the web URL or launch Godot with `godot --path . -- --debug` to show the level count and Skip button and enable all level numbers. Add `&level=26` to that URL or `--level=26` to those Godot arguments to open a specific board.
 
 ## Develop
 

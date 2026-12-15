@@ -39,7 +39,7 @@ The automated input fixtures exercise each playable board in campaign order. The
 - **Weak.** `w-muon` leaves a muon continuation as well as the exchange open. `w-charged-rails` still prepares the neutral-bridge contrast. `w-radiate` asks for the missing W segment as well as the photon, while `w-p3` still accepts all three radiation sites. After `w-p2` clears, the replay briefly shows the other legal force on the charged side of the player's chosen route.
 - **Strong.** A pip marks the spare slot on four-way rings. Flexible rings with three legal legs have a filled center even while the rest of the diagram is incomplete. All-three-way and mixed trees both clear.
 - **Color.** `c-p2` needs both the missing color tag and its gluon emission. `c-backward` needs the reversed green–blue gesture. The useful first tag contrast and started versus unstarted fork pair are unchanged.
-- **Flavor.** `f-p2` is optional rehearsal, reachable from its hollow chapter marker. The finale requires both the bottom-quark leg and the W exchange. The first two flavor boards still teach strands and dots separately.
+- **Flavor.** `f-p2` is optional rehearsal, indicated by a small ring below its level number. The finale requires both the bottom-quark leg and the W exchange. The first two flavor boards still teach strands and dots separately.
 
 ## Interaction review follow-up
 
