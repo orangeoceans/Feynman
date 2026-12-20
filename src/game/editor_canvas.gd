@@ -57,10 +57,15 @@ func _draw() -> void:
 			Paper.HAIRLINE, 2.0, 6.0)
 	if board.has("place_hint") and board.free_junctions > 0:
 		Paper.placement_hint(self, board.place_hint)
+	var paths: Array = board.fixed.map(func(stroke: Array) -> PackedVector2Array: return Path.for_edge(board.nodes, stroke))
+	var kinds: Array = board.fixed.map(func(stroke: Array) -> String: return stroke[2])
+	var arrows := Notation.diagram_marks(board.nodes, board.fixed, paths, kinds, board, Paper.INK, 4.5)
 	for i in board.fixed.size():
 		var stroke: Array = board.fixed[i]
 		Notation.stroke(self, board.nodes[stroke[0]].at, board.nodes[stroke[1]].at,
-			stroke[2], ACCENT if i == edge else Paper.INK, board, 7.0 if i == edge else 4.5, 8.0, Path.bend(stroke))
+			stroke[2], ACCENT if i == edge else Paper.INK, board, 7.0 if i == edge else 4.5, 8.0,
+			Path.bend(stroke), 0.0, PackedVector2Array(), arrows.clips.get(i, []))
+	Notation.draw_marks(self, arrows.marks)
 	if board.nodes.has(preview_from):
 		Notation.stroke(self, board.nodes[preview_from].at, preview_to, preview_kind,
 			Color(ACCENT, 0.68), board, 4.5, 8.0, route(preview_from, preview_to, snap, preview_kind))

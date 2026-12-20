@@ -28,6 +28,7 @@ const HALO := Color(1, 1, 1, 0.49)
 const HAIRLINE := Color(1, 1, 1, 0.32)
 const WASH := Color("#354150")
 const ACCENT := Color("#d3eaff")
+const INVALID_INK := Color("#ff695f")
 const SECTIONS := ["Electromagnetism", "Matter and antimatter", "Weak interactions",
 	"Strong interactions", "Color flow", "Quark flavor"]
 
@@ -224,7 +225,8 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
-		pointer: Vector2, snap: String, hover: String, free_target: bool, settled := false, selected := -1) -> void:
+		pointer: Vector2, snap: String, hover: String, free_target: bool, settled := false, selected := -1,
+		weak_phase := 0.0) -> void:
 	var guide: Array = draft.board.guide
 	if not guide.is_empty() and draft.strokes.is_empty():
 		var a: Vector2 = draft.nodes[guide[0]].at
@@ -238,11 +240,13 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 	if not tag.is_empty() and draft.can_attach(tag[0]):
 		Notation.stroke(canvas, draft.nodes[tag[0]].at, draft.nodes[tag[1]].at,
 			P.QUARK, MUTED, draft.board)
+	var kinds: Array = range(draft.edges.size()).map(func(i: int) -> String: return draft.stroke_kind(i, settled))
+	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds, draft.board, INK)
 	var earlier: Array[PackedVector2Array] = []
 	for i in draft.edges.size():
 		var edge: Array = draft.edges[i]
 		var path := draft.centerlines[i]
-		var kind: String = draft.stroke_kind(i, settled)
+		var kind: String = kinds[i]
 		if kind == Board.TRIANGLE and not draft.board.get("directed", false) and path.size() == 2:
 			path = _muon_span(draft, i)
 		if not path.is_empty():
@@ -252,16 +256,20 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			canvas.draw_polyline(draft.centerlines[i], Color(ACCENT, 0.21), width, true)
 		if path.is_empty():
 			continue
-		Notation.stroke(canvas, path[0], path[-1], kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
+		var joins := draft.bundle_joins(i, settled) if path == draft.centerlines[i] else PackedVector2Array()
+		Notation.stroke(canvas, path[0], path[-1], kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0,
+			Path.bend(edge), weak_phase, joins, arrows.clips.get(i, []))
 		earlier.append(path)
+	Notation.draw_marks(canvas, arrows.marks)
 	if not source.is_empty():
 		var target: Vector2 = pointer if snap.is_empty() else draft.nodes[snap].at
 		var start: Vector2 = draft.nodes[source].at
 		var bend := draft.preview_bend(source, target, snap, brush)
-		_clear_crossings(canvas, Path.centerline(start, target, bend), earlier)
-		Notation.stroke(canvas, start, target, brush, INK if not snap.is_empty() else GRAPHITE,
-			draft.board, Notation.STROKE_WIDTH, 8.0, bend)
-		if free_target:
+		var crossing := draft.crosses(source, snap, target, bend)
+		var tint := Color(INK if not snap.is_empty() else GRAPHITE, 0.5 if crossing else 1.0)
+		Notation.stroke(canvas, start, target, brush, tint,
+			draft.board, Notation.STROKE_WIDTH, 8.0, bend, weak_phase)
+		if free_target and not crossing:
 			_socket(canvas, pointer, true)
 
 	var center := _diagram_center(draft.board.nodes)
@@ -275,8 +283,8 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			if kind.is_empty():
 				canvas.draw_circle(at, 7.5, INK, false, 2.3, true)
 				var outward := center.direction_to(at) if at != center else Vector2.RIGHT
-				var side := outward.orthogonal() * 4.0
-				var base := at + outward * 16.0
+				var side := outward.orthogonal() * 5.3
+				var base := at + outward * 20.5
 				canvas.draw_colored_polygon(PackedVector2Array([
 					at + outward * 7.0, base - side, base + side,
 				]), INK)
@@ -403,11 +411,11 @@ static func separate_pieces(canvas: CanvasItem, draft: Diagram, pieces: Array, s
 			canvas.draw_colored_polygon(mark, PAPER)
 
 
-static func companion(canvas: Node2D, draft: Diagram, index: int, elapsed: float) -> String:
+static func companion(canvas: Node2D, draft: Diagram, index: int, elapsed: float, weak_phase := 0.0) -> String:
 	var edge: Array = draft.edges[index]
 	var tint := Color(INK, smoothstep(0.0, 0.14, elapsed))
 	Notation.stroke(canvas, draft.nodes[edge[0]].at, draft.nodes[edge[1]].at, edge[2], tint,
-		draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge))
+		draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge), weak_phase)
 	return edge[2]
 
 

@@ -7,6 +7,7 @@ const Chamber := preload("res://src/game/cloud_chamber.gd")
 const Paper := preload("res://src/game/paper.gd")
 const LevelEditor := preload("res://src/game/level_editor.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
+const Notation := preload("res://src/game/notation.gd")
 const P := preload("res://src/game/particles.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
 const PoemSidebar := preload("res://src/game/poem_sidebar.gd")
@@ -16,6 +17,7 @@ const IDLE := -2
 const SNAP := 27.0
 const TAP := 12.0
 const COMPARE_TIME := 1.05
+const CROSSING_FLASH := 0.28
 
 var boards := Chapters.all()
 var completed: Array = []
@@ -25,6 +27,7 @@ var debug_tools := false
 var show_hints := false
 var show_notes := true
 var typeout := true
+var weak_phase := 0.0
 var figure: FigureNote
 var chamber: Chamber
 var _last_emitter := ""
@@ -52,6 +55,8 @@ var diagram_offset: Vector2:
 var _replay_board: Diagram
 var comparison := {}
 var flash := 0.0
+var crossing_time := 0.0
+var crossing_path := PackedVector2Array()
 var rejected := false
 var feedback := ""
 var pieces: Array = []
@@ -157,6 +162,7 @@ func _start(board: Dictionary, solution: Diagram = null) -> void:
 	draft = solution if solution != null else Diagram.new(board)
 	_last_emitter = ""
 	brush = draft.board.brush
+	weak_phase = 0.0
 	solved = solution != null
 	figure = FigureNote.new(board.id) if solved and show_notes else null
 	_clear_feedback()
@@ -186,8 +192,15 @@ func _emit_diagram_track() -> void:
 func _process(dt: float) -> void:
 	if is_instance_valid(editor) and editor.visible:
 		return
+	if not chamber.still and replay == null and ((brush == P.W and not source.is_empty())
+			or draft.edges.any(func(edge: Array) -> bool: return edge[2] == P.W)):
+		weak_phase = fposmod(weak_phase + dt * Notation.W_SCROLL_RATE, 1.0)
+		queue_redraw()
 	if flash > 0.0:
 		flash = maxf(0.0, flash - dt * (1.7 if solved else 1.25))
+		queue_redraw()
+	if crossing_time > 0.0:
+		crossing_time = maxf(0.0, crossing_time - dt)
 		queue_redraw()
 	if replay != null:
 		chamber.trace_replay(replay, replay_elapsed, replay_elapsed + dt)
@@ -198,7 +211,7 @@ func _process(dt: float) -> void:
 
 
 func _draw_replay_board() -> void:
-	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true)
+	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true, -1, weak_phase)
 
 
 func _draw() -> void:
@@ -216,7 +229,7 @@ func _draw() -> void:
 		draw_set_transform(diagram_offset)
 		Paper.diagram(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
-			solved, selected_stroke)
+			solved, selected_stroke, weak_phase)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:
@@ -229,11 +242,14 @@ func _draw() -> void:
 			_replay_ink.queue_redraw()
 		if comparing:
 			_replay_group.self_modulate.a = 0.24
-			shown_brush = Paper.companion(self, board, comparison.edge, replay_elapsed - replay.play_time)
+			shown_brush = Paper.companion(self, board, comparison.edge, replay_elapsed - replay.play_time, weak_phase)
 		else:
 			var story_time := replay.story_at(replay_elapsed)
 			_replay_group.self_modulate.a = replay.opacity(story_time)
 			replay.draw(self, story_time)
+	if crossing_time > 0.0:
+		var alpha := smoothstep(0.0, CROSSING_FLASH * 0.75, crossing_time)
+		draw_polyline(crossing_path, Color(Paper.INVALID_INK, alpha), Notation.STROKE_WIDTH, true)
 	if rejected and pieces.is_empty():
 		Paper.rejection(self, draft, maxf(flash, 0.22))
 	if not pieces.is_empty():
@@ -287,7 +303,9 @@ func _status() -> String:
 			match draft.nodes[source].role:
 				Boards.PORT: return "Loose tip · Continue the same kind of line"
 				Boards.JUNCTION: return "Junction · Lines can meet here"
-		if draft.board.get("directed", false) and P.matter(brush):
+		if brush == P.W:
+			return "The W arrow points toward the start"
+		if draft.board.get("directed", false) and P.matter(brush) and not P.dashed(brush):
 			return "The arrow points from start to end"
 		return "Choose an end or empty space" if draft.can_place() else "Choose where the stroke ends"
 	if not feedback.is_empty():
@@ -415,7 +433,7 @@ func _press(screen_at: Vector2, id: int) -> void:
 			source = start
 		_move(screen_at)
 	elif start.is_empty():
-		var hit := draft.editable_stroke_at(at, 20.0)
+		var hit := draft.editable_stroke_at(at, 20.0, weak_phase)
 		if hit >= 0 and hit == draft.tag_stroke():
 			_open_tag()
 		else:
@@ -532,8 +550,15 @@ func _release(screen_at: Vector2, id: int) -> void:
 		return
 	if Paper.FIELD.has_point(at):
 		var target := _target()
+		var finish: Vector2 = at if target.is_empty() else draft.nodes[target].at
+		var bend := draft.preview_bend(source, finish, target, brush)
 		var added := false
-		if not target.is_empty():
+		if draft.crosses(source, target, finish, bend):
+			_clear_feedback()
+			feedback = "Lines can only meet at a shared point."
+			crossing_path = Notation.trace_path(draft.nodes[source].at, finish, brush, draft.board, bend, weak_phase)
+			crossing_time = CROSSING_FLASH
+		elif not target.is_empty():
 			added = draft.add(source, target, brush)
 		elif _free_target():
 			if _drop_on_ink():
@@ -574,6 +599,8 @@ func _undo() -> void:
 
 func _clear_feedback() -> void:
 	flash = 0.0
+	crossing_time = 0.0
+	crossing_path.clear()
 	rejected = false
 	feedback = ""
 	pieces.clear()
@@ -628,7 +655,7 @@ func _submit() -> void:
 		return
 	solved = true
 	figure = FigureNote.new(draft.board.id) if show_notes else null
-	replay = Replay.new(draft)
+	replay = Replay.new(draft, weak_phase)
 	comparison = draft.companion()
 	replay_elapsed = 0.0
 	if not playtesting:
@@ -665,7 +692,7 @@ func _open_editor() -> void:
 			"flash": flash, "replay": replay, "replay_elapsed": replay_elapsed,
 			"unfinished": unfinished.duplicate(), "comparison": comparison.duplicate(),
 			"feedback": feedback, "pieces": pieces.duplicate(), "tag_shortcut": tag_shortcut, "conflict": conflict,
-			"rejected": rejected, "figure": figure}
+			"rejected": rejected, "figure": figure, "weak_phase": weak_phase}
 		editor.open_campaign_level(boards[level].id, level)
 	_cancel()
 	editor.show()
@@ -699,5 +726,6 @@ func _close_editor() -> void:
 	conflict = campaign.conflict
 	rejected = campaign.rejected
 	figure = campaign.figure
+	weak_phase = campaign.weak_phase
 	campaign.clear()
 	_cancel()

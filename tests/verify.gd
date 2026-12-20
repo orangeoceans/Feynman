@@ -35,10 +35,14 @@ func _run() -> void:
 	_continuation_rules()
 	_opening_audit()
 	_rounded_strokes()
+	_weak_boson_notation()
+	_charged_weak_loop()
 	_terminal_markers()
 	_antimatter_layouts()
 	_quark_ink()
 	_muon_notation()
+	_quark_bundle_continuations()
+	_direction_marks()
 	_rules_and_undo()
 	_later_rules()
 	_practice_levels()
@@ -47,6 +51,7 @@ func _run() -> void:
 	_revision_controls()
 	_solution_replay()
 	_opening_replay()
+	_weave_replay()
 	_replay_campaign()
 	_progression_contrasts()
 	_poem_progress()
@@ -418,14 +423,65 @@ func _opening_replay() -> void:
 	var nested := Diagram.new(boards[12])
 	for move: Array in answers["o-nested"].slice(0, 4):
 		nested.add(move[0], move[1], B.SOLID)
-	for move: Array in [["l", "or"], ["ot", "it"], ["ob", "ib"], ["ol", "r"]]:
+	for move: Array in [["ol", "l"], ["it", "ot"], ["ib", "ob"], ["r", "or"]]:
 		nested.add(move[0], move[1], B.WAVE)
 	tracks = Replay.new(nested).tracks
-	var arrivals := tracks.filter(func(track: Replay.Track) -> bool: return track.from == "l" and track.to == "or")
-	var arms := tracks.filter(func(track: Replay.Track) -> bool: return track.from == "or" and P.matter(track.kind))
+	var arrivals := tracks.filter(func(track: Replay.Track) -> bool: return track.from == "l" and track.to == "ol")
+	var arms := tracks.filter(func(track: Replay.Track) -> bool: return track.from == "ol" and P.matter(track.kind))
 	_expect(nested.analysis.valid and arrivals.size() == 1 and arms.size() == 2
 		and arms.all(func(track: Replay.Track) -> bool: return track.begin == arrivals[0].end),
-		"the nested ring starts at the actual arrival vertex on a reversed solution")
+		"the nested ring starts at the actual arrival vertex with reversed gestures")
+
+
+func _weave_replay() -> void:
+	var boards := Chapters.all()
+	var index := boards.find_custom(func(board: Dictionary) -> bool: return board.id == "a-weave")
+	var weave := Diagram.new(boards[index])
+	for move: Array in Moves.solutions()["a-weave"]:
+		weave.add(move[0], move[1], B.SOLID)
+	_expect_compton_replay(weave, "p1", "p2")
+
+	# Try different attachment sites, crossed page order, and a photon built through a port.
+	for swapped: bool in [false, true]:
+		var board := weave.board.duplicate(true)
+		board.nodes = {}
+		B.node(board, "left", 165, 350, B.TERMINAL, B.CIRCLE)
+		B.node(board, "right", 965, 350, B.TERMINAL, B.CIRCLE)
+		for i in 6:
+			B.node(board, str(i), 245 + 125 * i, 350, B.JUNCTION)
+		B.node(board, "p1", 145, 149, B.TERMINAL, B.WAVE)
+		B.node(board, "p2", 145 if swapped else 976, 521, B.TERMINAL, B.WAVE)
+		if swapped:
+			board.fixed = [["p1", "4", B.WAVE], ["p2", "1", B.WAVE],
+				["0", "3", B.WAVE, 58.0], ["2", "5", B.WAVE, -58.0]]
+		else:
+			B.node(board, "tip", 927, 435, B.PORT)
+			board.fixed = [["0", "p1", B.WAVE], ["p2", "tip", B.WAVE], ["tip", "5", B.WAVE],
+				["1", "3", B.WAVE, 58.0], ["2", "4", B.WAVE, -58.0]]
+		var draft := Diagram.new(board)
+		var rail := ["left", "0", "1", "2", "3", "4", "5", "right"]
+		for i in range(1, rail.size()):
+			draft.add(rail[i - 1], rail[i], B.SOLID)
+		_expect_compton_replay(draft, "p2" if swapped else "p1", "p1" if swapped else "p2")
+
+
+func _expect_compton_replay(draft: Diagram, incoming: String, outgoing: String) -> void:
+	_expect(draft.analysis.valid, "the Compton replay fixture is a playable drawing")
+	var replay := Replay.new(draft)
+	var photons := replay.tracks.filter(func(track: Replay.Track) -> bool:
+		return track.kind == B.WAVE and (draft.nodes[track.from].role == B.TERMINAL
+			or draft.nodes[track.to].role == B.TERMINAL))
+	var inputs := photons.filter(func(track: Replay.Track) -> bool: return track.from == incoming)
+	var outputs := photons.filter(func(track: Replay.Track) -> bool: return track.to == outgoing)
+	_expect(photons.size() == 2 and inputs.size() == 1 and outputs.size() == 1,
+		"Weave absorbs one external photon and emits the other")
+	if inputs.size() == 1 and outputs.size() == 1:
+		var absorbed: Replay.Track = inputs[0]
+		var emitted: Replay.Track = outputs[0]
+		_expect(absorbed.mode == Replay.TRAVEL and emitted.mode == Replay.TRAVEL
+			and absorbed.end < emitted.begin and absorbed.at(0.0) == draft.nodes[incoming].at
+			and emitted.at(1.0) == draft.nodes[outgoing].at,
+			"absorption precedes emission and both tracks span their full strokes")
 
 
 func _replay_campaign() -> void:
@@ -507,12 +563,12 @@ func _opening_audit() -> void:
 		print("%s: %d valid, %d disconnected" % [board.id, report.valid, report.disconnected])
 
 	var diamond := Diagram.new(boards[9])
-	for e: Array in [["a", "c"], ["c", "b"], ["b", "d"], ["d", "a"]]:
+	for e: Array in [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]]:
 		diamond.add(e[0], e[1], B.SOLID)
 	_expect(not diamond.analysis.valid and diamond.analysis.incomplete == ["b", "d"],
 		"a closed electron path cannot clear without an interaction at every marked junction")
 	_expect(diamond.add("b", "d", B.WAVE) and diamond.analysis.valid,
-		"a different connected route clears as soon as every required interaction is valid")
+		"the diamond clears once every required interaction is valid")
 
 
 func _antimatter_layouts() -> void:
@@ -532,12 +588,11 @@ func _antimatter_layouts() -> void:
 		_expect(answers[draft.board.id].size() * 2 == missing,
 			"%s requires every connection in the diagram" % draft.board.id)
 	var exchange := Diagram.new(boards[offset + 2])
-	_expect(exchange.add("tlp", "trp", B.SOLID) and exchange.add("brp", "blp", B.SOLID)
-		and not exchange.analysis.valid, "closing both rails cannot bypass the fixed photon")
+	_expect(not exchange.add("tlp", "trp", B.SOLID) and not exchange.add("brp", "blp", B.SOLID)
+		and not exchange.analysis.valid, "either direct rail would cross a photon endpoint without attaching to it")
 	var rails := Diagram.new(boards[offset + 3])
-	_expect(rails.add("a", "d", B.WAVE) and rails.add("b", "c", B.WAVE)
-		and not rails.analysis.connected and not rails.analysis.valid,
-		"a direct outer-rail bridge and a closed middle rail leave two pieces")
+	_expect(not rails.add("a", "d", B.WAVE) and not rails.analysis.connected,
+		"a direct outer-rail bridge would cross the middle rail")
 
 
 func _rounded_strokes() -> void:
@@ -560,6 +615,17 @@ func _rounded_strokes() -> void:
 		"the start of a drag stays straight")
 	_expect(is_zero_approx(StrokePath.route(a, b, [nearby, departing, tangent], field)),
 		"adjacent tracks, a prior segment at the start, and shallow forks stay straight")
+	var straight := StrokePath.centerline(a, b, 0.0)
+	var overlap := StrokePath.centerline(a, a + Vector2(30, 0), 0.0)
+	_expect(StrokePath.crosses(straight, overlap, [a]), "sharing an endpoint does not allow collinear overlap")
+	_expect(StrokePath.crosses(straight, departing, []) and not StrokePath.crosses(straight, departing, [a]),
+		"a straight continuation requires a shared node where its tips meet")
+	var curved := StrokePath.centerline(Vector2(240, 285), Vector2(800, 285), -80.0)
+	var upright := PackedVector2Array([Vector2(520, 330), Vector2(520, 455)])
+	_expect(StrokePath.crosses(curved, upright, []) and not StrokePath.crosses(
+		PackedVector2Array([curved[0], curved[-1]]), upright, []),
+		"crossing detection follows the arc rather than its straight chord")
+
 	var path := Notation.trace_path(a, b, B.WAVE, {}, rise)
 	_expect(path[0] == a and path[-1] == b and path[path.size() / 2].is_equal_approx(middle),
 		"the curved waveform follows the same arc and snaps to both endpoints")
@@ -587,6 +653,89 @@ func _rounded_strokes() -> void:
 	for i in [8, 9]:
 		_expect(Array(rings.centerlines[i]).all(func(point: Vector2) -> bool:
 			return is_equal_approx(point.distance_to(center), r)), "the fixed arcs form a round loop")
+
+
+func _weak_boson_notation() -> void:
+	var a := Vector2(200, 350)
+	var b := Vector2(450, 350)
+	var phase := 0.12
+	var w := Notation.trace_path(a, b, P.W, {})
+	var z := Notation.trace_path(a, b, P.Z, {})
+	var shifted := Notation.trace_path(a, b, P.W, {}, 0.0, phase)
+	_expect(w == z and Notation.trace_path(a, b, P.Z, {}, 0.0, 0.6) == z,
+		"the weak bosons share a zigzag and the Z ignores the animation phase")
+	_expect(shifted[0] == a and shifted[-1] == b and is_equal_approx(w[7].x - shifted[7].x, 25.0 * phase)
+		and is_equal_approx(shifted[7].y, w[7].y),
+		"the charged zigzag scrolls toward the head without moving its endpoints")
+	for step in 20:
+		var teeth := Notation.trace_path(a, b, P.W, {}, 0.0, float(step) / 20.0)
+		_expect(Array(teeth).slice(2, -2).all(func(point: Vector2) -> bool:
+			return is_equal_approx(absf(point.y - a.y), 8.0)),
+			"interior corners keep their full height at phase step %d" % step)
+	_expect(Notation.stroke_ink(P.W, {}, Color(Color.BLACK, 0.5)) == Color(Notation.W_INK, 0.5)
+		and Notation.stroke_ink(P.Z, {}, Color.BLACK) == Notation.Z_INK
+		and Notation.W_INK.get_luminance() > Notation.Z_INK.get_luminance(),
+		"the W has brighter purple ink and respects the requested opacity")
+
+	var boards := Chapters.all()
+	var index := boards.find_custom(func(board: Dictionary) -> bool: return board.id == "w-swap")
+	var game := Game.instantiate()
+	root.add_child(game)
+	game._open(index)
+	_expect(game.draft.add("top", "bottom", P.W) and game.draft.analysis.valid
+		and game.draft.can_reverse(0) and game.draft.replace(0, P.W, true) and game.draft.analysis.valid,
+		"reverse flips a W using the same brush")
+	game._process(0.5)
+	var sampled: float = game.weak_phase
+	_expect(sampled > 0.0, "a placed W animates during play")
+	game._submit()
+	game._process(0.05)
+	var track: Replay.Track = game.replay.tracks.filter(func(t: Replay.Track) -> bool: return t.kind == P.W)[0]
+	var expected := Notation.trace_path(game.draft.nodes.bottom.at, game.draft.nodes.top.at,
+		P.W, game.draft.board, 0.0, sampled)
+	if track.from == "top":
+		expected.reverse()
+	_expect(game.weak_phase == sampled and track.points == expected,
+		"the replay follows the zigzag at the exact phase shown on the board")
+	game.free()
+
+
+func _charged_weak_loop() -> void:
+	var board := B.make([B.SOLID, P.DASH, P.W], P.DASH)
+	board.merge({"species": [B.CIRCLE, P.NU_E], "forces": [P.W], "directed": true,
+		"w_charge": true, "parallel_lines": true})
+	B.node(board, "l", 145, 350, B.TERMINAL, P.W)
+	B.node(board, "a", 370, 350, B.JUNCTION)
+	B.node(board, "b", 750, 350, B.JUNCTION)
+	B.node(board, "r", 975, 350, B.TERMINAL, P.W)
+	board.fixed = [["l", "a", P.W]]
+	board.bends = [["a", "b", P.DASH, 100.0], ["b", "a", B.SOLID, 2.0]]
+	var draft := Diagram.new(board)
+	_expect(draft.add("a", "b", P.DASH) and draft.add("b", "a", B.SOLID),
+		"electron and neutrino strokes follow distinct authored arcs between the same junctions")
+	_expect(draft.add("r", "b", P.W) and not draft.analysis.valid
+		and draft.analysis.mismatches == ["b"], "an incorrect W charge direction fails at its junction")
+	_expect(draft.replace(2, P.W, true) and draft.analysis.valid,
+		"reversing the W restores charge conservation")
+
+	var opposite_gesture := Diagram.new(board)
+	_expect(opposite_gesture.add("b", "a", P.DASH) and opposite_gesture.add("b", "a", B.SOLID)
+		and opposite_gesture.add("b", "r", P.W) and opposite_gesture.analysis.valid
+		and not opposite_gesture.can_reverse(0),
+		"the dashed path solves in either draw direction without an arrow control")
+	var tracks := Replay.new(opposite_gesture).tracks
+	_expect(tracks.any(func(track: Replay.Track) -> bool:
+		return track.kind == P.NU_E and track.from == "a" and track.to == "b" and not track.antiparticle),
+		"the replay follows the inferred neutrino flow instead of the draw gesture")
+
+	var continuation := B.continuation(P.DASH, P.NU_E)
+	continuation.merge({"species": [P.NU_E], "forces": [], "directed": true})
+	continuation.nodes.l.outgoing = true
+	continuation.nodes.r.outgoing = true
+	var incompatible := Diagram.new(continuation)
+	_expect(incompatible.add("lp", "rp", P.DASH) and incompatible.analysis.connected
+		and not incompatible.analysis.valid,
+		"the same neutrino line cannot satisfy contradictory flow at its two terminals")
 
 
 func _terminal_markers() -> void:
@@ -640,10 +789,10 @@ func _continuation_rules() -> void:
 
 
 func _muon_notation() -> void:
-	var shape := Notation.MUON_TRIANGLE
-	var area: float = (shape[1] - shape[0]).cross(shape[2] - shape[0]) * 0.5
-	_expect(absf(area) >= PI * Notation.ELECTRON_RADIUS ** 2 * 0.95,
-		"the muon triangle has comparable visual weight to an electron dot")
+	_expect(P.shape(B.TRIANGLE) == P.shape(B.CIRCLE) and P.shape(P.NU_M) == P.shape(P.NU_E),
+		"both generations use the same charged and neutral lepton circles")
+	_expect([P.UP, P.CHARM, P.BOTTOM, "qr"].all(func(kind: String) -> bool: return P.shape(kind) == P.QUARK),
+		"quarks use one terminal family across generations and color charges")
 	_expect(Notation.strand_count(B.CIRCLE, {}) == 1 and Notation.strand_count(P.NU_E, {}) == 1
 		and Notation.strand_count(P.CHARM, {"bundles": true}) == 2
 		and Notation.strand_count(P.BOTTOM, {"bundles": true}) == 3,
@@ -676,6 +825,85 @@ func _muon_notation() -> void:
 				if not is_equal_approx(point.y, rail.points[1].y):
 					straight = false
 			_expect(straight, "muon strands keep their spacing through ports in both draw directions")
+
+
+func _quark_bundle_continuations() -> void:
+	for kind: String in [P.CHARM, P.BOTTOM]:
+		for bend: float in [0.0, 58.0]:
+			var board := B.continuation(kind, kind)
+			board.merge({"species": [kind], "forces": [], "directed": false, "bundles": true})
+			board.bends = [["lp", "rp", kind, bend]]
+			var draft := Diagram.new(board)
+			_expect(draft.add("rp", "lp", kind) and draft.analysis.valid,
+				"the quark continuation can be drawn in reverse")
+			var spacing := 2.6 * (P.generation(kind) - 1)
+			var l: Vector2 = draft.nodes.l.at
+			var lp: Vector2 = draft.nodes.lp.at
+			var rp: Vector2 = draft.nodes.rp.at
+			var r: Vector2 = draft.nodes.r.at
+			for side: float in [-spacing, spacing]:
+				var left := Notation._strand_path(l, lp, 0.0, side, draft.bundle_joins(0))
+				var right := Notation._strand_path(rp, r, 0.0, side, draft.bundle_joins(1))
+				var middle := Notation._strand_path(rp, lp, -bend, -side, draft.bundle_joins(2))
+				_expect(left[-1].is_equal_approx(middle[-1]) and right[0].is_equal_approx(middle[0])
+					and is_equal_approx(left[-1].distance_to(lp), spacing)
+					and is_equal_approx(right[0].distance_to(rp), spacing),
+					"quark strands stay separated and meet through straight and curved continuations")
+
+
+func _direction_marks() -> void:
+	var board: Dictionary = Chapters.all().filter(func(level: Dictionary) -> bool: return level.id == "f-pilot")[0]
+	var pilot := Diagram.new(board)
+	pilot.add("top", "toprp", P.STRANGE)
+	var kinds: Array = range(pilot.edges.size()).map(func(i: int) -> String: return pilot.stroke_kind(i, true))
+	var arrows := Notation.diagram_marks(pilot.nodes, pilot.edges, pilot.centerlines, kinds, board, Paper.INK)
+	var fixed: int = pilot.analysis.links.topr[0]
+	var added: int = pilot.edges.size() - 1
+	_expect(arrows.clips[fixed].size() == 1 and arrows.clips[fixed] == arrows.clips[added],
+		"the pilot's editable and fixed strange strands share one arrow between junction and terminal")
+	var mark: Dictionary = arrows.marks.filter(func(item: Dictionary) -> bool: return item.disk == arrows.clips[added][0])[0]
+	var middle: Vector2 = pilot.nodes.top.at.lerp(pilot.nodes.topr.at, 0.5)
+	_expect(mark.center.is_equal_approx(middle) and mark.flavor == P.STRANGE,
+		"the strange arrow and its flavor mark follow the center of the complete line")
+
+	board = B.continuation(B.SOLID, B.CIRCLE)
+	board.directed = true
+	B.node(board, "j", 560, 350, B.JUNCTION)
+	B.node(board, "tip", 560, 510, B.TERMINAL, B.WAVE)
+	board.fixed.append_array([["lp", "j", B.SOLID], ["j", "rp", B.SOLID], ["j", "tip", B.WAVE]])
+	var draft := Diagram.new(board)
+	arrows = Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines,
+		[B.CIRCLE, B.CIRCLE, B.SOLID, B.SOLID, B.WAVE], board, Paper.INK)
+	_expect(arrows.marks.size() == 2 and arrows.clips[0] == arrows.clips[2] and arrows.clips[1] == arrows.clips[3],
+		"the interaction splits two runs while both completed ports disappear from arrow placement")
+	board.fixed[2] = ["j", "lp", B.SOLID]
+	draft = Diagram.new(board)
+	arrows = Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines,
+		[B.CIRCLE, B.CIRCLE, B.SOLID, B.SOLID, B.WAVE], board, Paper.INK)
+	_expect(arrows.marks.size() == 3 and arrows.clips[0] != arrows.clips[2],
+		"opposed strokes keep distinct arrows for correcting their direction")
+
+	for kind: String in [P.W, "rg", P.NU_E]:
+		board = B.continuation(kind, kind)
+		board.directed = true
+		board.fixed = [["l", "lp", kind, 38.0], ["lp", "r", kind]]
+		if kind == "rg":
+			board.fixed[0] = ["lp", "l", "gr", -38.0]
+		draft = Diagram.new(board)
+		arrows = Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines,
+			[board.fixed[0][2], kind], board, Paper.INK)
+		if kind == P.W:
+			_expect(arrows.marks.size() == 1 and arrows.clips[0] == arrows.clips[1]
+				and is_equal_approx(absf(arrows.marks[0].angle), PI),
+				"a curved W run has one reverse-pointing arrow")
+		elif kind == "rg":
+			var red: Array = arrows.marks.filter(func(item: Dictionary) -> bool: return item.ink == P.COLORS.r)
+			var green: Array = arrows.marks.filter(func(item: Dictionary) -> bool: return item.ink == P.COLORS.g)
+			_expect(arrows.marks.size() == 2 and arrows.clips[0] == arrows.clips[1]
+				and red.size() == 1 and green.size() == 1 and cos(red[0].angle) > 0.9 and cos(green[0].angle) < -0.9,
+				"a gluon continuation keeps one arrow for each counterflowing color")
+		else:
+			_expect(arrows.marks.is_empty(), "neutrino runs remain arrowless")
 
 
 func _quark_ink() -> void:
@@ -909,9 +1137,12 @@ func _rules_and_undo() -> void:
 	_expect(mixed_draft.analysis.mismatches == ["upper"], "mark only the mixed-family junction")
 
 	var loop := Diagram.new(boards["o-loop"])
-	for edge in [["a", "c"], ["c", "b"], ["b", "d"], ["d", "a"]]:
-		_expect(loop.add(edge[0], edge[1], B.SOLID), "crossed loop stroke attaches")
-	_expect(loop.analysis.valid, "a crossing without a node is not a junction")
+	_expect(loop.add("a", "c", B.SOLID) and not loop.add("b", "d", B.SOLID)
+		and loop.strokes.size() == 1, "a crossed loop stroke cannot attach")
+	loop.undo()
+	for edge in [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]]:
+		_expect(loop.add(edge[0], edge[1], B.SOLID), "the perimeter stroke attaches")
+	_expect(loop.analysis.valid, "the noncrossing loop is valid")
 	_expect(loop.analysis.mismatches.is_empty(), "unlabeled internal solids don't need a family")
 	var bogus := loop.edges + [["a", "missing", B.WAVE]]
 	_expect(not Rules.inspect(loop.nodes, bogus).valid, "missing endpoints cannot pass validation")
@@ -1050,10 +1281,8 @@ func _later_rules() -> void:
 		"the old rail exchange still leaves the visible photon out")
 	_expect(flip.add("c", "pp", B.WAVE) and flip.analysis.valid, "straight routing with photon emission is accepted")
 	flip = Diagram.new(by_id["a-flip"])
-	flip.add("tlp", "b", B.SOLID)
-	flip.add("blp", "a", B.SOLID)
-	_expect(flip.add("a", "b", B.WAVE) and flip.add("c", "pp", B.WAVE) and flip.analysis.valid,
-		"crossed routing is accepted without a junction at the crossing")
+	_expect(flip.add("tlp", "b", B.SOLID) and not flip.add("blp", "a", B.SOLID),
+		"a crossed routing is blocked when placing its second stroke")
 
 	var shift := Diagram.new(by_id["a-crossed"])
 	_expect(shift.board.fixed.has(["a", "b", B.CIRCLE]) and not shift.analysis.connected,
@@ -1261,9 +1490,14 @@ func _interaction_review() -> void:
 		and game.pieces.size() == 2 and game.draft.strokes.size() == 2,
 		"straight photon rows are accepted as strokes and explained as two separate pieces")
 	game._start(blank)
-	_draw_moves(game, [["tlp", "brp", B.WAVE], ["blp", "trp"]], false)
-	_click(Paper.CHECK.get_center(), false)
-	_expect(game.pieces.size() == 2, "crossed lines remain separate without an actual junction")
+	_draw_moves(game, [["tlp", "brp", B.WAVE]], false)
+	_click(_point(game, "blp"), false)
+	_click(_point(game, "trp"), false)
+	_expect(game.crossing_time > 0.0 and not game.crossing_path.is_empty() and game.draft.strokes.size() == 1,
+		"attempting a crossing with two clicks flashes the rejected stroke without adding it")
+	game._process(0.4)
+	_expect(game.crossing_time == 0.0 and game.draft.strokes.size() == 1,
+		"the flash fades and the previously drawn stroke remains")
 	_click(Paper.RESET.get_center(), false)
 	_expect(game.feedback.is_empty() and game.pieces.is_empty(), "editing clears the prior diagnosis")
 
@@ -1422,16 +1656,16 @@ func _progression_contrasts() -> void:
 	same_side.add("b", "blp", B.SOLID)
 	var diagonal := Diagram.new(boards["a-diagonals"])
 	_expect(same_side.analysis.connected and not same_side.analysis.valid
-		and diagonal.add("tlp", "b", B.SOLID) and diagonal.add("a", "blp", B.SOLID) and diagonal.analysis.valid,
-		"opposite flow forces the two diagonal routes without a geometry rule")
+		and diagonal.add("tlp", "b", B.SOLID) and not diagonal.add("a", "blp", B.SOLID),
+		"the retired opposite-flow puzzle would require a crossing")
 	_expect(Geometry2D.segment_intersects_segment(diagonal.nodes.tlp.at, diagonal.nodes.b.at,
 		diagonal.nodes.a.at, diagonal.nodes.blp.at) != null, "the legal diagonals truly cross")
 
 	var swapped := Diagram.new(boards["w-radiation-choice"])
-	_expect(swapped.add("zrp", "c", P.Z) and swapped.add("prp", "d", B.WAVE)
+	_expect(swapped.add("prp", "c", P.Z) and swapped.add("zrp", "d", B.WAVE)
 		and swapped.analysis.connected and not swapped.analysis.valid, "the photon can't attach to the neutrino site")
 	var mixed := Diagram.new(boards["s-mixed"])
-	_expect(mixed.add("g1p", "d", P.CURL) and mixed.add("php", "c", B.WAVE)
+	_expect(mixed.add("php", "d", P.CURL) and mixed.add("g1p", "c", B.WAVE)
 		and mixed.analysis.connected and not mixed.analysis.valid, "the curl can't attach to the electron site")
 	var branch := Diagram.new(boards["s-branch"])
 	_expect(branch.add("c", "f", P.CURL) and not branch.analysis.valid

@@ -37,9 +37,33 @@ func stroke_kind(index: int, reveal := false) -> String:
 	var domains: Array = analysis.get("domains", [])
 	if kind in [Board.SOLID, P.DASH] and not domains.is_empty():
 		var choices: Array = domains[index]
-		if choices.size() == 1 and (P.muon_family(choices[0]) or (reveal and choices[0] in P.COLORED_QUARKS)):
+		if choices.size() == 1 and (Notation.strand_count(choices[0], board) > 1
+				or (reveal and choices[0] in P.COLORED_QUARKS)):
 			return choices[0]
 	return kind
+
+
+func bundle_joins(index: int, reveal := false) -> PackedVector2Array:
+	var kind := stroke_kind(index, reveal)
+	if Notation.strand_count(kind, board) == 1:
+		return PackedVector2Array()
+	var normals := PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
+	var path := centerlines[index]
+	for end in 2:
+		var port: String = edges[index][end]
+		var links: Array = analysis.links[port]
+		if nodes[port].role != Board.PORT or links.size() != 2:
+			continue
+		var other: int = links[1] if links[0] == index else links[0]
+		if stroke_kind(other, reveal) != kind:
+			continue
+		var other_path := centerlines[other]
+		var at: Vector2 = nodes[port].at
+		var here := at.direction_to(path[1] if end == 0 else path[-2])
+		var there := at.direction_to(other_path[1] if edges[other][0] == port else other_path[-2])
+		var normal := (here - there).normalized().orthogonal()
+		normals[end] = normal if end == 0 else -normal
+	return normals
 
 
 func terminal_kind(id: String, reveal := false) -> String:
@@ -69,17 +93,41 @@ func can_join(from: String, to: String, brush := "") -> bool:
 	if from == to or not can_attach(to):
 		return false
 	for i: int in analysis.links[from]:
-		if to in [edges[i][0], edges[i][1]] and (
-				not board.get("parallel_lines", false) or brush.is_empty()
-				or P.matter(edges[i][2]) == P.matter(brush)):
+		var edge: Array = edges[i]
+		if to not in [edge[0], edge[1]]:
+			continue
+		if not board.get("parallel_lines", false) or brush.is_empty():
 			return false
+		if P.matter(edge[2]) == P.matter(brush):
+			var rise := Path.authored(board, from, to, brush)
+			if is_zero_approx(rise) or is_equal_approx(rise, _bend_from(edge, from)):
+				return false
 	return true
+
+
+func _bend_from(edge: Array, from: String) -> float:
+	return Path.bend(edge) if edge[0] == from else -Path.bend(edge)
 
 
 func preview_bend(from: String, target: Vector2, to: String, brush: String) -> float:
 	var authored := Path.authored(board, from, to, brush)
 	return authored if not is_zero_approx(authored) else Path.route(
 		nodes[from].at, target, centerlines, Board.FIELD.grow(-14.0))
+
+
+func crosses(from: String, to: String, target: Vector2, rise: float) -> bool:
+	var start: Vector2 = nodes[from].at
+	var path := Path.centerline(start, target, rise)
+	for i in centerlines.size():
+		var edge: Array = edges[i]
+		var shared := PackedVector2Array()
+		if from == edge[0] or from == edge[1]:
+			shared.append(start)
+		if to == edge[0] or to == edge[1]:
+			shared.append(target)
+		if Path.crosses(path, centerlines[i], shared):
+			return true
+	return false
 
 
 func over_ink(at: Vector2) -> bool:
@@ -90,14 +138,14 @@ func over_ink(at: Vector2) -> bool:
 	return false
 
 
-func editable_stroke_at(at: Vector2, radius: float) -> int:
+func editable_stroke_at(at: Vector2, radius: float, weak_phase := 0.0) -> int:
 	var best := -1
 	var distance := radius * radius
 	var fixed_count: int = board.fixed.size()
 	for i in range(strokes.size() - 1, -1, -1):
 		var edge: Array = strokes[i]
 		var path := Notation.trace_path(nodes[edge[0]].at, nodes[edge[1]].at,
-			stroke_kind(fixed_count + i), board, Path.bend(edge))
+			stroke_kind(fixed_count + i), board, Path.bend(edge), weak_phase, bundle_joins(fixed_count + i))
 		for j in range(1, path.size()):
 			var d := at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, path[j - 1], path[j]))
 			if d < distance:
@@ -125,8 +173,11 @@ func add(from: String, to: String, brush: String, at := Vector2.ZERO) -> bool:
 			return false
 	elif not can_join(from, to, brush):
 		return false
+	var target: Vector2 = at if to.is_empty() else nodes[to].at
+	var rise := preview_bend(from, target, to, brush)
+	if crosses(from, to, target, rise):
+		return false
 	_remember()
-	var rise := preview_bend(from, at if to.is_empty() else nodes[to].at, to, brush)
 	if to.is_empty():
 		var serial := strokes.size()
 		while nodes.has("@%d" % serial):
@@ -159,7 +210,8 @@ func can_reverse(index: int) -> bool:
 	if index < 0 or index >= strokes.size() or index == tag_stroke():
 		return false
 	var kind: String = strokes[index][2]
-	return kind in P.COLOR_CURLS or (board.get("directed", false) and P.matter(kind))
+	return (kind == P.W or kind in P.COLOR_CURLS
+		or (board.get("directed", false) and P.matter(kind) and not P.dashed(kind)))
 
 
 func replace(index: int, brush: String, reverse := false) -> bool:
@@ -175,7 +227,10 @@ func replace(index: int, brush: String, reverse := false) -> bool:
 		for i: int in analysis.links[next[0]]:
 			if i != board.fixed.size() + index and next[1] in [edges[i][0], edges[i][1]] \
 					and P.matter(edges[i][2]) == P.matter(brush):
-				return false
+				var rise := Path.authored(board, next[0], next[1], brush)
+				if not is_equal_approx(rise, Path.bend(next)) or is_zero_approx(rise) \
+						or is_equal_approx(rise, _bend_from(edges[i], next[0])):
+					return false
 	_remember()
 	strokes[index] = next
 	return _accept_edit()

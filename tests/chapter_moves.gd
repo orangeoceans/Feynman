@@ -99,15 +99,11 @@ static func _strand(ids: Array) -> Array:
 static func practice_alternatives() -> Dictionary:
 	return {
 		"a-flip": [
-			[["tlp", "b", B.SOLID], ["blp", "a"], ["a", "b", B.WAVE], ["c", "pp"]],
 			[["tlp", "a", B.SOLID], ["blp", "b"], ["c", "b", B.WAVE], ["a", "pp"]],
-			[["tlp", "b", B.SOLID], ["blp", "a"], ["c", "b", B.WAVE], ["a", "pp"]],
 		],
 		"o-p3": [
-			[["blp", Vector2(406, 462)], ["trp", Vector2(714, 238)], ["brp", Vector2(714, 462)],
-				["a", "@2", B.SOLID], ["@2", "@1"], ["@1", "@0"], ["@0", "a"]],
-			[["blp", Vector2(406, 462)], ["trp", Vector2(714, 238)], ["brp", Vector2(714, 462)],
-				["a", "@1", B.SOLID], ["@1", "@0"], ["@0", "@2"], ["@2", "a"]],
+			[["blp", Vector2(416, 451)], ["trp", Vector2(697, 247)], ["brp", Vector2(702, 442)],
+				["a", "@1", B.SOLID], ["@1", "@2"], ["@2", "@0"], ["@0", "a"]],
 		],
 		"a-p3": [[["tlp", Vector2(409, 350)], ["@0", "blp"],
 			["brp", Vector2(711, 350)], ["@2", "trp"], ["@0", "@2", B.WAVE]]],

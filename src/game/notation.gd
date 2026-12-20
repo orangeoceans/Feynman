@@ -1,17 +1,24 @@
 extends RefCounted
-## All marks on a line render from its single edge record.
+## Draw particle strokes and the direction marks shared by their continuations.
 
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const ELECTRON_RADIUS := 12.0
-const MUON_TRIANGLE := [Vector2(0, -17), Vector2(16, 11), Vector2(-16, 11)]
-const MUON_RADIUS := 20.0
+const NEUTRINO_RADIUS := 11.0
+const QUARK_RADIUS := 19.0
 const STROKE_WIDTH := 5.0
 const WAVE_STEPS := 14
+const W_INK := Color("#a783c6")
+const Z_INK := Color("#755099")
+const W_SCROLL_RATE := 0.26
 
 
 static func stroke_ink(kind: String, board: Dictionary, ink: Color) -> Color:
+	if kind == P.W:
+		return Color(W_INK, ink.a)
+	if kind == P.Z:
+		return Color(Z_INK, ink.a)
 	if kind in P.COLORED_QUARKS:
 		return Color(P.COLORS[kind[1]], ink.a)
 	# On color boards, an unassigned quark must not look like an assigned red one.
@@ -26,19 +33,92 @@ static func stroke_ink(kind: String, board: Dictionary, ink: Color) -> Color:
 
 
 static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink: Color,
-		board: Dictionary, width := STROKE_WIDTH, amplitude := 8.0, bend := 0.0) -> void:
+		board: Dictionary, width := STROKE_WIDTH, amplitude := 8.0, bend := 0.0, phase := 0.0,
+		joins := PackedVector2Array(), clips: Variant = null) -> void:
 	var length := a.distance_to(b)
 	if length < 0.1:
 		return
+	if clips == null:
+		var marks := direction_marks(Path.centerline(a, b, bend), kind, ink, board, width)
+		draw_marks(canvas, marks)
+		clips = marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.disk)
 	var axis := (b - a) / length
 	if P.matter(kind):
-		_matter(canvas, a, b, axis, kind, ink, board, width, bend)
+		_matter(canvas, a, b, kind, ink, board, width, bend, joins, clips)
 		return
-	canvas.draw_polyline(Path.warp(_boson_path(a, b, kind, length, axis, amplitude), a, b, bend), ink, width, true)
-	if kind in P.COLOR_CURLS:
-		var height := minf(amplitude, length / 6.0)
-		var middle := Path.at(a, b, bend, 0.5)
-		_color_flow(canvas, middle - axis.orthogonal() * height * 1.55, axis, kind, width, length, ink.a)
+	var line_ink := stroke_ink(kind, board, ink)
+	var path := Path.warp(_boson_path(a, b, kind, length, axis, amplitude, phase), a, b, bend)
+	_ink_path(canvas, path, line_ink, width, clips)
+
+
+static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: Array,
+		board: Dictionary, ink: Color, width := STROKE_WIDTH) -> Dictionary:
+	var links := {}
+	var starts := PackedInt32Array()
+	for i in edges.size():
+		var kind: String = kinds[i]
+		var start := int(kind in P.COLOR_CURLS and kind[0] > kind[1])
+		starts.append(start)
+		for end in 2:
+			var id: String = edges[i][end]
+			if not links.has(id):
+				links[id] = []
+			links[id].append(i)
+	var markers: Array[Dictionary] = []
+	var clips := {}
+	for i in edges.size():
+		if clips.has(i) or not _has_direction(kinds[i], board):
+			continue
+		var span: Array[int] = [i]
+		clips[i] = []
+		for side in 2:
+			var current := i
+			while true:
+				var id: String = edges[current][(starts[current] + side) % 2]
+				var neighbors: Array = links[id]
+				if nodes[id].role != B.PORT or neighbors.size() != 2:
+					break
+				var next: int = neighbors[1] if neighbors[0] == current else neighbors[0]
+				if clips.has(next) or edges[next][(starts[next] + 1 - side) % 2] != id \
+						or not _same_direction_kind(kinds[current], kinds[next], starts[current] != starts[next], board, ink):
+					break
+				clips[next] = []
+				if side == 0:
+					span.push_front(next)
+				else:
+					span.append(next)
+				current = next
+		var path := PackedVector2Array()
+		for index in span:
+			var part: PackedVector2Array = paths[index].duplicate()
+			if starts[index] == 1:
+				part.reverse()
+			path.append_array(part if path.is_empty() else part.slice(1))
+		var kind: String = kinds[i]
+		if starts[i] == 1:
+			kind = kind[1] + kind[0]
+		var marks := direction_marks(path, kind, ink, board, width)
+		markers.append_array(marks)
+		var disks := marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.disk)
+		for index in span:
+			clips[index] = disks
+	return {"marks": markers, "clips": clips}
+
+
+static func _has_direction(kind: String, board: Dictionary) -> bool:
+	return kind == P.W or kind in P.COLOR_CURLS or (board.get("directed", false)
+		and P.matter(kind) and not P.dashed(kind))
+
+
+static func _same_direction_kind(a: String, b: String, reversed: bool,
+		board: Dictionary, ink: Color) -> bool:
+	if a in P.COLOR_CURLS:
+		return b == (a[1] + a[0] if reversed else a)
+	if a == b:
+		return true
+	var specific := b if a == B.SOLID else a
+	return (a == B.SOLID or b == B.SOLID) and specific in [B.CIRCLE, P.QUARK] \
+		and stroke_ink(a, board, ink) == stroke_ink(b, board, ink)
 
 
 static func strand_count(kind: String, board: Dictionary) -> int:
@@ -46,48 +126,40 @@ static func strand_count(kind: String, board: Dictionary) -> int:
 
 
 # Playback uses the same samples as the ink. Bundles follow one of the real strands.
-static func trace_path(a: Vector2, b: Vector2, kind: String, board: Dictionary, bend := 0.0) -> PackedVector2Array:
+static func trace_path(a: Vector2, b: Vector2, kind: String, board: Dictionary,
+		bend := 0.0, phase := 0.0, joins := PackedVector2Array()) -> PackedVector2Array:
 	var length := a.distance_to(b)
 	if length < 0.1:
 		return PackedVector2Array([a, b])
 	var axis := (b - a) / length
 	if not P.matter(kind):
-		return Path.warp(_boson_path(a, b, kind, length, axis, 8.0), a, b, bend)
+		return Path.warp(_boson_path(a, b, kind, length, axis, 8.0, phase), a, b, bend)
 	var count := strand_count(kind, board)
 	if count % 2 == 1:
 		return Path.centerline(a, b, bend)
-	var path := PackedVector2Array()
-	var samples := maxi(2, ceili(length / 3.0))
-	var parallel := P.muon_family(kind)
-	for i in samples + 1:
-		path.append(_strand_point(a, axis, length, length * i / samples, -2.6, parallel))
-	if not parallel:
-		path[-1] = b
-	return Path.warp(path, a, b, bend)
+	return _strand_path(a, b, bend, -2.6, joins)
 
 
 static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
-		axis: Vector2, amplitude: float) -> PackedVector2Array:
+		axis: Vector2, amplitude: float, phase: float) -> PackedVector2Array:
 	var normal := axis.orthogonal()
 	var cycles := maxi(1, roundi(length / (21.0 if kind == P.CURL or kind in P.COLOR_CURLS else 25.0)))
 	var height := minf(amplitude, length / 6.0)
 	var path := PackedVector2Array()
 	if kind == P.W or kind == P.Z:
+		var scroll := fposmod(-phase, 1.0) if kind == P.W else 0.0
+		var period := length / cycles
+		var first := ceili(-2.0 * (scroll + 0.25))
+		# Move the actual corners, so their height never depends on the sample grid.
 		path.append(a)
-		for i in cycles:
-			var start := a + axis * length * float(i) / cycles
-			var step := axis * length / cycles
-			if kind == P.W:
-				path.append_array(PackedVector2Array([
-					start + step * 0.25 + normal * height,
-					start + step * 0.75 - normal * height, start + step,
-				]))
-			else:
-				path.append_array(PackedVector2Array([
-					start + step * 0.25, start + step * 0.25 + normal * height,
-					start + step * 0.75 + normal * height, start + step * 0.75,
-					start + step,
-				]))
+		for i in range(first, first + 2 * cycles):
+			var x := (scroll + 0.25 + float(i) * 0.5) * period
+			if x <= 0.001 or x >= length - 0.001:
+				continue
+			var taper := minf(1.0, minf(x, length - x) / 9.0)
+			var tooth := height if i % 2 == 0 else -height
+			path.append(a + axis * x + normal * tooth * taper)
+		path.append(b)
 	else:
 		var samples := cycles * WAVE_STEPS
 		for i in samples + 1:
@@ -103,96 +175,143 @@ static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
 	return path
 
 
-static func _strand_point(a: Vector2, axis: Vector2, length: float, x: float, offset: float,
-		parallel: bool) -> Vector2:
-	# Muon strands keep their spacing across ports and underneath junction dots.
-	if not parallel:
-		offset *= smoothstep(0.0, 13.0, minf(x, length - x))
-	return a + axis * x + axis.orthogonal() * offset
+static func direction_marks(path: PackedVector2Array, kind: String, ink: Color,
+		board: Dictionary, width: float) -> Array[Dictionary]:
+	if not _has_direction(kind, board):
+		return []
+	var lengths := PackedFloat32Array([0.0])
+	for i in range(1, path.size()):
+		lengths.append(lengths[-1] + path[i - 1].distance_to(path[i]))
+	var length := lengths[-1]
+	if length < 0.1 or (P.matter(kind) and length < 22.0):
+		return []
+	var line_ink := stroke_ink(kind, board, ink)
+	if kind in P.COLOR_CURLS:
+		var radius := minf(width * 2.5, length * 0.15)
+		return [
+			_mark(path, lengths, length * 0.5 + radius * 1.12, 1, radius, Color(P.COLORS[kind[0]], ink.a)),
+			_mark(path, lengths, length * 0.5 - radius * 1.12, -1, radius, Color(P.COLORS[kind[1]], ink.a)),
+		]
+	var mark := _mark(path, lengths, length * 0.5, -1 if kind == P.W else 1,
+		minf(width * 3.6, length * 0.3), line_ink)
+	if board.get("bundles", false) and P.quark(kind):
+		mark.flavor = kind
+	return [mark]
 
 
-static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2, axis: Vector2,
-		kind: String, ink: Color, board: Dictionary, width: float, bend: float) -> void:
+static func _point_at(path: PackedVector2Array, lengths: PackedFloat32Array, distance: float) -> Vector2:
+	var i := clampi(lengths.bsearch(distance), 1, path.size() - 1)
+	return path[i - 1].lerp(path[i], inverse_lerp(lengths[i - 1], lengths[i], distance))
+
+
+static func _mark(path: PackedVector2Array, lengths: PackedFloat32Array, distance: float,
+		direction: int, radius: float, ink: Color) -> Dictionary:
+	var center := _point_at(path, lengths, distance)
+	var delta := minf(radius * 0.25, minf(distance, lengths[-1] - distance))
+	var axis := _point_at(path, lengths, distance - delta).direction_to(_point_at(path, lengths, distance + delta))
+	var angle := (axis * direction).angle()
+	var disk := PackedVector2Array()
+	for i in 32:
+		disk.append(center + Vector2.from_angle(angle + TAU * i / 32) * radius)
+	return {"center": center, "angle": angle, "radius": radius, "ink": ink, "disk": disk}
+
+
+static func draw_marks(canvas: CanvasItem, marks: Array[Dictionary]) -> void:
+	for mark in marks:
+		_draw_mark(canvas, mark)
+
+
+static func _draw_mark(canvas: CanvasItem, mark: Dictionary) -> void:
+	# Two half disks leave the triangular cutout transparent against the chamber.
+	for half in 2:
+		var polygon := PackedVector2Array()
+		for i in 17:
+			polygon.append(mark.disk[(half * 16 + i) % 32])
+		var notch := [Vector2(-0.58, 0), Vector2(-0.58, 0.5), Vector2(0.77, 0)]
+		if half == 1:
+			notch = [Vector2(0.77, 0), Vector2(-0.58, -0.5), Vector2(-0.58, 0)]
+		for point: Vector2 in notch:
+			polygon.append(mark.center + point.rotated(mark.angle) * mark.radius)
+		canvas.draw_colored_polygon(polygon, mark.ink)
+	if mark.has("flavor"):
+		var axis := Vector2.from_angle(mark.angle)
+		var normal := axis.orthogonal()
+		var north := normal if normal.y <= 0 else -normal
+		var gap := maxf(13.0, mark.radius + 6.0)
+		if mark.flavor in [P.UP, P.CHARM]:
+			for d: int in [-4, 4]:
+				canvas.draw_circle(mark.center + north * gap + axis * d, 2.7, mark.ink, true, -1, true)
+		else:
+			canvas.draw_circle(mark.center - north * gap, 2.7, mark.ink, true, -1, true)
+
+
+static func _ink_path(canvas: CanvasItem, path: PackedVector2Array, ink: Color, width: float,
+		clips: Array) -> void:
+	var segments: Array[PackedVector2Array] = [path]
+	for disk: PackedVector2Array in clips:
+		var outside: Array[PackedVector2Array] = []
+		for segment in segments:
+			outside.append_array(Geometry2D.clip_polyline_with_polygon(segment, disk))
+		segments = outside
+	for segment in segments:
+		canvas.draw_polyline(segment, ink, width, true)
+
+
+static func _strand_path(a: Vector2, b: Vector2, bend: float, offset: float,
+		joins: PackedVector2Array) -> PackedVector2Array:
+	var length := a.distance_to(b)
+	var side := a.direction_to(b).orthogonal() * offset
+	var samples := maxi(2, ceili(length / 3.0))
+	var path := PackedVector2Array()
+	for i in samples + 1:
+		path.append(a.lerp(b, float(i) / samples) + side)
+	path = Path.warp(path, a, b, bend)
+	if joins.is_empty() or is_zero_approx(offset):
+		return path
+	# Meet the adjacent strand on its common normal, even when the track bends at a port.
+	var start := a + joins[0] * offset - path[0] if joins[0] != Vector2.ZERO else Vector2.ZERO
+	var end := b + joins[1] * offset - path[-1] if joins[1] != Vector2.ZERO else Vector2.ZERO
+	var blend := minf(13.0, length * 0.5)
+	for i in path.size():
+		var distance := length * i / samples
+		path[i] += start * (1.0 - smoothstep(0.0, blend, distance))
+		path[i] += end * (1.0 - smoothstep(0.0, blend, length - distance))
+	return path
+
+
+static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2,
+		kind: String, ink: Color, board: Dictionary, width: float, bend: float,
+		joins: PackedVector2Array, clips: Array) -> void:
 	var line_ink := stroke_ink(kind, board, ink)
 	var count := strand_count(kind, board)
-	var length := a.distance_to(b)
-	var normal := axis.orthogonal()
 	var dashed := P.dashed(kind)
 	if count == 1 and not dashed:
-		canvas.draw_polyline(Path.centerline(a, b, bend), line_ink, width, true)
+		_ink_path(canvas, Path.centerline(a, b, bend), line_ink, width, clips)
 		for end: Vector2 in [a, b]:
-			canvas.draw_circle(end, width / 2, line_ink, true, -1, true)
+			if not clips.any(func(disk: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(end, disk)):
+				canvas.draw_circle(end, width / 2, line_ink, true, -1, true)
 	else:
-		var parallel := P.muon_family(kind)
+		var strand_width := width if count == 1 else width * 0.55
 		for i in count:
 			var offset := 5.2 * (i - (count - 1) * 0.5)
-			var samples := maxi(2, ceili(length / 3.0))
-			var path := PackedVector2Array()
-			for j in samples + 1:
-				if dashed and j % 8 > 4:
-					continue
-				var x := length * j / samples
-				path.append(_strand_point(a, axis, length, x, offset, parallel))
-				if dashed and j % 8 == 4:
-					canvas.draw_polyline(Path.warp(path, a, b, bend), line_ink, width if count == 1 else width * 0.55, true)
-					path.clear()
-			if path.size() > 1:
-				canvas.draw_polyline(Path.warp(path, a, b, bend), line_ink, width if count == 1 else width * 0.55, true)
-	if not board.get("directed", false) or length < 22.0:
-		return
-	var at := Path.at(a, b, bend, 0.5)
-	var head := minf(36.0, length * 0.42)
-	var half_width := minf(width * 2.45, head * 0.45)
-	_arrow(canvas, at + axis * head * 0.55, axis, line_ink, head, half_width)
-	if board.get("bundles", false) and P.quark(kind):
-		var north := normal if normal.y <= 0 else -normal
-		var gap := maxf(13.0, half_width + 6.0)
-		if kind in [P.UP, P.CHARM]:
-			for d: int in [-4, 4]:
-				canvas.draw_circle(at + north * gap + axis * d, 2.7, line_ink, true, -1, true)
-		else:
-			canvas.draw_circle(at - north * gap, 2.7, line_ink, true, -1, true)
-
-
-static func _color_flow(canvas: CanvasItem, tail: Vector2, axis: Vector2, tag: String,
-		width: float, length: float, alpha: float) -> void:
-	var reach := minf(43.0, length * 0.34)
-	var head := minf(25.0, reach * 0.77)
-	var half_width := minf(width * 2.0, head * 0.48)
-	for direction: int in [1, -1]:
-		var tint := Color(P.COLORS[tag[0 if direction == 1 else 1]], alpha)
-		var heading := axis * direction
-		var tip := tail + heading * reach
-		canvas.draw_line(tail, tip, tint, minf(width, half_width), true)
-		_arrow(canvas, tip, heading, tint, head, half_width)
-
-
-static func _arrow(canvas: CanvasItem, tip: Vector2, axis: Vector2, tint: Color,
-		length: float, half_width: float) -> void:
-	var back := tip - axis * length
-	var side := axis.orthogonal() * half_width
-	canvas.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), tint)
+			var path := _strand_path(a, b, bend, offset, joins)
+			if dashed:
+				for j in range(0, path.size() - 1, 8):
+					_ink_path(canvas, path.slice(j, j + 5), line_ink, strand_width, clips)
+			else:
+				_ink_path(canvas, path, line_ink, strand_width, clips)
 
 
 static func terminal(canvas: CanvasItem, at: Vector2, kind: String, ink: Color, paper: Color,
 		board: Dictionary) -> void:
-	var shape := P.shape(kind)
-	if board.get("bundles", false) and shape in [B.TRIANGLE, P.NU_M]:
-		shape = P.NU_E if shape == P.NU_M else B.CIRCLE
-	match shape:
+	if kind in [P.W, P.Z]:
+		ink = stroke_ink(kind, board, ink)
+	match P.shape(kind):
 		B.CIRCLE:
 			canvas.draw_circle(at, ELECTRON_RADIUS, ink, true, -1, true)
 		P.NU_E:
-			canvas.draw_circle(at, 11, paper, true, -1, true)
-			canvas.draw_arc(at, 11, -1.28, TAU - 1.86, 32, ink, 4.0, true)
-		B.TRIANGLE, P.NU_M:
-			var points := PackedVector2Array()
-			for corner: Vector2 in MUON_TRIANGLE:
-				points.append(at + corner)
-			canvas.draw_colored_polygon(points, paper if shape == P.NU_M else ink)
-			if shape == P.NU_M:
-				var start := points[0].lerp(points[1], 0.23)
-				canvas.draw_polyline(PackedVector2Array([start, points[1], points[2], points[0]]), ink, 4.2, true)
+			canvas.draw_circle(at, NEUTRINO_RADIUS, paper, true, -1, true)
+			canvas.draw_arc(at, NEUTRINO_RADIUS, -1.28, TAU - 1.86, 32, ink, 4.0, true)
 		B.WAVE:
 			_polygon(canvas, at, 4, 14.0, PI * 0.25, ink)
 		P.CURL:
@@ -203,7 +322,7 @@ static func terminal(canvas: CanvasItem, at: Vector2, kind: String, ink: Color, 
 					var tint := Color(P.COLORS[hue].lerp(paper, 0.4), ink.a)
 					_color_mark(canvas, at + Vector2(8 * i - 4, 0), hue, 2.75, tint)
 		P.QUARK:
-			_polygon(canvas, at, 6, 13.25, 0.0, stroke_ink(kind, board, ink))
+			_polygon(canvas, at, 3, QUARK_RADIUS, -PI * 0.5, stroke_ink(kind, board, ink))
 			if kind in P.COLORED_QUARKS:
 				_color_mark(canvas, at, kind[1], 4.5, Color(paper, ink.a))
 

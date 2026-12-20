@@ -57,11 +57,11 @@ static func generation(kind: String) -> int:
 static func shape(kind: String) -> String:
 	if quark(kind):
 		return QUARK
-	if kind in [B.WAVE, CURL, B.TRIANGLE, NU_M]:
-		return kind
-	if kind in COLOR_CURLS:
+	if kind == B.WAVE:
+		return B.WAVE
+	if kind == CURL or kind in COLOR_CURLS:
 		return CURL
-	return NU_E if kind == NU_E else B.CIRCLE
+	return NU_E if dashed(kind) else B.CIRCLE
 
 
 static func choices(kind: String, species: Array) -> Array:
@@ -72,21 +72,25 @@ static func choices(kind: String, species: Array) -> Array:
 
 # Relative orientation at a vertex. Boson arrows in the colored chapter
 # denote color and anticolor, not momentum, and reverse at the other end.
-static func leg(kind: String, outgoing: bool, directed: bool) -> String:
+static func leg(kind: String, outgoing: bool, directed: bool, w_charge := false) -> String:
 	if kind in COLOR_CURLS:
 		return kind if outgoing else kind[1] + kind[0]
-	if directed and matter(kind):
+	if directed and (matter(kind) or (kind == W and w_charge)):
 		return kind + (">" if outgoing else "<")
 	return kind
 
 
-static func pair(kind: String, directed: bool) -> Array:
-	return [leg(kind, false, directed), leg(kind, true, directed)]
+static func pair(kind: String, directed: bool, w_charge := false) -> Array:
+	return [leg(kind, false, directed, w_charge), leg(kind, true, directed, w_charge)]
 
 
 static func signatures(board: Dictionary) -> Array:
 	var result: Array = []
 	var directed: bool = board.directed
+	var w_charge: bool = board.get("w_charge", false)
+	# The displayed W arrow points opposite the stored stroke.
+	var emit_w_minus := leg(W, false, directed, w_charge)
+	var absorb_w_minus := leg(W, true, directed, w_charge)
 	for kind: String in board.species:
 		if not dashed(kind):
 			result.append(pair(kind, directed) + [B.WAVE])
@@ -101,10 +105,13 @@ static func signatures(board: Dictionary) -> Array:
 				transitions.append([up, down])
 		for transition: Array in transitions:
 			if transition[0] in board.species and transition[1] in board.species:
-				result.append([leg(transition[0], false, directed), leg(transition[1], true, directed), W])
+				var drops_charge := quark(transition[0])
+				result.append([leg(transition[0], false, directed), leg(transition[1], true, directed),
+					absorb_w_minus if drops_charge else emit_w_minus])
 				if directed:
-					result.append([leg(transition[1], false, true), leg(transition[0], true, true), W])
-		result.append([W, W, B.WAVE])
+					result.append([leg(transition[1], false, true), leg(transition[0], true, true),
+						emit_w_minus if drops_charge else absorb_w_minus])
+	result.append([emit_w_minus, absorb_w_minus, B.WAVE])
 	if CURL in board.forces:
 		result.append_array([[CURL, CURL, CURL], [CURL, CURL, CURL, CURL]])
 	if board.get("color", false):

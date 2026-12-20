@@ -24,6 +24,7 @@ const BOSON_HALF_SPAN := 36.0
 const MASS_SCALE_MEV := 0.511
 const MASS_WEIGHT := 0.22
 const FERMION_WEIGHT := 0.50
+const QUARK_MARKER_SCALE := 0.65
 
 enum { TRAVEL, EXCHANGE, NETWORK }
 
@@ -130,10 +131,12 @@ var duration := 0.0
 var play_time := 0.0
 var _contacts: Array[Vector3] = []
 var _board: Dictionary
+var _weak_phase := 0.0
 
 
-func _init(draft: Diagram) -> void:
+func _init(draft: Diagram, weak_phase := 0.0) -> void:
 	_board = draft.board
+	_weak_phase = weak_phase
 	var ids := draft.nodes.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var p: Vector2 = draft.nodes[a].at
@@ -165,7 +168,8 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 	var track := Track.new()
 	track.from = start
 	var from := start
-	var along_arrow: bool = draft.edges[index][0] == start
+	var reversed_neutrinos: Dictionary = draft.analysis.get("reversed_neutrinos", {})
+	var along_arrow: bool = (draft.edges[index][0] == start) != reversed_neutrinos.has(index)
 	while not used.has(index):
 		used[index] = true
 		var edge: Array = draft.edges[index]
@@ -174,12 +178,14 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 		var b: Vector2 = draft.nodes[edge[1]].at
 		track.chord_distance += a.distance_to(b)
 		var kind := draft.stroke_kind(index, true)
+		var joins := draft.bundle_joins(index, true)
 		var path: PackedVector2Array
-		if from != edge[0] and P.muon_family(kind):
+		if from != edge[0] and Notation.strand_count(kind, _board) % 2 == 0:
 			# Follow the same strand through a continuation drawn in reverse.
-			path = Notation.trace_path(b, a, kind, _board, -Path.bend(edge))
+			path = Notation.trace_path(b, a, kind, _board, -Path.bend(edge), _weak_phase,
+				PackedVector2Array([-joins[1], -joins[0]]))
 		else:
-			path = Notation.trace_path(a, b, kind, _board, Path.bend(edge))
+			path = Notation.trace_path(a, b, kind, _board, Path.bend(edge), _weak_phase, joins)
 			if from != edge[0]:
 				path.reverse()
 		for point in path:
@@ -201,7 +207,7 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 			track.kind = choices[0]
 		elif track.kind == P.DASH:
 			track.kind = P.NU_E
-	if P.muon_family(track.kind):
+	if Notation.strand_count(track.kind, _board) > 1:
 		# Center the marker only at the two ends of the complete rail.
 		track.points[0] = draft.nodes[track.from].at
 		track.points[-1] = draft.nodes[track.to].at
@@ -300,6 +306,8 @@ func _stage_electromagnetism(draft: Diagram, ids: Array, incident: Dictionary) -
 	var forward := {}
 	for id: String in ids:
 		forward[id] = matter[id].filter(func(leg: Track) -> bool: return leg.from == id)
+	if _board.get("id") == "a-weave":
+		_stage_compton_photons(draft, forward)
 	for track in tracks:
 		if track.mode != TRAVEL or P.matter(track.kind):
 			continue
@@ -314,6 +322,22 @@ func _stage_electromagnetism(draft: Diagram, ids: Array, incident: Dictionary) -
 			if against:
 				track.reverse()
 			forward[track.from].append(track)
+
+
+func _stage_compton_photons(draft: Diagram, forward: Dictionary) -> void:
+	var photons := tracks.filter(func(track: Track) -> bool:
+		return track.kind == B.WAVE and ((draft.nodes[track.from].role == B.TERMINAL)
+			!= (draft.nodes[track.to].role == B.TERMINAL)))
+	if photons.size() != 2:
+		return
+	for photon: Track in photons:
+		if draft.nodes[photon.to].role == B.TERMINAL:
+			photon.reverse()
+	# Absorb at the earlier attachment along the electron path, regardless of the page layout.
+	var emitted: Track = photons[1]
+	if _reaches(photons[1].to, photons[0].to, forward):
+		emitted = photons[0]
+	emitted.reverse()
 
 
 func _ring_ends(draft: Diagram, anchors: Array, members: Array, incident: Dictionary) -> Array:
@@ -516,9 +540,7 @@ func _rail_contact(incident: Dictionary, id: String, incoming: bool) -> float:
 	var rail: Track = legs[0]
 	if not P.matter(rail.kind):
 		return rail.end if incoming else rail.begin
-	var radius := Notation.ELECTRON_RADIUS if rail.kind in [B.CIRCLE, B.SOLID] else 9.0
-	if P.muon_family(rail.kind):
-		radius = (11.0 if rail.kind == P.NU_M else Notation.ELECTRON_RADIUS) if _board.get("bundles", false) else 10.0
+	var radius := _particle_radius(P.shape(rail.kind))
 	var reach := radius + Notation.STROKE_WIDTH * 0.5 if incoming else radius
 	var slice := minf(0.5, reach / maxf(1.0, rail.distance))
 	return lerpf(rail.begin, rail.end, 1.0 - slice if incoming else slice)
@@ -611,7 +633,7 @@ func draw(canvas: Node2D, elapsed: float) -> void:
 
 func _draw_boson(canvas: Node2D, track: Track, phase: float, alpha: float, clearing := 0.0) -> void:
 	if track.kind not in P.COLOR_CURLS:
-		var ink := Color(Paper.INK, alpha)
+		var ink := Notation.stroke_ink(track.kind, _board, Color(Paper.INK, alpha))
 		canvas.draw_polyline(track.bright_segment(phase, clearing), ink, Notation.STROKE_WIDTH, true)
 		if track.contact:
 			canvas.draw_circle(track.at(phase), Notation.STROKE_WIDTH * 0.5, ink, true, -1, true)
@@ -632,17 +654,22 @@ func _draw_particle(canvas: Node2D, track: Track, phase: float, alpha: float) ->
 	var at := track.at(phase)
 	var ink := Color(Paper.INK, alpha)
 	var paper := Color(Paper.PAPER, alpha)
-	var electron: bool = track.kind in [B.CIRCLE, B.SOLID]
-	var muon := P.muon_family(track.kind)
-	var halo := Notation.MUON_RADIUS if muon and not _board.get("bundles", false) else (14.5 if electron or muon else 11.0)
-	canvas.draw_circle(at, halo, paper, true, -1, true)
-	if electron:
-		canvas.draw_circle(at, Notation.ELECTRON_RADIUS, ink, true, -1, true)
-	else:
-		canvas.draw_set_transform(at, 0.0, Vector2.ONE * (1.0 if muon else 0.65))
-		Notation.terminal(canvas, Vector2.ZERO, track.kind, ink, Paper.PAPER, _board)
+	var shape := P.shape(track.kind)
+	canvas.draw_circle(at, _particle_radius(shape) + 2.5, paper, true, -1, true)
+	if shape == P.QUARK:
+		canvas.draw_set_transform(at, 0.0, Vector2.ONE * QUARK_MARKER_SCALE)
+		Notation.terminal(canvas, Vector2.ZERO, track.kind, ink, paper, _board)
 		canvas.draw_set_transform(Vector2.ZERO)
-	if _board.get("directed", false) and (electron or track.kind == B.TRIANGLE):
+	else:
+		Notation.terminal(canvas, at, track.kind, ink, paper, _board)
+	if _board.get("directed", false) and shape == B.CIRCLE:
 		canvas.draw_line(at - Vector2(5, 0), at + Vector2(5, 0), paper, 2.4, true)
 		if track.antiparticle:
 			canvas.draw_line(at - Vector2(0, 5), at + Vector2(0, 5), paper, 2.4, true)
+
+
+static func _particle_radius(shape: String) -> float:
+	match shape:
+		P.QUARK: return Notation.QUARK_RADIUS * QUARK_MARKER_SCALE
+		P.NU_E: return Notation.NEUTRINO_RADIUS
+		_: return Notation.ELECTRON_RADIUS

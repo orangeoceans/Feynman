@@ -10,9 +10,13 @@ Import `project.godot` in Godot 4.3 or newer (standard edition, no .NET required
 godot --path .
 ```
 
-Drag from a loose tip or ring and release near the target, or tap the start and end in order. A loose tip continues a line. An unattached terminal has a neutral marker that takes on the shape of the connected line. Each junction in the opening needs two electron legs and one photon leg. A new stroke bends when it would nearly overlap another line. On boards that allow new junctions, aim into empty space to preview the ring before placing it. Crossing lines stay separate unless they actually end at the same ring. When arrows appear, the stroke runs from start to end.
+Drag from a loose tip or ring and release near the target, or tap the start and end in order. A loose tip continues a line. An unattached terminal has a neutral marker that takes on the shape of the connected line. Each junction in the opening needs two electron legs and one photon leg. A new stroke bends when it would nearly overlap another line. On boards that allow new junctions, aim into empty space to preview the ring before placing it. A crossing preview appears at half opacity and flashes red if you try to place it. Lines can meet at a shared point. Matter arrows follow the stroke from start to end.
 
 Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. Tap the marked terminal to open its color swatches, even after choosing a color. Reset restores the current puzzle to its starting layout.
+
+Quarks end in filled triangles and charged leptons in filled circles. Neutrinos use circles with a gap and dashed lines that can be drawn in either direction. The line strands show the generation.
+
+Each continuous directed line has a triangular cutout in a filled circle between its endpoints or interaction junctions. A colored gluon uses two circles for opposite color flows. W and Z bosons use purple zigzags. The W cutout points toward the start of the stroke, and its zigzag scrolls toward the arrowhead. Reverse flips the arrow using the same W brush.
 
 Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft.
 

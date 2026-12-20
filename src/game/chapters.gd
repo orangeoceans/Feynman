@@ -305,8 +305,8 @@ static func _radiation_choice() -> Dictionary:
 	_edge(board, "a", "c", E)
 	_edge(board, "b", "d", N)
 	_edge(board, "a", "b", Z)
-	_end(board, "zr", 956, 305, Z)
-	_end(board, "pr", 956, 395, F)
+	_end(board, "zr", 956, 395, Z)
+	_end(board, "pr", 956, 305, F)
 	return board
 
 

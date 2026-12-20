@@ -17,6 +17,40 @@ static func for_edge(nodes: Dictionary, edge: Array) -> PackedVector2Array:
 	return centerline(nodes[edge[0]].at, nodes[edge[1]].at, bend(edge))
 
 
+static func crosses(path: PackedVector2Array, other: PackedVector2Array,
+		shared: PackedVector2Array) -> bool:
+	for i in range(1, path.size()):
+		var a := path[i - 1]
+		var b := path[i]
+		var axis := a.direction_to(b)
+		var length := a.distance_to(b)
+		if length < 0.01:
+			continue
+		for j in range(1, other.size()):
+			var c := other[j - 1]
+			var d := other[j]
+			var hit: Variant = Geometry2D.segment_intersects_segment(a, b, c, d)
+			if hit == null and absf(axis.cross(c - a)) < 0.02 and absf(axis.cross(d - a)) < 0.02:
+				# Godot returns no intersection for collinear segments.
+				var first := axis.dot(c - a)
+				var last := axis.dot(d - a)
+				var entry := maxf(0.0, minf(first, last))
+				var exit := minf(length, maxf(first, last))
+				if exit - entry > 0.02:
+					return true
+				if exit >= entry - 0.02:
+					hit = a + axis * minf(entry, length)
+			if hit is Vector2:
+				var at_shared_node := false
+				for point: Vector2 in shared:
+					if hit.distance_squared_to(point) < 0.01:
+						at_shared_node = true
+						break
+				if not at_shared_node:
+					return true
+	return false
+
+
 static func centerline(a: Vector2, b: Vector2, rise: float) -> PackedVector2Array:
 	var points := PackedVector2Array([a, b])
 	if is_zero_approx(rise) or a.distance_squared_to(b) < 0.01:

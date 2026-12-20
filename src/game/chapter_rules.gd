@@ -5,10 +5,12 @@ extends RefCounted
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const Opening := preload("res://src/game/rules.gd")
+const REVERSED := "~"
 
 
 static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, diagnose := false) -> Dictionary:
 	var directed: bool = board.directed
+	var w_charge: bool = board.get("w_charge", false)
 	var links := {}
 	for id in nodes:
 		links[id] = []
@@ -16,7 +18,11 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, diagnose
 	var valid := not nodes.is_empty()
 	for i in edges.size():
 		var edge: Array = edges[i]
-		domains.append(P.choices(edge[2], board.species))
+		var choices := P.choices(edge[2], board.species)
+		if directed and P.dashed(edge[2]):
+			# A dashed stroke stores geometry. Its fermion flow is a shared variable at both ends.
+			choices += choices.map(func(kind: String) -> String: return kind + REVERSED)
+		domains.append(choices)
 		if edge[0] == edge[1] or not nodes.has(edge[0]) or not nodes.has(edge[1]):
 			valid = false
 			continue
@@ -36,7 +42,7 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, diagnose
 		for pattern: Array in _patterns(node, board, interactions):
 			if pattern.size() < incident.size():
 				continue
-			var rows := _rows(id, pattern, incident, edges, domains, directed)
+			var rows := _rows(id, pattern, incident, edges, domains, directed, w_charge)
 			if not rows.is_empty():
 				can_complete = true
 				if pattern.size() == incident.size():
@@ -57,15 +63,33 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, diagnose
 	var connected := pieces.size() == 1
 	var initial := domains.duplicate() if diagnose else []
 	var consistent := _narrow(constraints, domains)
+	var reversed_neutrinos := {}
 	var conflict := {}
-	if valid and connected and not (consistent and _find_assignment(constraints, domains)):
-		valid = false
-		if diagnose:
-			conflict = _conflict_region(constraints, initial)
+	if valid and connected:
+		var assignment := _find_assignment(constraints, domains) if consistent else []
+		if assignment.is_empty():
+			valid = false
+			if diagnose:
+				conflict = _conflict_region(constraints, initial)
+		else:
+			for i in assignment.size():
+				if assignment[i][0].ends_with(REVERSED):
+					reversed_neutrinos[i] = true
 	valid = valid and connected
 	return {"links": links, "mismatches": mismatches, "incomplete": incomplete,
 		"components": pieces, "connected": connected, "valid": valid,
-		"domains": domains if consistent else [], "flexible_ready": flexible_ready, "conflict": conflict}
+		"domains": _particle_domains(domains) if consistent else [], "flexible_ready": flexible_ready,
+		"conflict": conflict, "reversed_neutrinos": reversed_neutrinos}
+
+
+static func _particle_domains(domains: Array) -> Array:
+	return domains.map(func(options: Array) -> Array:
+		var kinds: Array = []
+		for option: String in options:
+			var kind := option.trim_suffix(REVERSED)
+			if kind not in kinds:
+				kinds.append(kind)
+		return kinds)
 
 
 static func _conflict_region(constraints: Array, initial: Array) -> Dictionary:
@@ -76,7 +100,7 @@ static func _conflict_region(constraints: Array, initial: Array) -> Dictionary:
 		var trial := core.duplicate()
 		trial.remove_at(i)
 		var domains := initial.duplicate()
-		if not (_narrow(trial, domains) and _find_assignment(trial, domains)):
+		if not _narrow(trial, domains) or _find_assignment(trial, domains).is_empty():
 			core = trial
 	var use_count := {}
 	var sites: Array[String] = []
@@ -97,6 +121,7 @@ static func _conflict_region(constraints: Array, initial: Array) -> Dictionary:
 
 static func _patterns(node: Dictionary, board: Dictionary, interactions: Array) -> Array:
 	var directed: bool = board.directed
+	var w_charge: bool = board.get("w_charge", false)
 	if node.role == B.JUNCTION:
 		return interactions.filter(func(legs: Array) -> bool:
 			return legs.size() == node.get("capacity", 3) or (node.get("flexible_capacity", false) and legs.size() == 3))
@@ -105,14 +130,14 @@ static func _patterns(node: Dictionary, board: Dictionary, interactions: Array) 
 		var patterns: Array = []
 		for kind: String in kinds:
 			if node.has("outgoing"):
-				patterns.append([P.leg(kind, node.outgoing, directed)])
+				patterns.append([P.leg(kind, node.outgoing, directed, w_charge)])
 			else:
-				patterns.append([P.leg(kind, false, directed)])
-				patterns.append([P.leg(kind, true, directed)])
+				patterns.append([P.leg(kind, false, directed, w_charge)])
+				patterns.append([P.leg(kind, true, directed, w_charge)])
 		return patterns
 	var pairs: Array = []
 	for kind: String in board.species + board.forces:
-		pairs.append(P.pair(kind, directed))
+		pairs.append(P.pair(kind, directed, w_charge))
 	if board.get("color", false):
 		for kind: String in P.COLOR_CURLS:
 			pairs.append(P.pair(kind, directed))
@@ -120,18 +145,19 @@ static func _patterns(node: Dictionary, board: Dictionary, interactions: Array) 
 
 
 static func _rows(id: String, pattern: Array, incident: Array, edges: Array, domains: Array,
-		directed: bool, prefix := []) -> Array:
+		directed: bool, w_charge: bool, prefix := []) -> Array:
 	if prefix.size() == incident.size():
 		return [prefix]
 	var i: int = incident[prefix.size()]
 	var rows: Array = []
-	for kind: String in domains[i]:
-		var token := P.leg(kind, edges[i][0] == id, directed)
+	for option: String in domains[i]:
+		var outgoing: bool = (edges[i][0] == id) != option.ends_with(REVERSED)
+		var token := P.leg(option.trim_suffix(REVERSED), outgoing, directed, w_charge)
 		var slot := pattern.find(token)
 		if slot >= 0:
 			var remaining := pattern.duplicate()
 			remaining.remove_at(slot)
-			rows.append_array(_rows(id, remaining, incident, edges, domains, directed, prefix + [kind]))
+			rows.append_array(_rows(id, remaining, incident, edges, domains, directed, w_charge, prefix + [option]))
 	return rows
 
 
@@ -157,13 +183,15 @@ static func _narrow(constraints: Array, domains: Array) -> bool:
 	return true
 
 
-static func _find_assignment(constraints: Array, domains: Array) -> bool:
+static func _find_assignment(constraints: Array, domains: Array) -> Array:
 	for i in domains.size():
 		if domains[i].size() > 1:
-			for kind: String in domains[i]:
+			for option: String in domains[i]:
 				var trial := domains.duplicate()
-				trial[i] = [kind]
-				if _narrow(constraints, trial) and _find_assignment(constraints, trial):
-					return true
-			return false
-	return true
+				trial[i] = [option]
+				if _narrow(constraints, trial):
+					var assignment := _find_assignment(constraints, trial)
+					if not assignment.is_empty():
+						return assignment
+			return []
+	return domains

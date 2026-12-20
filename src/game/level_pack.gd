@@ -11,7 +11,7 @@ const KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "curl",
 	"quark", "charm", "strange", "up", "down", "bottom", "qr", "qg", "qb", "rg", "gr", "rb", "br", "gb", "bg"]
 const ROLES := ["junction", "terminal", "port"]
 const FLAGS := ["directed", "reject_mismatch", "color", "bundles", "hold_incomplete",
-	"free_four_way", "optional", "parallel_lines"]
+	"free_four_way", "optional", "parallel_lines", "w_charge"]
 const RETIRED_OPENING := ["o-photon", "o-turn", "o-electron", "o-bridge", "o-solid", "o-p1", "o-place",
 	"o-second-dot", "o-p2", "o-loop", "o-loop-rail", "o-p3"]
 const RETIRED_ANTIMATTER := ["a-repair", "a-pair", "a-flip", "a-diagonals", "a-bridge", "a-crossed",
