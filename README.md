@@ -1,6 +1,6 @@
 # A Videogame Introduction to the Standard Model of Particle Physics
 
-A drawing puzzle with 64 playable boards, including 13 in the arrowless opening and nine in Antiparticles and Crossing. Later chapters cover Antiparticles and Crossing, Weak and Mixed Forces, Strong Force, Quark Color, and Generation and Flavor.
+A drawing puzzle with 66 playable boards, including 13 in the arrowless opening and nine in Antiparticles and Crossing. Later chapters cover Antiparticles and Crossing, Weak and Mixed Forces, Strong Force, Quark Color, and Generation and Flavor.
 
 ## Play
 
@@ -14,13 +14,13 @@ Drag from a loose tip or ring and release near the target, or tap the start and 
 
 Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. Tap the marked terminal to open its color swatches, even after choosing a color. Reset restores the current puzzle to its starting layout.
 
-Quarks end in filled triangles and charged leptons in filled circles. Neutrinos use circles with a gap and dashed lines that can be drawn in either direction. The line strands show the generation.
+Quarks end in filled triangles and leptons in filled circles. The strand count shows the generation. Up-type quarks use dashed strands and keep their charge arrows and glow. Neutrinos use the same dashes with a ring-shaped cutout around a filled dot. Neutrino strokes can be drawn in either direction.
 
-Each continuous directed line has a triangular cutout in a filled circle between its endpoints or interaction junctions. A colored gluon uses two circles for opposite color flows. W and Z bosons use purple zigzags. The W cutout points toward the start of the stroke, and its zigzag scrolls toward the arrowhead. Reverse flips the arrow using the same W brush.
+Each continuous directed line has a triangular cutout in a filled circle between its endpoints or interaction junctions. A colored gluon uses two circles for opposite color flows. W and Z bosons share a lavender zigzag. The W zigzag scrolls toward its arrowhead, and Reverse flips the arrow using the same brush. The Z zigzag stays still and shares the neutrino’s ring-shaped cutout.
 
 Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft.
 
-A fresh launch starts at puzzle 1. Use the arrows at the top to browse eight levels at a time without disturbing your drawing. Tap a white number to open that puzzle. The current level has a white circle around it. Dim numbers are locked. Each chapter’s first required puzzle is available from the start. Weak begins at Level 23, Strong at 37, and Color at 47.
+A fresh launch starts at puzzle 1. Use the arrows at the top to browse eight levels at a time without disturbing your drawing. Tap a white number to open that puzzle. The current level has a white circle around it. Dim numbers are locked. Each chapter’s first required puzzle is available from the start. Weak begins at Level 23, Strong at 39, and Color at 49.
 
 The cloud pattern keeps changing as a swirl settles. When a line snaps into place, a wisp of condensation lifts off the new stroke. The whole diagram leaves an impression when it returns to full brightness after a replay. Advance to the next puzzle and the old diagram dissolves into a much denser cloud. You can start drawing immediately as it drifts away.
 

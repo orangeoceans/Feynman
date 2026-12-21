@@ -26,7 +26,8 @@ const IDS := [
 	["a-arrow", "a-opposite-pair", "a-exchange", "a-three-rails", "a-fold", "a-mirror",
 		"a-ring", "a-weave", "a-triangle"],
 	["w-muon", "w-dashed", "w-first-dash", "w-swap", "w-split", "w-charged-rails",
-		"w-neutral", "w-p1", "w-sideways", "w-p2", "w-photon", "w-radiate", "w-radiation-choice", "w-p3"],
+		"w-neutral", "w-p1", "w-sideways", "w-p2", "w-photon", "w-radiate", "w-radiate-z",
+		"w-radiation-choice", "w-p3", "w-p3-z"],
 	["s-bridge", "s-fork", "s-four", "s-capacities", "s-rail", "s-p1", "s-p2", "s-mixed", "s-branch", "s-p3"],
 	["c-swap", "c-choose", "c-p1", "c-pass", "c-tag", "c-retag", "c-p2", "c-fork-example", "c-fork", "c-backward", "c-p3"],
 	["f-strands", "f-dots", "f-pilot", "f-p1", "f-p2", "f-p3", "f-bottom"],
@@ -87,7 +88,7 @@ static func weak() -> Array[Dictionary]:
 	var radiate := _decay("e")
 	var again := _decay("w")
 	return [muon, dashed, first_dash, swap, split, charged, neutral, sideways, radiate,
-		again, _radiation_choice()]
+		again, _decay("w", false, Z), _radiation_choice()]
 
 
 static func strong() -> Array[Dictionary]:
@@ -192,10 +193,10 @@ static func _color_fork() -> Dictionary:
 
 static func flavor() -> Array[Dictionary]:
 	var strands := _strand([P.UP, P.CHARM], P.CHARM, [P.UP, P.CHARM], true)
-	var dots := _strand([P.CHARM, P.STRANGE], P.STRANGE, [P.CHARM, P.STRANGE], true)
+	var flavors := _strand([P.CHARM, P.STRANGE], P.STRANGE, [P.CHARM, P.STRANGE], true)
 	strands.bundles = true
-	dots.bundles = true
-	return [strands, dots, pilot(), pilot(P.BOTTOM)]
+	flavors.bundles = true
+	return [strands, flavors, pilot(), pilot(P.BOTTOM)]
 
 
 static func pilot(outgoing := P.STRANGE) -> Dictionary:
@@ -274,11 +275,12 @@ static func _pair_sides(board: Dictionary, left: String, right: String) -> void:
 	_end(board, "br", 956, 475, right, "b", true)
 
 
-static func _decay(radiation := "", charged_ready := false) -> Dictionary:
-	var board := _board([S, D, F, W] if radiation else [S, D, W], [E, M, N, V], [F, W])
+static func _decay(radiation := "", charged_ready := false, radiated_boson := F) -> Dictionary:
+	var board := _board([S, D, radiated_boson, W] if radiation else [S, D, W], [E, M, N, V], [radiated_boson, W])
 	_joints(board, {"a": [405, 286], "b": [635, 389]})
 	_end(board, "ml", 164, 286, M, "a")
-	_end(board, "mr", 956, 198, V, "a", false)
+	# Cross the muon antineutrino to the initial state for real Z production.
+	_end(board, "mr", 164 if radiated_boson == Z else 956, 198, V, "a", false)
 	if radiation == "w":
 		_joints(board, {"c": [519, 337]})
 		_edge(board, "a", "c", W)
@@ -290,8 +292,8 @@ static func _decay(radiation := "", charged_ready := false) -> Dictionary:
 		_edge(board, "b", "c", E)
 	_end(board, "er", 956, 470, E, "c" if radiation == "e" else ("b" if radiation or charged_ready else ""), false)
 	if radiation:
-		_end(board, "pr", 956, 541, F)
-		board.brush = F
+		_end(board, "pr", 743 if radiated_boson == Z else 956, 541, radiated_boson)
+		board.brush = radiated_boson
 	return board
 
 

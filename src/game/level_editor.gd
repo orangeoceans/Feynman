@@ -259,7 +259,7 @@ func _options(row: Node, label: String, values: Array) -> OptionButton:
 	control.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	control.add_theme_font_size_override("font_size", 20)
 	for value: String in values:
-		control.add_item(value.capitalize())
+		control.add_item("Neutrino" if value == P.DASH else value.capitalize())
 	row.add_child(control)
 	return control
 

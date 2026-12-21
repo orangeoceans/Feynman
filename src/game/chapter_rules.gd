@@ -19,8 +19,8 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, diagnose
 	for i in edges.size():
 		var edge: Array = edges[i]
 		var choices := P.choices(edge[2], board.species)
-		if directed and P.dashed(edge[2]):
-			# A dashed stroke stores geometry. Its fermion flow is a shared variable at both ends.
+		if directed and P.neutrino(edge[2]):
+			# A neutrino stroke stores geometry. Its fermion flow is a shared variable at both ends.
 			choices += choices.map(func(kind: String) -> String: return kind + REVERSED)
 		domains.append(choices)
 		if edge[0] == edge[1] or not nodes.has(edge[0]) or not nodes.has(edge[1]):

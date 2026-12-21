@@ -305,7 +305,7 @@ func _status() -> String:
 				Boards.JUNCTION: return "Junction · Lines can meet here"
 		if brush == P.W:
 			return "The W arrow points toward the start"
-		if draft.board.get("directed", false) and P.matter(brush) and not P.dashed(brush):
+		if draft.board.get("directed", false) and P.matter(brush) and not P.neutrino(brush):
 			return "The arrow points from start to end"
 		return "Choose an end or empty space" if draft.can_place() else "Choose where the stroke ends"
 	if not feedback.is_empty():

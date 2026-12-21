@@ -634,7 +634,8 @@ func draw(canvas: Node2D, elapsed: float) -> void:
 func _draw_boson(canvas: Node2D, track: Track, phase: float, alpha: float, clearing := 0.0) -> void:
 	if track.kind not in P.COLOR_CURLS:
 		var ink := Notation.stroke_ink(track.kind, _board, Color(Paper.INK, alpha))
-		canvas.draw_polyline(track.bright_segment(phase, clearing), ink, Notation.STROKE_WIDTH, true)
+		Notation.draw_ink_path(canvas, track.bright_segment(phase, clearing), ink,
+			Notation.STROKE_WIDTH, P.electrically_charged(track.kind))
 		if track.contact:
 			canvas.draw_circle(track.at(phase), Notation.STROKE_WIDTH * 0.5, ink, true, -1, true)
 		return
@@ -656,6 +657,9 @@ func _draw_particle(canvas: Node2D, track: Track, phase: float, alpha: float) ->
 	var paper := Color(Paper.PAPER, alpha)
 	var shape := P.shape(track.kind)
 	canvas.draw_circle(at, _particle_radius(shape) + 2.5, paper, true, -1, true)
+	if P.neutrino(track.kind):
+		Notation.draw_neutral_marker(canvas, at, Notation.ELECTRON_RADIUS, ink)
+		return
 	if shape == P.QUARK:
 		canvas.draw_set_transform(at, 0.0, Vector2.ONE * QUARK_MARKER_SCALE)
 		Notation.terminal(canvas, Vector2.ZERO, track.kind, ink, paper, _board)
@@ -671,5 +675,4 @@ func _draw_particle(canvas: Node2D, track: Track, phase: float, alpha: float) ->
 static func _particle_radius(shape: String) -> float:
 	match shape:
 		P.QUARK: return Notation.QUARK_RADIUS * QUARK_MARKER_SCALE
-		P.NU_E: return Notation.NEUTRINO_RADIUS
 		_: return Notation.ELECTRON_RADIUS

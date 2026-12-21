@@ -60,7 +60,7 @@ func particle(kind: String, at: Vector2, brightness: float) -> void:
 		_ray(at, axis.rotated(-0.32), rng.randf_range(155, 250), light, 0.2)
 		if kind == P.Z:
 			_ray(at, axis.rotated(0.32), rng.randf_range(155, 250), light, 0.2)
-	elif P.dashed(kind):
+	elif P.neutrino(kind):
 		# A neutrino has no direct trail. Occasionally show a faint recoil.
 		if rng.randf() < 0.2:
 			_ray(at + axis * 65.0, axis.rotated(0.45), 55.0, light * 0.5, 0.5)
@@ -83,7 +83,7 @@ func _ray(point: Vector2, direction: Vector2, length: float, light: float, scatt
 
 func append_wakes(replay: Replay, previous: float, now: float, offset: Vector2, brightness: float) -> void:
 	for track in replay.tracks:
-		if not P.matter(track.kind) or P.dashed(track.kind) or now <= track.begin or previous >= track.end:
+		if not P.matter(track.kind) or P.neutrino(track.kind) or now <= track.begin or previous >= track.end:
 			continue
 		# Sample by distance along the actual bent strand, independent of frame rate.
 		var steps := ceili(track.distance / SPACING)

@@ -29,6 +29,8 @@ LAWS = {
     "ew": r"\mathcal{L}_{\rm EW}\supset " + QED + CHARGED + NEUTRAL,
     "ew_gauge": r"\mathcal{L}_{\rm EW}\supset "
     r"-\tfrac14[(W^a_{\mu\nu})^2+(B_{\mu\nu})^2]" + QED + CHARGED,
+    "wwz": r"\mathcal{L}_{\rm EW}\supset -\tfrac14[(W^a_{\mu\nu})^2+(B_{\mu\nu})^2]"
+    r",\qquad g_{WWZ}=g\cos\theta_W",
     "yang_mills": r"\mathcal{L}_{\rm YM}=" + GLUON
     + r",\quad G^a_{\mu\nu}=\partial_\mu G^a_\nu-\partial_\nu G^a_\mu+g_s f^{abc}G^b_\mu G^c_\nu",
     "qcd": r"\mathcal{L}_{\rm QCD}\supset " + MATTER + GLUON,

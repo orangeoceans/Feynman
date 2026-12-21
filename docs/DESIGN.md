@@ -44,8 +44,8 @@ The puzzle surface stays wordless. Show clues on the board through endpoints, op
 
 | Feature | Current convention |
 | --- | --- |
-| Gauge bosons | Photon = smooth wave, W = sharp zigzag, Z = stepped wave, gluon = spring-like curl. All four are single continuous black strokes. Square ports mark photons, and diamond ports mark gluons. |
-| Matter | Solid strokes for charged leptons and quarks, and dashed strokes for neutrinos. Charged leptons end in filled circles, neutrinos in open circles with a gap, and quarks in filled triangles. The strand count shows generation. |
+| Gauge bosons | Photons use smooth waves, gluons use curls, and W and Z bosons share a lavender zigzag. The W scrolls toward its arrowhead. The Z stays still and has a ring-shaped cutout. Square endpoints mark photons, and diamond endpoints mark gluons. |
+| Matter | The strand count shows the generation. Leptons end in filled circles and quarks in filled triangles. Neutrinos and up-type quarks use dashed strands. Neutrinos have a ring-shaped cutout around a filled dot where a charged line would show an arrow. |
 | Antiparticles | When arrows are introduced, use the direction relative to the incoming and outgoing boundaries. With incoming ports on the left, an electron arrow runs rightward on its external leg and a positron arrow runs leftward. Use the same endpoint shape. The arrows are fermion flow, not motion. No hidden direction check on the arrowless opening boards. |
 | Gluon color flow | One black curl with two solid colored arrows, tail to tail. Each points away from the shared tail along the stroke. The arrows carry the color and anticolor directions relative to the line orientation. They are not separate gluons or motion arrows. |
 | Readability | Use the larger arrowheads from the latest antiparticle and color-flow mockups. One interaction stroke is one object for hit testing, snapping, and undo, regardless of how many marks it carries. |
@@ -130,7 +130,7 @@ Start with the same black curls from the strong-force boards. Treat red, green, 
 
 # Generation and Quark Flavor
 
-The current style test uses one, two, or three very close strands for generations I, II, and III on both lepton and quark lines. Strands stay parallel under one broad arrow. There are no crossbars or tapers at the arrow. A bundle tapers into one endpoint or junction, so it remains one particle. A neutrino bundle uses synchronized dashes.
+One, two, or three close strands show generations I, II, and III. The strands stay parallel through continuations and share a single arrow badge between endpoints or interactions. Neutrino and up-type quark bundles use synchronized dashes.
 
 | Strands | Charged lepton | Up-type quark | Down-type quark |
 | --- | --- | --- | --- |
@@ -138,9 +138,9 @@ The current style test uses one, two, or three very close strands for generation
 | Two | Muon | Charm | Strange |
 | Three | Tau | Top | Bottom |
 
-**Working charge cue.** Two small black dots above the quark arrow mark up-type, and one below marks down-type. Each dot is a third of an elementary charge in magnitude. The ordinary quark signs are +2/3 and −1/3 respectively. The dots keep their placement when the fermion arrow reverses, so they still identify the flavor. The arrow identifies the antiparticle, whose electric charge sign is opposite. Do not reuse these dots for quark color or add them to every lepton.
+Up-type quarks carry charge +2/3 and use dashed strands. Down-type quarks carry charge −1/3 and use solid strands. Both show fermion flow with an arrow and electric charge with a glow.
 
-**Pilot board.** Give the player a W exchange with charm becoming strange on the upper rail and a muon becoming its neutrino below. All four matter strokes have two strands. The upper dots switch from two above to one below. The lower count stays put while the line becomes dashed. Show this particular outgoing flavor as a level target. Do not treat matching generations as a universal W rule for quarks.
+**Pilot board.** A W exchange changes charm to strange on the upper rail and a muon to its neutrino below. All four matter strokes have two strands. The upper rail changes from dashed to solid, while the lower rail changes from solid to dashed. The alternate bottom-quark target shows that W interactions can also change quark generation.
 
 **Introduction order.** Test the bundles after players know the W zigzag and ordinary fermion arrows. Keep the opening arrowless and shape-first. Whether bundles eventually replace the opening circle and triangle distinction is still a playtest question.
 

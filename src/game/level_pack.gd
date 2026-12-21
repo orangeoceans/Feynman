@@ -8,7 +8,7 @@ const VERSION := 1
 const MAX_SIZE := 1048576
 const MAX_LEVELS := 128
 const KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "curl", "nu_e", "nu_m",
-	"quark", "charm", "strange", "up", "down", "bottom", "qr", "qg", "qb", "rg", "gr", "rb", "br", "gb", "bg"]
+	"quark", "charm", "strange", "up", "down", "top", "bottom", "qr", "qg", "qb", "rg", "gr", "rb", "br", "gb", "bg"]
 const ROLES := ["junction", "terminal", "port"]
 const FLAGS := ["directed", "reject_mismatch", "color", "bundles", "hold_incomplete",
 	"free_four_way", "optional", "parallel_lines", "w_charge"]

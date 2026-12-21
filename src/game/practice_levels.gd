@@ -34,10 +34,14 @@ static func _weak() -> Dictionary:
 	_rail(neighbors, "m", 350, [405, 715], E)
 	_rail(neighbors, "b", 505, [715], M)
 
-	var radiation := _board([S, D, F, W], [E, M, N, V], [F, W], false, 3)
-	_ends(radiation, [["ml", 164, 286, M], ["mr", 956, 176, V], ["nr", 956, 307, N],
-		["er", 956, 427, E], ["ph", 956, 544, F]])
-	return {"w-p1": bridge, "w-p2": neighbors, "w-p3": radiation}
+	return {"w-p1": bridge, "w-p2": neighbors, "w-p3": _radiation(F), "w-p3-z": _radiation(Z)}
+
+
+static func _radiation(boson: String) -> Dictionary:
+	var board := _board([S, D, boson, W], [E, M, N, V], [boson, W], false, 3)
+	_ends(board, [["ml", 164, 286, M], ["mr", 164 if boson == Z else 956, 176, V], ["nr", 956, 307, N],
+		["er", 956, 427, E], ["ph", 956, 544, boson]])
+	return board
 
 
 static func _strong() -> Dictionary:

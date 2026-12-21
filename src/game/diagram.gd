@@ -211,7 +211,7 @@ func can_reverse(index: int) -> bool:
 		return false
 	var kind: String = strokes[index][2]
 	return (kind == P.W or kind in P.COLOR_CURLS
-		or (board.get("directed", false) and P.matter(kind) and not P.dashed(kind)))
+		or (board.get("directed", false) and P.matter(kind) and not P.neutrino(kind)))
 
 
 func replace(index: int, brush: String, reverse := false) -> bool:

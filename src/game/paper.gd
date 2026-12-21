@@ -226,7 +226,7 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
 		pointer: Vector2, snap: String, hover: String, free_target: bool, settled := false, selected := -1,
-		weak_phase := 0.0) -> void:
+		weak_phase := 0.0, glow := true) -> void:
 	var guide: Array = draft.board.guide
 	if not guide.is_empty() and draft.strokes.is_empty():
 		var a: Vector2 = draft.nodes[guide[0]].at
@@ -258,7 +258,7 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			continue
 		var joins := draft.bundle_joins(i, settled) if path == draft.centerlines[i] else PackedVector2Array()
 		Notation.stroke(canvas, path[0], path[-1], kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0,
-			Path.bend(edge), weak_phase, joins, arrows.clips.get(i, []))
+			Path.bend(edge), weak_phase, joins, arrows.clips.get(i, []), glow)
 		earlier.append(path)
 	Notation.draw_marks(canvas, arrows.marks)
 	if not source.is_empty():

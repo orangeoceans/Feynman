@@ -100,7 +100,7 @@
   let drafts = new Map(), order = [...initial];
   const history = [];
   const level = id => drafts.get(id) || starts.get(id);
-  const label = value => value.replaceAll("_"," ").replace(/^./, c => c.toUpperCase());
+  const label = value => value === "dash" ? "Neutrino" : value.replaceAll("_"," ").replace(/^./, c => c.toUpperCase());
   let board, id = levels[0].id, mode = "select", selection = "", edge = -1, drag;
   let addRole = roles[0], toolKind = "wave", terminalKind = "circle", jsonMode = "current", jsonDirty = false;
 
@@ -346,14 +346,15 @@
   const xy = (x,y) => `${num(x)},${num(y)}`;
   const hue = key => `var(--${{r:"red",g:"green",b:"blue"}[key]},currentColor)`;
   const taggedQuark = kind => /^q[rgb]$/.test(kind);
-  const quark = kind => taggedQuark(kind) || ["quark","charm","strange","up","down","bottom"].includes(kind);
-  const dashed = kind => ["dash","nu_e","nu_m"].includes(kind);
+  const upType = kind => ["up","charm","top"].includes(kind);
+  const flavoredQuark = kind => upType(kind) || ["down","strange","bottom"].includes(kind);
+  const quark = kind => taggedQuark(kind) || kind === "quark" || flavoredQuark(kind);
+  const neutrino = kind => ["dash","nu_e","nu_m"].includes(kind);
   function strokeInk(kind, fallback) {
-    if (kind === "w") return "#a783c6";
-    if (kind === "z") return "#755099";
+    if (kind === "w" || kind === "z") return "#a783c6";
     if (taggedQuark(kind)) return hue(kind[1]);
     if (board.color) return fallback;
-    const types = kind === "solid" ? (board.species || []).filter(k => !dashed(k)) : [kind];
+    const types = kind === "solid" ? (board.species || []).filter(k => !neutrino(k)) : [kind];
     return types.length && types.every(quark) ? hue("r") : fallback;
   }
   function draw() {
@@ -370,9 +371,9 @@
       const [x,y] = map(a), [u,v] = map(b);
       const d = Math.hypot(u-x,v-y);
       if (d < .1) return;
-      const dx = (u-x)/d, dy = (v-y)/d;
       const wave = ["wave","curl","rg","gr","rb","br","gb","bg","w","z"].includes(k);
-      const dash = dashed(k);
+      const neutral = k === "z" || neutrino(k);
+      const charged = k === "w" || (!wave && !neutral);
       const curly = wave && !["wave","w","z"].includes(k);
       const n = Math.max(1, Math.round(d/14));
       const reach = Math.min(3.7,d/6);
@@ -392,25 +393,26 @@
       };
       const double = ["triangle","nu_m"].includes(k) || (board.bundles && ["charm","strange"].includes(k));
       const offsets = double ? [-2,2]
-        : board.bundles && k === "bottom" ? [-3,0,3] : [0];
+        : board.bundles && ["top","bottom"].includes(k) ? [-3,0,3] : [0];
       const ink = strokeInk(k,c);
       marks += preview ? '<g data-draw-preview opacity=".72">' : '<g data-fixed-stroke>';
-      const marker = (fraction, direction, radius, tint) => {
+      const marker = (fraction, direction, radius, tint, ring = false) => {
         const [cx,cy] = arcPoint([x,y],[u,v],bend*scale,fraction);
         const ahead = arcPoint([x,y],[u,v],bend*scale,fraction+direction*.01);
         const angle = Math.atan2(ahead[1]-cy,ahead[0]-cx)*180/Math.PI;
-        const arc = `a${radius} ${radius} 0 1 0 ${-2*radius} 0a${radius} ${radius} 0 1 0 ${2*radius} 0Z`;
-        const disk = `M${radius} 0${arc}`;
-        const hole = `M${.77*radius} 0L${-.58*radius} ${.5*radius}L${-.58*radius} ${-.5*radius}Z`;
+        const arc = r => `a${r} ${r} 0 1 0 ${-2*r} 0a${r} ${r} 0 1 0 ${2*r} 0Z`;
+        const disk = `M${radius} 0${arc(radius)}`;
+        const hole = ring ? `M${.55*radius} 0${arc(.55*radius)}M${.27*radius} 0${arc(.27*radius)}`
+          : `M${.77*radius} 0L${-.58*radius} ${.5*radius}L${-.58*radius} ${-.5*radius}Z`;
         return {
-          clip: `M${cx+radius} ${cy}${arc}`,
+          clip: `M${cx+radius} ${cy}${arc(radius)}`,
           mark: `<path d="${disk}${hole}" transform="translate(${cx} ${cy}) rotate(${angle})" fill-rule="evenodd" fill="${tint}"/>`
         };
       };
       const radius = Math.min(8,d*.3);
       const markers = [];
-      if (k === "w") markers.push(marker(.5,-1,radius,ink));
-      if (!wave && !dash && board.directed && d>18) markers.push(marker(.5,1,radius,ink));
+      if (k === "w" || k === "z") markers.push(marker(.5,-1,radius,ink,neutral));
+      if (!wave && (neutral || board.directed || board.chapter === 2) && d>18) markers.push(marker(.5,1,radius,ink,neutral));
       if (curly && k !== "curl") {
         const colorRadius = Math.min(5.7,d*.15);
         for (const [i,direction] of [1,-1].entries()) {
@@ -424,17 +426,14 @@
         marks += `<clipPath id="${id}"><path d="${clip}" clip-rule="evenodd"/></clipPath>`;
         clipAttribute = `clip-path="url(#${id})"`;
       }
-      for (const off of offsets) marks += `<polyline points="${track(off)}" fill="none" stroke="${ink}" stroke-width="${offsets.length>1 ? 1.4 : 2.2}" ${clipAttribute} ${dash ? 'stroke-dasharray="4 3"' : ""}/>`;
-      marks += markers.map(part => part.mark).join("");
-      if (board.bundles && ["up","down","charm","strange","bottom"].includes(k)) {
-        const upper = ["up","charm"].includes(k);
-        const clearance = Math.max(8,radius+4);
-        const offset = (dx<0 ? 1 : -1) * clearance * (upper ? 1 : -1);
-        for (const gap of upper ? [-2.8,2.8] : [0]) {
-          const [cx,cy] = point(.5,offset,gap).split(",");
-          marks += `<circle data-flavor-mark cx="${cx}" cy="${cy}" r="1.65" fill="${ink}"/>`;
-        }
+      for (const off of offsets) {
+        const points = track(off), width = offsets.length > 1 ? 1.4 : 2.2;
+        const dash = neutrino(k) || upType(k) ? 'stroke-dasharray="4 3"' : "";
+        const line = (size, opacity) => `<polyline points="${points}" fill="none" stroke="${ink}" stroke-width="${size}" stroke-opacity="${opacity}" ${dash} ${clipAttribute}/>`;
+        if (charged) marks += line(width+8,.055) + line(width+4.75,.105) + line(width+2.2,.17);
+        marks += line(width,1);
       }
+      marks += markers.map(part => part.mark).join("");
       marks += '</g>';
     };
     if (board.guide.length === 2) {
@@ -453,17 +452,15 @@
       const [x,y] = map(n.at);
       const active = [selection, drag?.from, drag?.snap].includes(key);
       const c = active ? accent : "currentColor";
-      const ball = (radius, fill, stroke = c, notch = false) => `<circle cx="${num(x)}" cy="${num(y)}" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="1.7" ${notch ? 'stroke-dasharray="31 7"' : ''}/>`;
+      const ball = (radius, fill, stroke = c) => `<circle cx="${num(x)}" cy="${num(y)}" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="1.7"/>`;
       if (active) marks += ball(12,"none");
       if (n.role === "junction") marks += ball(3.5,c);
       else if (n.role === "port") marks += `<rect x="${num(x-4)}" y="${num(y-4)}" width="8" height="8" fill="var(--background)" stroke="${c}"/>`;
       else {
-        const hollow = dashed(n.kind);
         const paper = "var(--background)";
-        const fill = hollow ? paper : strokeInk(n.kind,c);
+        const fill = strokeInk(n.kind,c);
         const colorCurl = /^[rgb]{2}$/.test(n.kind);
         const sides = quark(n.kind) ? 3 : n.kind === "wave" || n.kind === "curl" || colorCurl ? 4 : 0;
-        const outline = hollow ? c : "none";
         const polygon = (count, radius, angle, tint, offset = 0) => {
           const points=Array.from({length:count},(_,i) => {
             const phase=angle+i*2*Math.PI/count;
@@ -478,7 +475,7 @@
         if (sides) {
           const angle = n.kind === "wave" ? Math.PI/4 : -Math.PI/2;
           marks += polygon(sides,sides === 3 ? 9.5 : 7,angle,fill);
-        } else marks += ball(6,fill,outline,hollow);
+        } else marks += ball(6,fill,"none");
         if (taggedQuark(n.kind)) marks += mark(n.kind[1],paper,2.7);
         if (colorCurl) {
           for (const [i,letter] of [...n.kind].entries())

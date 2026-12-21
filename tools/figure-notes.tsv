@@ -63,3 +63,5 @@ f-p1 | qcd | Gluon interactions act on color and leave quark flavor unchanged. T
 f-p2 | flavor | The ordinary up and down quarks participate in charged weak transitions. The associated lepton current also couples to the weak field.
 f-p3 | flavor | Quark mixing allows weak transitions between generations. The coupling strengths are not all equal.
 f-bottom | flavor | Weak currents can connect quarks from different generations. The quark flavors and the lepton transition are separate observations.
+w-radiate-z | wwz | A virtual charged W can radiate a Z. Here a muon and a muon antineutrino collide with enough energy to produce it.
+w-p3-z | wwz | In a high-energy lepton collision, a Z can be emitted by the exchanged W or from one of the external lepton lines.

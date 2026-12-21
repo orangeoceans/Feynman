@@ -191,11 +191,13 @@ func _figure_notes() -> void:
 		_expect(game.figure == null and game.diagram_offset == start, "reset restores the drawing layout")
 		game.free()
 	var boards := Chapters.all()
+	var caption_tiles := {}
 	for i in boards.size():
 		var note := FigureNote.new(boards[i].id)
-		_expect(note.tile == i and not note.source.contains("\\textbf{Figure")
+		_expect(note.tile >= 0 and not caption_tiles.has(note.tile) and not note.source.contains("\\textbf{Figure")
 			and note.source.contains("\\mathcal{L}"),
 			"figure %d has editable TeX and the matching compiled Lagrangian" % (i + 1))
+		caption_tiles[note.tile] = true
 	var draft := FigureNote.new("draft-without-a-caption")
 	_expect(draft.tile < 0, "custom playtests need not have a shipped caption")
 	_expect(FigureNote.ATLAS.get_width() <= 4096 and FigureNote.ATLAS.get_height() <= 4096,
@@ -672,10 +674,10 @@ func _weak_boson_notation() -> void:
 		_expect(Array(teeth).slice(2, -2).all(func(point: Vector2) -> bool:
 			return is_equal_approx(absf(point.y - a.y), 8.0)),
 			"interior corners keep their full height at phase step %d" % step)
-	_expect(Notation.stroke_ink(P.W, {}, Color(Color.BLACK, 0.5)) == Color(Notation.W_INK, 0.5)
-		and Notation.stroke_ink(P.Z, {}, Color.BLACK) == Notation.Z_INK
-		and Notation.W_INK.get_luminance() > Notation.Z_INK.get_luminance(),
-		"the W has brighter purple ink and respects the requested opacity")
+	var tint := Color(Color.BLACK, 0.5)
+	_expect(Notation.stroke_ink(P.W, {}, tint) == Color(Notation.WEAK_INK, 0.5)
+		and Notation.stroke_ink(P.Z, {}, tint) == Notation.stroke_ink(P.W, {}, tint),
+		"W and Z use the same lavender and respect the requested opacity")
 
 	var boards := Chapters.all()
 	var index := boards.find_custom(func(board: Dictionary) -> bool: return board.id == "w-swap")
@@ -722,7 +724,7 @@ func _charged_weak_loop() -> void:
 	_expect(opposite_gesture.add("b", "a", P.DASH) and opposite_gesture.add("b", "a", B.SOLID)
 		and opposite_gesture.add("b", "r", P.W) and opposite_gesture.analysis.valid
 		and not opposite_gesture.can_reverse(0),
-		"the dashed path solves in either draw direction without an arrow control")
+		"the neutrino path solves in either draw direction without an arrow control")
 	var tracks := Replay.new(opposite_gesture).tracks
 	_expect(tracks.any(func(track: Replay.Track) -> bool:
 		return track.kind == P.NU_E and track.from == "a" and track.to == "b" and not track.antiparticle),
@@ -736,6 +738,16 @@ func _charged_weak_loop() -> void:
 	_expect(incompatible.add("lp", "rp", P.DASH) and incompatible.analysis.connected
 		and not incompatible.analysis.valid,
 		"the same neutrino line cannot satisfy contradictory flow at its two terminals")
+
+	var vertex := B.make([P.W, P.Z], P.Z)
+	vertex.merge({"species": [], "forces": [P.W, P.Z], "directed": true, "w_charge": true})
+	B.rail(vertex, "j", 350, P.W)
+	B.node(vertex, "z", 560, 500, B.TERMINAL, P.Z)
+	draft = Diagram.new(vertex)
+	_expect(draft.add("j", "z", P.Z) and draft.analysis.valid, "the WWZ vertex accepts conserved W charge")
+	vertex.fixed[1] = ["jr", "j", P.W]
+	draft = Diagram.new(vertex)
+	_expect(draft.add("j", "z", P.Z) and not draft.analysis.valid, "a neutral Z cannot absorb two like W charges")
 
 
 func _terminal_markers() -> void:
@@ -789,8 +801,8 @@ func _continuation_rules() -> void:
 
 
 func _muon_notation() -> void:
-	_expect(P.shape(B.TRIANGLE) == P.shape(B.CIRCLE) and P.shape(P.NU_M) == P.shape(P.NU_E),
-		"both generations use the same charged and neutral lepton circles")
+	_expect([B.TRIANGLE, P.NU_M, P.NU_E].all(func(kind: String) -> bool: return P.shape(kind) == B.CIRCLE),
+		"charged and neutral leptons share filled circle terminals")
 	_expect([P.UP, P.CHARM, P.BOTTOM, "qr"].all(func(kind: String) -> bool: return P.shape(kind) == P.QUARK),
 		"quarks use one terminal family across generations and color charges")
 	_expect(Notation.strand_count(B.CIRCLE, {}) == 1 and Notation.strand_count(P.NU_E, {}) == 1
@@ -798,7 +810,7 @@ func _muon_notation() -> void:
 		and Notation.strand_count(P.BOTTOM, {"bundles": true}) == 3,
 		"the muon notation does not change the electron or flavor exercises")
 	for kind: String in [B.TRIANGLE, P.NU_M]:
-		var brush := P.DASH if P.dashed(kind) else B.SOLID
+		var brush := P.DASH if P.neutrino(kind) else B.SOLID
 		var board := B.continuation(brush, kind)
 		board.merge({"species": [B.CIRCLE, B.TRIANGLE, P.NU_E, P.NU_M], "forces": [], "directed": false})
 		var draft := Diagram.new(board)
@@ -828,7 +840,7 @@ func _muon_notation() -> void:
 
 
 func _quark_bundle_continuations() -> void:
-	for kind: String in [P.CHARM, P.BOTTOM]:
+	for kind: String in [P.CHARM, P.TOP, P.BOTTOM]:
 		for bend: float in [0.0, 58.0]:
 			var board := B.continuation(kind, kind)
 			board.merge({"species": [kind], "forces": [], "directed": false, "bundles": true})
@@ -863,8 +875,19 @@ func _direction_marks() -> void:
 		"the pilot's editable and fixed strange strands share one arrow between junction and terminal")
 	var mark: Dictionary = arrows.marks.filter(func(item: Dictionary) -> bool: return item.disk == arrows.clips[added][0])[0]
 	var middle: Vector2 = pilot.nodes.top.at.lerp(pilot.nodes.topr.at, 0.5)
-	_expect(mark.center.is_equal_approx(middle) and mark.flavor == P.STRANGE,
-		"the strange arrow and its flavor mark follow the center of the complete line")
+	_expect(mark.center.is_equal_approx(middle) and mark.ink == P.COLORS.r,
+		"the red strange-quark arrow remains centered on the complete line")
+	board = Chapters.all().filter(func(level: Dictionary) -> bool: return level.id == "w-radiate-z")[0]
+	var radiation := Diagram.new(board)
+	kinds = range(radiation.edges.size()).map(func(i: int) -> String: return radiation.stroke_kind(i))
+	arrows = Notation.diagram_marks(radiation.nodes, radiation.edges, radiation.centerlines, kinds, board, Paper.INK)
+	for id: String in ["ml", "er"]:
+		var index: int = radiation.analysis.links[id][0]
+		_expect(arrows.clips.has(index) and arrows.clips[index].size() == 1,
+			"the charged lepton at %s has an arrow in the free-direction Weak puzzle" % id)
+	var path := PackedVector2Array([Vector2.ZERO, Vector2(100, 0)])
+	_expect(Notation.direction_marks(path, B.CIRCLE, Paper.INK, {"chapter": 0}, 5.0).is_empty(),
+		"the opening keeps plain charged-lepton strokes")
 
 	board = B.continuation(B.SOLID, B.CIRCLE)
 	board.directed = true
@@ -883,12 +906,14 @@ func _direction_marks() -> void:
 	_expect(arrows.marks.size() == 3 and arrows.clips[0] != arrows.clips[2],
 		"opposed strokes keep distinct arrows for correcting their direction")
 
-	for kind: String in [P.W, "rg", P.NU_E]:
+	for kind: String in [P.W, "rg", P.NU_E, P.NU_M, P.Z]:
 		board = B.continuation(kind, kind)
-		board.directed = true
+		board.directed = kind in [P.W, "rg"]
 		board.fixed = [["l", "lp", kind, 38.0], ["lp", "r", kind]]
 		if kind == "rg":
 			board.fixed[0] = ["lp", "l", "gr", -38.0]
+		elif kind != P.W:
+			board.fixed[0] = ["lp", "l", P.DASH if kind == P.NU_E else kind, -38.0]
 		draft = Diagram.new(board)
 		arrows = Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines,
 			[board.fixed[0][2], kind], board, Paper.INK)
@@ -903,7 +928,8 @@ func _direction_marks() -> void:
 				and red.size() == 1 and green.size() == 1 and cos(red[0].angle) > 0.9 and cos(green[0].angle) < -0.9,
 				"a gluon continuation keeps one arrow for each counterflowing color")
 		else:
-			_expect(arrows.marks.is_empty(), "neutrino runs remain arrowless")
+			_expect(arrows.marks.size() == 1 and arrows.marks[0].neutral and arrows.clips[0] == arrows.clips[1],
+				"%s uses one neutral ring across reversed continuations without directed play" % kind)
 
 
 func _quark_ink() -> void:
@@ -1252,7 +1278,7 @@ func _playthrough() -> void:
 
 func _later_rules() -> void:
 	var boards := Chapters.all()
-	_expect(boards.size() == 64, "the expanded campaign has 64 boards")
+	_expect(boards.size() == 66, "the expanded campaign has 66 boards")
 	var by_id := {}
 	for board in boards:
 		by_id[board.id] = board
@@ -1366,7 +1392,7 @@ func _practice_levels() -> void:
 	_expect(flavor.add("t", "trp", P.STRANGE) and not flavor.analysis.valid,
 		"the missing down quark is not a second-generation strange quark")
 	var pack := Pack.decode(Pack.encode(Chapters.all()), Chapters.all())
-	_expect(pack.has("levels") and pack.levels.size() == 64 and pack.levels["s-p2"].free_four_way
+	_expect(pack.has("levels") and pack.levels.size() == Chapters.all().size() and pack.levels["s-p2"].free_four_way
 		and pack.levels["f-p2"].tools.has(P.DOWN), "all practice boards round-trip through the editor")
 
 	var game = Game.instantiate()
@@ -1384,6 +1410,18 @@ func _review_changes() -> void:
 	var boards := {}
 	for board: Dictionary in Chapters.all():
 		boards[board.id] = board
+	var top_board: Dictionary = boards["f-bottom"].duplicate(true)
+	top_board.species.append(P.TOP)
+	var top_leg: Array = top_board.fixed[0]
+	top_leg[2] = P.TOP
+	top_board.nodes.topl.kind = P.TOP
+	var top_pack := Pack.decode(Pack.encode([top_board]), [boards["f-bottom"]])
+	_expect(top_pack.has("levels"), "a top-quark draft round-trips through the level editor")
+	if top_pack.has("levels"):
+		var top := Diagram.new(top_pack.levels["f-bottom"])
+		_expect(Notation.strand_count(P.TOP, top.board) == 3 and top.add("top", "toprp", P.BOTTOM)
+			and top.add("top", "bottom", P.W) and top.analysis.valid,
+			"an authored top quark has three strands and can turn into bottom at a W vertex")
 	for bridge: String in [B.WAVE, P.Z, P.W]:
 		var finale := Diagram.new(boards["f-bottom"])
 		_expect(finale.add("top", "toprp", P.BOTTOM) and not finale.analysis.valid,
@@ -1783,8 +1821,12 @@ func _level_bar() -> void:
 		_expect(game.level == index and not game.completed.has(true),
 			"the first required puzzle in chapter %d is available on a fresh launch" % (chapter + 1))
 		if chapter == 5:
+			var last_board: int = game.boards.size() - 1
+			var last_page := last_board - last_board % Paper.LEVELS_PER_PAGE
+			for _page in range(game.level_page_start, last_page, Paper.LEVELS_PER_PAGE):
+				_click(Paper.NEXT_LEVELS.get_center(), true)
 			_click(Paper.NEXT_LEVELS.get_center(), true)
-			_expect(game.level_page_start + Paper.LEVELS_PER_PAGE == game.boards.size(),
+			_expect(game.level_page_start == last_page,
 				"the last page cannot scroll forward")
 	_click(Paper.DEBUG_SKIP.get_center(), true)
 	_expect(game.level == 0, "normal play has no debug hit target")
