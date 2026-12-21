@@ -193,7 +193,8 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 		if board.has("tag") and kind in P.COLORED_QUARKS:
 			Notation.terminal(canvas, middle, kind, INK if active else MUTED, PAPER, board)
 		else:
-			Notation.stroke(canvas, middle - Vector2(26, 0), middle + Vector2(26, 0),
+			var reach := Vector2(40 if kind in P.COLOR_CURLS else 26, 0)
+			Notation.stroke(canvas, middle - reach, middle + reach,
 				kind, INK if active else MUTED, board, 4.0, 5.5)
 
 	var reset_color := INK if edited else HALO
@@ -226,7 +227,7 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
 		pointer: Vector2, snap: String, hover: String, free_target: bool, settled := false, selected := -1,
-		weak_phase := 0.0, glow := true) -> void:
+		boson_phase := 0.0) -> void:
 	var guide: Array = draft.board.guide
 	if not guide.is_empty() and draft.strokes.is_empty():
 		var a: Vector2 = draft.nodes[guide[0]].at
@@ -241,7 +242,9 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		Notation.stroke(canvas, draft.nodes[tag[0]].at, draft.nodes[tag[1]].at,
 			P.QUARK, MUTED, draft.board)
 	var kinds: Array = range(draft.edges.size()).map(func(i: int) -> String: return draft.stroke_kind(i, settled))
-	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds, draft.board, INK)
+	var neutrino_flow: Variant = draft.analysis.get("reversed_neutrinos") if draft.analysis.valid else null
+	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds,
+		draft.board, INK, Notation.STROKE_WIDTH, neutrino_flow)
 	var earlier: Array[PackedVector2Array] = []
 	for i in draft.edges.size():
 		var edge: Array = draft.edges[i]
@@ -252,13 +255,18 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		if not path.is_empty():
 			_clear_crossings(canvas, path, earlier)
 		if selected >= 0 and i == draft.board.fixed.size() + selected:
-			var width := 39.0 if kind == P.CURL or kind in P.COLOR_CURLS else 27.0
+			var width := 34.0 if P.gluon(kind) else 27.0
 			canvas.draw_polyline(draft.centerlines[i], Color(ACCENT, 0.21), width, true)
 		if path.is_empty():
 			continue
-		var joins := draft.bundle_joins(i, settled) if path == draft.centerlines[i] else PackedVector2Array()
-		Notation.stroke(canvas, path[0], path[-1], kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0,
-			Path.bend(edge), weak_phase, joins, arrows.clips.get(i, []), glow)
+		if P.gluon(kind):
+			if arrows.gluons.has(i):
+				var run: Dictionary = arrows.gluons[i]
+				Notation.draw_gluon(canvas, run.path, run.kind, INK, Notation.STROKE_WIDTH, 8.0, boson_phase)
+		else:
+			var joins := draft.bundle_joins(i, settled) if path == draft.centerlines[i] else PackedVector2Array()
+			Notation.stroke(canvas, path[0], path[-1], kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0,
+				Path.bend(edge), boson_phase, joins, arrows.clips.get(i, []))
 		earlier.append(path)
 	Notation.draw_marks(canvas, arrows.marks)
 	if not source.is_empty():
@@ -268,7 +276,7 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		var crossing := draft.crosses(source, snap, target, bend)
 		var tint := Color(INK if not snap.is_empty() else GRAPHITE, 0.5 if crossing else 1.0)
 		Notation.stroke(canvas, start, target, brush, tint,
-			draft.board, Notation.STROKE_WIDTH, 8.0, bend, weak_phase)
+			draft.board, Notation.STROKE_WIDTH, 8.0, bend, boson_phase)
 		if free_target and not crossing:
 			_socket(canvas, pointer, true)
 
@@ -411,11 +419,11 @@ static func separate_pieces(canvas: CanvasItem, draft: Diagram, pieces: Array, s
 			canvas.draw_colored_polygon(mark, PAPER)
 
 
-static func companion(canvas: Node2D, draft: Diagram, index: int, elapsed: float, weak_phase := 0.0) -> String:
+static func companion(canvas: Node2D, draft: Diagram, index: int, elapsed: float, boson_phase := 0.0) -> String:
 	var edge: Array = draft.edges[index]
 	var tint := Color(INK, smoothstep(0.0, 0.14, elapsed))
 	Notation.stroke(canvas, draft.nodes[edge[0]].at, draft.nodes[edge[1]].at, edge[2], tint,
-		draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge), weak_phase)
+		draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge), boson_phase)
 	return edge[2]
 
 

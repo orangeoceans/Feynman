@@ -4,6 +4,7 @@ extends Control
 const Paper := preload("res://src/game/paper.gd")
 const Notation := preload("res://src/game/notation.gd")
 const Path := preload("res://src/game/stroke_path.gd")
+const P := preload("res://src/game/particles.gd")
 const ACCENT := Paper.ACCENT
 
 signal pressed(at: Vector2)
@@ -62,9 +63,16 @@ func _draw() -> void:
 	var arrows := Notation.diagram_marks(board.nodes, board.fixed, paths, kinds, board, Paper.INK, 4.5)
 	for i in board.fixed.size():
 		var stroke: Array = board.fixed[i]
-		Notation.stroke(self, board.nodes[stroke[0]].at, board.nodes[stroke[1]].at,
-			stroke[2], ACCENT if i == edge else Paper.INK, board, 7.0 if i == edge else 4.5, 8.0,
-			Path.bend(stroke), 0.0, PackedVector2Array(), arrows.clips.get(i, []))
+		if P.gluon(stroke[2]):
+			if i == edge:
+				draw_polyline(paths[i], Color(ACCENT, 0.25), 32.0, true)
+			if arrows.gluons.has(i):
+				var run: Dictionary = arrows.gluons[i]
+				Notation.draw_gluon(self, run.path, run.kind, Paper.INK, 4.5)
+		else:
+			Notation.stroke(self, board.nodes[stroke[0]].at, board.nodes[stroke[1]].at,
+				stroke[2], ACCENT if i == edge else Paper.INK, board, 7.0 if i == edge else 4.5, 8.0,
+				Path.bend(stroke), 0.0, PackedVector2Array(), arrows.clips.get(i, []))
 	Notation.draw_marks(self, arrows.marks)
 	if board.nodes.has(preview_from):
 		Notation.stroke(self, board.nodes[preview_from].at, preview_to, preview_kind,

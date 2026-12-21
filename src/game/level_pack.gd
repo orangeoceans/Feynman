@@ -16,6 +16,11 @@ const RETIRED_OPENING := ["o-photon", "o-turn", "o-electron", "o-bridge", "o-sol
 	"o-second-dot", "o-p2", "o-loop", "o-loop-rail", "o-p3"]
 const RETIRED_ANTIMATTER := ["a-repair", "a-pair", "a-flip", "a-diagonals", "a-bridge", "a-crossed",
 	"a-electron-pair", "a-p1", "a-p2", "a-p3"]
+const RETIRED_WEAK := ["w-neutral", "w-sideways", "w-neutrino-pairs", "w-p2", "w-radiate-z", "w-p3-z"]
+const RETIRED_STRONG := ["s-bridge", "s-fork", "s-four", "s-capacities", "s-rail",
+	"s-p1", "s-p2", "s-mixed", "s-branch", "s-p3"]
+const RETIRED_COLOR := ["c-swap", "c-choose", "c-p1", "c-pass", "c-tag", "c-retag",
+	"c-p2", "c-fork-example", "c-fork", "c-backward", "c-p3"]
 
 
 static func encode(levels: Array, indent := "", order: Variant = null) -> String:
@@ -98,6 +103,15 @@ static func _migrate_retired(pack: Dictionary, index: Dictionary) -> void:
 	if index.has("a-triangle"):
 		for id: String in RETIRED_ANTIMATTER:
 			retired[id] = 1
+	if index.has("w-z-finale"):
+		for id: String in RETIRED_WEAK:
+			retired[id] = 2
+	if index.has("s-color-relay"):
+		for id: String in RETIRED_STRONG:
+			retired[id] = 3
+	if index.has("c-diamond"):
+		for id: String in RETIRED_COLOR:
+			retired[id] = 4
 	var replacements := {}
 	for board in pack.levels:
 		if board is Dictionary and retired.has(board.get("id")) and board.get("chapter") == retired[board.id]:

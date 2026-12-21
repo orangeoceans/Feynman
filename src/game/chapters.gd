@@ -5,6 +5,7 @@ const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const Opening := preload("res://src/game/opening_levels.gd")
 const Antimatter := preload("res://src/game/antimatter_levels.gd")
+const Strong := preload("res://src/game/strong_levels.gd")
 const Practice := preload("res://src/game/practice_levels.gd")
 const E := B.CIRCLE
 const M := B.TRIANGLE
@@ -15,8 +16,6 @@ const V := P.NU_M
 const D := P.DASH
 const W := P.W
 const Z := P.Z
-const G := P.CURL
-const Q := P.QUARK
 
 # Stable keys describe the puzzles, not their positions in the campaign.
 const IDS := [
@@ -26,20 +25,21 @@ const IDS := [
 	["a-arrow", "a-opposite-pair", "a-exchange", "a-three-rails", "a-fold", "a-mirror",
 		"a-ring", "a-weave", "a-triangle"],
 	["w-muon", "w-dashed", "w-first-dash", "w-swap", "w-split", "w-charged-rails",
-		"w-neutral", "w-p1", "w-sideways", "w-p2", "w-photon", "w-radiate", "w-radiate-z",
-		"w-radiation-choice", "w-p3", "w-p3-z"],
-	["s-bridge", "s-fork", "s-four", "s-capacities", "s-rail", "s-p1", "s-p2", "s-mixed", "s-branch", "s-p3"],
-	["c-swap", "c-choose", "c-p1", "c-pass", "c-tag", "c-retag", "c-p2", "c-fork-example", "c-fork", "c-backward", "c-p3"],
+		"w-p1", "w-photon", "w-radiate", "w-p3", "w-z-first", "w-z-gauge-rails", "w-z-neutrino-rails",
+		"w-photon-vertex", "w-z-gauge-loop", "w-z-neutrino-loop", "w-radiation-choice", "w-z-finale"],
+	["s-photon-exchange", "s-three-photon-rails", "s-quark-annihilation", "s-color-transfer",
+		"s-color-cascade", "s-quark-radiation", "s-color-relay", "s-quark-loops"],
+	["c-split", "c-four-gluons", "c-double-arc", "c-fusion", "c-diamond"],
 	["f-strands", "f-dots", "f-pilot", "f-p1", "f-p2", "f-p3", "f-bottom"],
 ]
 const OPTIONAL := [
-	"w-dashed", "w-sideways", "s-bridge", "c-p1", "c-fork-example", "f-p1", "f-p2",
+	"w-dashed", "f-p1", "f-p2",
 ]
 
 
 static func all() -> Array[Dictionary]:
 	var boards: Array[Dictionary] = []
-	var chapters := [Opening.all(), Antimatter.all(), weak(), strong(), color(), flavor()]
+	var chapters := [Opening.all(), Antimatter.all(), weak(), Strong.strong(), Strong.color(), flavor()]
 	var practice := Practice.all()
 	for i in chapters.size():
 		var core := 0
@@ -76,118 +76,87 @@ static func weak() -> Array[Dictionary]:
 	_rail(swap, "bottom", 460, E, N)
 
 	var charged := B.bridge(M, E)
-	var neutral := _board([F, W, Z], [E, V], [F, W, Z])
-	_rail(neutral, "top", 238, V)
-	_rail(neutral, "bottom", 460, E)
-
-	var sideways := _board([F, W, Z], [E, M], [F, W, Z])
-	sideways.brush = Z
-	_pair_sides(sideways, E, M)
-	_starter(sideways, "z", "a", 561, Z)
-
-	var radiate := _decay("e")
-	var again := _decay("w")
-	return [muon, dashed, first_dash, swap, split, charged, neutral, sideways, radiate,
-		again, _decay("w", false, Z), _radiation_choice()]
+	var levels: Array[Dictionary] = [muon, dashed, first_dash, swap, split, charged, _decay("e"), _decay("w")]
+	levels.append_array(_z_levels())
+	return levels
 
 
-static func strong() -> Array[Dictionary]:
-	var bridge := _board([G], [Q], [G])
-	_rail(bridge, "top", 238, Q)
-	_rail(bridge, "bottom", 460, Q)
+static func _z_levels() -> Array[Dictionary]:
+	var first := _board([Z, W], [E], [W, Z], true)
+	_joints(first, {"a": [460, 350]})
+	_end(first, "tl", 164, 218, E, "a")
+	_end(first, "bl", 164, 482, E, "a", false)
+	B.node(first, "r", 956, 350, B.TERMINAL, Z)
+	first.guide = ["a", "r"]
 
-	var fork := _board([G], [Q], [G])
-	_joints(fork, {"a": [410, 350], "b": [710, 350]})
-	_end(fork, "tl", 164, 220, G, "a")
-	_end(fork, "bl", 164, 480, G, "a")
-	_end(fork, "tr", 956, 220, G)
-	_end(fork, "br", 956, 480, G)
-	_starter(fork, "curl", "a", 554, G)
+	var gauge_rails := _board([Z, W], [], [F, W, Z], true)
+	gauge_rails.w_charge = true
+	_joints(gauge_rails, {"tl": [412, 238], "tr": [708, 238], "bl": [412, 460], "br": [708, 460]})
+	_end(gauge_rails, "l1", 164, 238, W, "tl", false)
+	_end(gauge_rails, "r1", 956, 238, W, "tr")
+	_end(gauge_rails, "l2", 164, 460, W, "bl")
+	_end(gauge_rails, "r2", 956, 460, W, "br", false)
+	_edge(gauge_rails, "tr", "tl", W)
+	_edge(gauge_rails, "bl", "br", W)
+	_edge(gauge_rails, "tl", "bl", F)
 
-	var four := _board([G], [Q], [G])
-	_joints(four, {"a": [560, 350]})
-	four.nodes.a.capacity = 4
-	for end: Array in [["tl", 164, 220], ["bl", 164, 480], ["tr", 956, 220], ["br", 956, 480]]:
-		_end(four, end[0], end[1], end[2], G)
+	var neutrino_rails := _board([F, W, Z], [N], [F, W, Z], true)
+	_rail(neutrino_rails, "top", 238, N)
+	_rail(neutrino_rails, "bottom", 460, N)
 
-	var rail := _board([S, G], [Q], [G])
-	_rail(rail, "top", 238, Q)
-	_rail(rail, "bottom", 460, G)
-
-	var mixed := _strong_attachment(false)
-	var branch := _strong_attachment(true)
-	return [bridge, fork, four, _capacities(), rail, mixed, branch]
+	return [first, gauge_rails, neutrino_rails, _photon_vertex(), _z_gauge_loop(),
+		_z_neutrino_loop(), _radiation_choice(), _z_finale()]
 
 
-static func _capacities() -> Dictionary:
-	var board := _board([G], [Q], [G])
-	_joints(board, {"a": [385, 350], "b": [725, 350]})
-	board.nodes.b.capacity = 4
-	_edge(board, "a", "b", G)
-	_end(board, "l1", 164, 228, G, "a")
-	_end(board, "l2", 164, 472, G)
-	_end(board, "r1", 956, 190, G, "b")
-	_end(board, "r2", 956, 350, G)
-	_end(board, "r3", 956, 510, G)
+static func _photon_vertex() -> Dictionary:
+	var board := _board([F, W, Z], [], [F, W, Z])
+	board.brush = Z
+	_joints(board, {"j": [560, 250]})
+	B.node(board, "l", 164, 250, B.TERMINAL, W)
+	B.node(board, "r", 956, 250, B.TERMINAL, W)
+	_end(board, "p", 560, 515, F, "j", false)
 	return board
 
 
-static func color() -> Array[Dictionary]:
-	var swap := _color_board(["rg"])
-	_rail(swap, "top", 238, "qr", "qg")
-	_rail(swap, "bottom", 460, "qg", "qr")
-
-	var choose := _color_board(["rg", "rb", "gb"])
-	_rail(choose, "top", 238, "qr", "qb")
-	_rail(choose, "bottom", 460, "qb", "qr")
-
-	var pass_down := _color_board(["rg", "rb"])
-	_joints(pass_down, {"tl": [420, 190], "ml": [420, 350], "mr": [700, 350], "br": [700, 510]})
-	_end(pass_down, "t0", 164, 190, "qr", "tl", true)
-	_end(pass_down, "t1", 956, 190, "qg", "tl", false)
-	_end(pass_down, "m0", 164, 350, "qg", "ml", true)
-	_end(pass_down, "m1", 956, 350, "qb", "mr", false)
-	_end(pass_down, "b0", 164, 510, "qb", "br", true)
-	_end(pass_down, "b1", 956, 510, "qr", "br", false)
-	_edge(pass_down, "ml", "mr", "qr")
-
-	var backward := _color_board([F, "bg", "rg", "rb"])
-	_photon_pair(backward)
-	_joints(backward, {"q": [738, 246], "f": [808, 350]})
-	_edge(backward, "b", "q", "qg")
-	_end(backward, "rt", 956, 190, "qb", "q", false)
-	_end(backward, "rb", 956, 513, "qg", "b", true)
-	_end(backward, "g1", 956, 310, "gr", "f", false)
-	_end(backward, "g2", 956, 400, "rb", "f", false)
-	var example := _color_fork()
-	_starter(example, "known", "a", 544, "rb")
-	return [swap, choose, pass_down, _tag(false), _tag(true), example, _color_fork(), backward]
-
-
-static func _tag(transfers: bool) -> Dictionary:
-	var board := _color_board(P.COLORED_QUARKS)
-	if transfers:
-		board.brush = "qb"
-		_joints(board, {"a": [405, 350], "b": [637, 350]})
-		_end(board, "tl", 164, 225, "qb", "a", true)
-		_end(board, "bl", 164, 475, "qr", "a", false)
-		_edge(board, "b", "a", "rb")
-	else:
-		_photon_pair(board)
-	_end(board, "rt", 956, 225, "qb", "b", false)
-	B.node(board, "rb", 956, 480, B.TERMINAL, Q)
-	board.nodes.rb.outgoing = true
-	board.tag = ["rb", "b"]
+static func _z_gauge_loop() -> Dictionary:
+	var board := _board([S, D, W, Z], [E, N], [F, W, Z], true)
+	board.w_charge = true
+	_joints(board, {"a": [306, 350], "left": [448, 350], "t": [560, 186],
+		"right": [672, 350], "d": [560, 514], "b": [814, 350]})
+	_end(board, "tl", 140, 218, E, "a")
+	_end(board, "br", 980, 482, N, "b", false)
+	B.node(board, "bl", 140, 482, B.TERMINAL, E)
+	board.nodes.bl.outgoing = false
+	B.node(board, "tr", 980, 218, B.TERMINAL, N)
+	board.nodes.tr.outgoing = true
+	_edge(board, "t", "d", F)
+	_edge(board, "t", "left", W)
+	_edge(board, "d", "right", W)
 	return board
 
 
-static func _color_fork() -> Dictionary:
-	var board := _color_board(["rg", "rb", "gb"])
-	_joints(board, {"a": [412, 350], "b": [708, 350]})
-	_end(board, "tl", 164, 218, "rg", "a", true)
-	_end(board, "bl", 164, 482, "gb", "a", true)
-	_end(board, "tr", 956, 218, "rg", "b", false)
-	_end(board, "br", 956, 482, "gb", "b", false)
+static func _z_neutrino_loop() -> Dictionary:
+	var board := _board([D, Z], [N], [Z], true)
+	_joints(board, {"a": [450, 350], "t": [670, 228], "b": [670, 472]})
+	B.node(board, "l", 164, 350, B.TERMINAL, Z)
+	_end(board, "tr", 956, 228, N, "t")
+	_end(board, "br", 956, 472, N, "b", false)
+	return board
+
+
+static func _z_finale() -> Dictionary:
+	var board := _board([S, D, Z], [E, N], [F, Z], true)
+	_joints(board, {
+		"n_in": [284, 146], "n_t": [444, 146], "n_tr": [604, 146], "box_tl": [764, 146], "box_tr": [924, 146],
+		"e_in": [284, 274], "e_t": [444, 274], "n_m": [604, 274], "box_bl": [764, 274], "box_br": [924, 274],
+		"loop_tl": [124, 402], "loop_tr": [284, 402], "e_m": [444, 402], "n_r": [604, 402], "n_out": [764, 402],
+		"loop_bl": [124, 530], "loop_br": [284, 530], "e_b": [444, 530], "e_br": [604, 530], "e_out": [764, 530],
+	})
+	_end(board, "nl", 124, 146, N, "n_in")
+	_end(board, "el", 124, 274, E, "e_in")
+	_end(board, "nr", 924, 402, N, "n_out", false)
+	_end(board, "er", 924, 530, E, "e_out", false)
+	board.fixed.append_array([["box_bl", "box_tr", F], ["e_m", "e_br", F], ["loop_bl", "loop_tr", Z]])
 	return board
 
 
@@ -231,12 +200,6 @@ static func _board(tools: Array, species: Array, forces: Array, directed := fals
 	return board
 
 
-static func _color_board(tools: Array) -> Dictionary:
-	var board := _board(tools, [E] + P.COLORED_QUARKS, [F], true)
-	board.color = true
-	return board
-
-
 static func _joints(board: Dictionary, positions: Dictionary) -> void:
 	for id in positions:
 		B.node(board, id, positions[id][0], positions[id][1], B.JUNCTION)
@@ -244,11 +207,6 @@ static func _joints(board: Dictionary, positions: Dictionary) -> void:
 
 static func _edge(board: Dictionary, tail: String, head: String, kind: String) -> void:
 	board.fixed.append([tail, head, kind])
-
-
-static func _starter(board: Dictionary, tip: String, anchor: String, x: float, kind: String) -> void:
-	B.node(board, tip, x, board.nodes[anchor].at.y, B.PORT)
-	_edge(board, anchor, tip, kind)
 
 
 static func _end(board: Dictionary, id: String, x: float, y: float, kind: String,
@@ -267,20 +225,11 @@ static func _rail(board: Dictionary, id: String, y: float, incoming: String, out
 	_end(board, id + "r", 956, y, outgoing if not outgoing.is_empty() else incoming, id, false)
 
 
-static func _pair_sides(board: Dictionary, left: String, right: String) -> void:
-	_joints(board, {"a": [405, 350], "b": [715, 350]})
-	_end(board, "tl", 164, 225, left, "a", true)
-	_end(board, "bl", 164, 475, left, "a", false)
-	_end(board, "tr", 956, 225, right, "b", false)
-	_end(board, "br", 956, 475, right, "b", true)
-
-
-static func _decay(radiation := "", charged_ready := false, radiated_boson := F) -> Dictionary:
-	var board := _board([S, D, radiated_boson, W] if radiation else [S, D, W], [E, M, N, V], [radiated_boson, W])
+static func _decay(radiation := "", charged_ready := false) -> Dictionary:
+	var board := _board([S, D, F, W] if radiation else [S, D, W], [E, M, N, V], [F, W])
 	_joints(board, {"a": [405, 286], "b": [635, 389]})
 	_end(board, "ml", 164, 286, M, "a")
-	# Cross the muon antineutrino to the initial state for real Z production.
-	_end(board, "mr", 164 if radiated_boson == Z else 956, 198, V, "a", false)
+	_end(board, "mr", 956, 198, V, "a", false)
 	if radiation == "w":
 		_joints(board, {"c": [519, 337]})
 		_edge(board, "a", "c", W)
@@ -292,49 +241,22 @@ static func _decay(radiation := "", charged_ready := false, radiated_boson := F)
 		_edge(board, "b", "c", E)
 	_end(board, "er", 956, 470, E, "c" if radiation == "e" else ("b" if radiation or charged_ready else ""), false)
 	if radiation:
-		_end(board, "pr", 743 if radiated_boson == Z else 956, 541, radiated_boson)
-		board.brush = radiated_boson
+		_end(board, "pr", 956, 541, F)
+		board.brush = F
 	return board
 
 
 static func _radiation_choice() -> Dictionary:
 	var board := _board([F, Z], [E, N], [F, Z])
-	_joints(board, {"a": [405, 216], "b": [405, 484], "c": [666, 216], "d": [666, 484]})
-	_end(board, "tl", 164, 216, E, "a")
-	_end(board, "tr", 956, 216, E, "c", false)
-	_end(board, "bl", 164, 484, N, "b")
-	_end(board, "br", 956, 484, N, "d", false)
+	_joints(board, {"a": [370, 232], "b": [370, 468], "c": [750, 232], "d": [750, 468]})
+	_end(board, "tl", 164, 232, E, "a")
+	_end(board, "tr", 956, 232, E, "c", false)
+	_end(board, "bl", 164, 468, N, "b")
+	_end(board, "br", 956, 468, N, "d", false)
 	_edge(board, "a", "c", E)
 	_edge(board, "b", "d", N)
-	_edge(board, "a", "b", Z)
-	_end(board, "zr", 956, 395, Z)
-	_end(board, "pr", 956, 305, F)
+	_end(board, "zr", 145, 350, Z)
+	_end(board, "pr", 975, 350, F)
+	board.nodes.zr.radiation_exit = true
+	board.nodes.pr.radiation_exit = true
 	return board
-
-
-static func _strong_attachment(branch: bool) -> Dictionary:
-	var board := _board([S, F, G], [E, Q], [F, G])
-	board.brush = G
-	_joints(board, {"a": [405, 350], "b": [642, 350], "c": [789, 421], "d": [289, 286]})
-	_end(board, "tl", 164, 221, E, "d", true)
-	_edge(board, "d", "a", E)
-	_end(board, "ph", 164, 350, F, "d" if branch else "")
-	_end(board, "bl", 164, 479, E, "a", false)
-	_edge(board, "a", "b", F)
-	_end(board, "tr", 956, 221, Q, "b", false)
-	_edge(board, "b", "c", Q)
-	_end(board, "br", 956, 506, Q, "c", true)
-	if branch:
-		_joints(board, {"f": [779, 300]})
-		_end(board, "g1", 956, 270, G, "f")
-		_end(board, "g2", 956, 348, G)
-	else:
-		_end(board, "g1", 956, 347, G)
-	return board
-
-
-static func _photon_pair(board: Dictionary) -> void:
-	_joints(board, {"a": [405, 350], "b": [637, 350]})
-	_end(board, "tl", 164, 225, E, "a", true)
-	_end(board, "bl", 164, 475, E, "a", false)
-	_edge(board, "a", "b", F)

@@ -25,6 +25,7 @@ LAWS = {
     "neutrino": r"\mathcal{L}_{\nu}\simeq i\bar\nu_{\ell L}\gamma^\mu\partial_\mu\nu_{\ell L}",
     "charged": r"\mathcal{L}_{\rm CC}=" + CHARGED
     + r",\qquad J_+^\mu=\sum_\ell\bar\nu_\ell\gamma^\mu P_L\ell",
+    "neutral": r"\mathcal{L}_{\rm NC}=" + NEUTRAL,
     "weak": r"\mathcal{L}_{\rm weak}\supset " + CHARGED + NEUTRAL,
     "ew": r"\mathcal{L}_{\rm EW}\supset " + QED + CHARGED + NEUTRAL,
     "ew_gauge": r"\mathcal{L}_{\rm EW}\supset "
@@ -34,6 +35,7 @@ LAWS = {
     "yang_mills": r"\mathcal{L}_{\rm YM}=" + GLUON
     + r",\quad G^a_{\mu\nu}=\partial_\mu G^a_\nu-\partial_\nu G^a_\mu+g_s f^{abc}G^b_\mu G^c_\nu",
     "qcd": r"\mathcal{L}_{\rm QCD}\supset " + MATTER + GLUON,
+    "qcd_qed": r"\mathcal{L}\supset " + MATTER + GLUON + QED,
     "mixed": r"\mathcal{L}_{\rm int}\supset " + QED
     + r"-g_s G^a_\mu\bar q\gamma^\mu T^a q",
     "quark_free": r"\mathcal{L}_{\rm free}=\sum_f\bar q_f(i\gamma^\mu\partial_\mu-m_f)q_f",

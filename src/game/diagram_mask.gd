@@ -44,8 +44,7 @@ func place(draft: Diagram, offset: Vector2) -> void:
 	var index := draft.edges.size() - 1
 	var edge: Array = draft.edges[index]
 	_lines.append(Notation.stroke.bind(_ink, draft.nodes[edge[0]].at + offset, draft.nodes[edge[1]].at + offset,
-		draft.stroke_kind(index), Paper.INK, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge),
-		0.0, PackedVector2Array(), null, false))
+		draft.stroke_kind(index), Paper.INK, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge)))
 
 
 func imprint(draft: Diagram, strength: float, outgoing := false) -> void:
@@ -79,6 +78,6 @@ func deposit(target: Sprite2D, line_strength: float) -> void:
 
 func _draw_mask(lines: Array[Callable], solution: Diagram) -> void:
 	if solution != null:
-		Paper.diagram(_ink, solution, "", "", Vector2.ZERO, "", "", false, true, -1, 0.0, false)
+		Paper.diagram(_ink, solution, "", "", Vector2.ZERO, "", "", false, true)
 	for line in lines:
 		line.call()

@@ -15,6 +15,8 @@ const Replay := preload("res://src/game/solution_replay.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
 
 const OldAntimatter := preload("res://tests/retired_antimatter.gd")
+const OldStrongColor := preload("res://tests/retired_strong_color.gd")
+const OldWeak := preload("res://tests/retired_weak.gd")
 const OldOpening := preload("res://tests/retired_opening.gd")
 const OpeningAudit := preload("res://tests/opening_audit.gd")
 const StrokePath := preload("res://src/game/stroke_path.gd")
@@ -45,6 +47,7 @@ func _run() -> void:
 	_direction_marks()
 	_rules_and_undo()
 	_later_rules()
+	_strong_color_sketches()
 	_practice_levels()
 	_review_changes()
 	_interaction_review()
@@ -248,7 +251,7 @@ func _solution_replay() -> void:
 			_expect(entry[0] == start and entry[-1] == start and exit[0] == finish and exit[-1] == finish
 				and tip_arrival[-1].is_equal_approx(finish) and not tip_arrival[0].is_equal_approx(finish),
 				"%s mode %d traverses its full packet length" % [kind, mode])
-	for id in ["a-pair", "o-bridge", "o-loop", "o-loop-rail", "s-branch", "c-swap", "c-pass", "c-fork"]:
+	for id in ["a-pair", "o-bridge", "o-loop", "o-loop-rail", "s-color-transfer", "s-color-cascade", "c-split", "c-four-gluons"]:
 		var draft := Diagram.new(boards[id])
 		var brush: String = draft.board.brush
 		for move: Array in solutions[id]:
@@ -368,14 +371,7 @@ func _solution_replay() -> void:
 					_expect(legs[["upperl", "upper"]].end == launch.begin
 						and legs[["upper", "upperr"]].begin == launch.begin,
 						"the rail keeps moving as it emits the photon into the box")
-			"s-branch":
-				var feeder: Replay.Track = replay.tracks.filter(func(t: Replay.Track) -> bool:
-					return t.kind == P.CURL and t.to == "f")[0]
-				_expect(feeder.from == "c" and feeder.mode == Replay.TRAVEL
-					and replay.tracks.filter(func(t: Replay.Track) -> bool: return t.from == "f").all(
-						func(t: Replay.Track) -> bool: return t.mode == Replay.TRAVEL and t.begin == feeder.end),
-					"the quark sends a gluon back into its fork before either arm lights up")
-			"c-swap", "c-pass", "c-fork":
+			"s-color-transfer", "s-color-cascade", "c-split", "c-four-gluons":
 				var gluons := replay.tracks.filter(func(t: Replay.Track) -> bool: return t.kind in P.COLOR_CURLS)
 				_expect(not gluons.is_empty(), "%s contains colored gluon packets" % id)
 				for t: Replay.Track in gluons:
@@ -524,18 +520,21 @@ func _replay_campaign() -> void:
 				_expect(incoming.all(func(t: Replay.Track) -> bool: return t.end == arrival)
 					and outgoing.all(func(t: Replay.Track) -> bool: return t.begin == arrival),
 					"%s hands off at %s without an early departure" % [board.id, id])
-		if board.id in ["s-fork", "s-capacities", "c-fork-example", "c-fork", "c-backward"]:
+		if board.id in ["c-split", "c-four-gluons"]:
 			_expect(replay.tracks.all(func(t: Replay.Track) -> bool: return t.mode == Replay.TRAVEL),
 				"%s sequences its gluon tree instead of launching both sides at once" % board.id)
-		elif board.id in ["s-rail", "w-radiation-choice"]:
+		elif board.id == "s-photon-exchange":
 			_expect(replay.tracks.any(func(t: Replay.Track) -> bool:
 				return (t.mode == Replay.EXCHANGE and t.contact
 					and replay.playback_at(t.end) - replay.playback_at(t.begin) > 0.15)),
 				"%s keeps its exchange attached and visible between the rails" % board.id)
+		elif board.id == "w-radiation-choice":
+			_expect(replay.tracks.any(func(t: Replay.Track) -> bool: return t.from == "c" and t.to == "pr")
+				and replay.tracks.any(func(t: Replay.Track) -> bool: return t.from == "b" and t.to == "zr"),
+				"both bosons travel outward from their radiation vertices on opposite sides")
 	# A true closed gluon ring has no uniquely ordered handoff along its internal lines.
-	var ids := boards.map(func(b: Dictionary) -> String: return b.id)
 	var ring: Dictionary = OldOpening.all()["o-loop"]
-	var strong := boards[ids.find("s-fork")]
+	var strong := OldStrongColor.flexible_fork()
 	for key in ["species", "forces", "directed", "tools", "brush"]:
 		ring[key] = strong[key]
 	for node: Dictionary in ring.nodes.values():
@@ -678,6 +677,12 @@ func _weak_boson_notation() -> void:
 	_expect(Notation.stroke_ink(P.W, {}, tint) == Color(Notation.WEAK_INK, 0.5)
 		and Notation.stroke_ink(P.Z, {}, tint) == Notation.stroke_ink(P.W, {}, tint),
 		"W and Z use the same lavender and respect the requested opacity")
+	_expect(Notation.stroke_ink(B.WAVE, {}, tint) == Color(Notation.EM_INK, 0.5)
+		and [P.NU_E, P.NU_M, P.DASH, P.UP, P.CHARM, P.TOP].all(func(kind: String) -> bool:
+			return Notation.dotted(kind, {}))
+		and [B.CIRCLE, B.TRIANGLE, P.DOWN, P.STRANGE, P.BOTTOM].all(func(kind: String) -> bool:
+			return not Notation.dotted(kind, {})),
+		"yellow photons and dotted upper-doublet strands encode separate properties")
 
 	var boards := Chapters.all()
 	var index := boards.find_custom(func(board: Dictionary) -> bool: return board.id == "w-swap")
@@ -688,7 +693,7 @@ func _weak_boson_notation() -> void:
 		and game.draft.can_reverse(0) and game.draft.replace(0, P.W, true) and game.draft.analysis.valid,
 		"reverse flips a W using the same brush")
 	game._process(0.5)
-	var sampled: float = game.weak_phase
+	var sampled: float = game.boson_phase
 	_expect(sampled > 0.0, "a placed W animates during play")
 	game._submit()
 	game._process(0.05)
@@ -697,8 +702,15 @@ func _weak_boson_notation() -> void:
 		P.W, game.draft.board, 0.0, sampled)
 	if track.from == "top":
 		expected.reverse()
-	_expect(game.weak_phase == sampled and track.points == expected,
+	_expect(game.boson_phase == sampled and track.points == expected,
 		"the replay follows the zigzag at the exact phase shown on the board")
+	game._open(boards.find_custom(func(board: Dictionary) -> bool: return board.id == "s-quark-loops"))
+	game._process(0.5)
+	sampled = game.boson_phase
+	_expect(sampled > 0.0, "a colored gluon scrolls during play")
+	game.chamber.still = true
+	game._process(0.5)
+	_expect(game.boson_phase == sampled, "reduced motion keeps gluon stripes still")
 	game.free()
 
 
@@ -875,19 +887,24 @@ func _direction_marks() -> void:
 		"the pilot's editable and fixed strange strands share one arrow between junction and terminal")
 	var mark: Dictionary = arrows.marks.filter(func(item: Dictionary) -> bool: return item.disk == arrows.clips[added][0])[0]
 	var middle: Vector2 = pilot.nodes.top.at.lerp(pilot.nodes.topr.at, 0.5)
-	_expect(mark.center.is_equal_approx(middle) and mark.ink == P.COLORS.r,
-		"the red strange-quark arrow remains centered on the complete line")
-	board = Chapters.all().filter(func(level: Dictionary) -> bool: return level.id == "w-radiate-z")[0]
+	_expect(mark.center.is_equal_approx(middle) and mark.ink == Notation.EM_INK
+		and Notation.stroke_ink(P.STRANGE, board, Paper.INK) == P.COLORS.r,
+		"the yellow charge badge stays centered on the red strange-quark line")
+	board = Chapters.all().filter(func(level: Dictionary) -> bool: return level.id == "w-z-first")[0]
 	var radiation := Diagram.new(board)
 	kinds = range(radiation.edges.size()).map(func(i: int) -> String: return radiation.stroke_kind(i))
 	arrows = Notation.diagram_marks(radiation.nodes, radiation.edges, radiation.centerlines, kinds, board, Paper.INK)
-	for id: String in ["ml", "er"]:
+	for id: String in ["tl", "bl"]:
 		var index: int = radiation.analysis.links[id][0]
 		_expect(arrows.clips.has(index) and arrows.clips[index].size() == 1,
 			"the charged lepton at %s has an arrow in the free-direction Weak puzzle" % id)
 	var path := PackedVector2Array([Vector2.ZERO, Vector2(100, 0)])
-	_expect(Notation.direction_marks(path, B.CIRCLE, Paper.INK, {"chapter": 0}, 5.0).is_empty(),
-		"the opening keeps plain charged-lepton strokes")
+	var electron := Notation.direction_marks(path, B.CIRCLE, Paper.INK, {"chapter": 0}, 5.0)[0]
+	var photon := Notation.direction_marks(path, B.WAVE, Paper.INK, {}, 5.0)[0]
+	_expect(electron.plain and electron.ink == Notation.EM_INK,
+		"the opening has solid yellow electron badges without arrows")
+	_expect(photon.neutral and photon.ink == Color.WHITE,
+		"the yellow photon has a white neutral badge")
 
 	board = B.continuation(B.SOLID, B.CIRCLE)
 	board.directed = true
@@ -897,16 +914,18 @@ func _direction_marks() -> void:
 	var draft := Diagram.new(board)
 	arrows = Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines,
 		[B.CIRCLE, B.CIRCLE, B.SOLID, B.SOLID, B.WAVE], board, Paper.INK)
-	_expect(arrows.marks.size() == 2 and arrows.clips[0] == arrows.clips[2] and arrows.clips[1] == arrows.clips[3],
+	var charged: Array = arrows.marks.filter(func(item: Dictionary) -> bool: return item.ink == Notation.EM_INK)
+	_expect(charged.size() == 2 and arrows.clips[0] == arrows.clips[2] and arrows.clips[1] == arrows.clips[3],
 		"the interaction splits two runs while both completed ports disappear from arrow placement")
 	board.fixed[2] = ["j", "lp", B.SOLID]
 	draft = Diagram.new(board)
 	arrows = Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines,
 		[B.CIRCLE, B.CIRCLE, B.SOLID, B.SOLID, B.WAVE], board, Paper.INK)
-	_expect(arrows.marks.size() == 3 and arrows.clips[0] != arrows.clips[2],
+	charged = arrows.marks.filter(func(item: Dictionary) -> bool: return item.ink == Notation.EM_INK)
+	_expect(charged.size() == 3 and arrows.clips[0] != arrows.clips[2],
 		"opposed strokes keep distinct arrows for correcting their direction")
 
-	for kind: String in [P.W, "rg", P.NU_E, P.NU_M, P.Z]:
+	for kind: String in [P.W, "rg", P.NU_E, P.NU_M, P.Z, B.WAVE]:
 		board = B.continuation(kind, kind)
 		board.directed = kind in [P.W, "rg"]
 		board.fixed = [["l", "lp", kind, 38.0], ["lp", "r", kind]]
@@ -919,17 +938,41 @@ func _direction_marks() -> void:
 			[board.fixed[0][2], kind], board, Paper.INK)
 		if kind == P.W:
 			_expect(arrows.marks.size() == 1 and arrows.clips[0] == arrows.clips[1]
-				and is_equal_approx(absf(arrows.marks[0].angle), PI),
-				"a curved W run has one reverse-pointing arrow")
+				and is_equal_approx(absf(arrows.marks[0].angle), PI)
+				and arrows.marks[0].ink == Notation.EM_INK,
+				"a curved W run has one yellow reverse-pointing arrow badge")
 		elif kind == "rg":
-			var red: Array = arrows.marks.filter(func(item: Dictionary) -> bool: return item.ink == P.COLORS.r)
-			var green: Array = arrows.marks.filter(func(item: Dictionary) -> bool: return item.ink == P.COLORS.g)
-			_expect(arrows.marks.size() == 2 and arrows.clips[0] == arrows.clips[1]
-				and red.size() == 1 and green.size() == 1 and cos(red[0].angle) > 0.9 and cos(green[0].angle) < -0.9,
-				"a gluon continuation keeps one arrow for each counterflowing color")
+			_expect(arrows.gluons.size() == 1 and arrows.marks.is_empty(),
+				"a gluon continuation has one span that draws its badges together")
+			var run: Dictionary = arrows.gluons.values()[0]
+			_expect(run.kind == "gr" and run.path[0] == draft.nodes.r.at and run.path[-1] == draft.nodes.l.at
+				and draft.nodes.lp.at in run.path,
+				"reversing the stored continuation preserves the stripe colors and the curve")
+			var badges := Notation._gluon_marks(path, Notation._lengths(path), "rg", Paper.INK, 5.0)
+			_expect(badges.size() == 2 and badges[0].ink == P.COLORS.r and badges[1].ink == P.COLORS.g
+				and cos(badges[0].angle) > 0.9 and cos(badges[1].angle) < -0.9,
+				"each gluon badge matches its own counterflowing color and direction")
+			_expect(is_equal_approx(badges[0].radius, electron.radius)
+				and is_equal_approx(badges[1].radius, electron.radius),
+				"both gluon badges match the standard badge radius on a full stroke")
+			var short := PackedVector2Array([Vector2.ZERO, Vector2(36, 0)])
+			badges = Notation._gluon_marks(short, Notation._lengths(short), "rg", Paper.INK, 5.0)
+			_expect(badges[0].center.distance_to(badges[1].center) > badges[0].radius + badges[1].radius
+				and badges[1].center.x > badges[1].radius and badges[0].center.x + badges[0].radius < short[1].x,
+				"short gluon strokes fit both badges without overlap")
+		elif P.neutrino(kind):
+			_expect(arrows.marks.size() == 1 and not arrows.marks[0].neutral and not arrows.marks[0].plain
+				and arrows.marks[0].ink == Paper.INK and arrows.clips[0] == arrows.clips[1],
+				"a neutrino continuation has one white arrow badge")
+			board.directed = true
+			arrows = Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines,
+				[board.fixed[0][2], kind], board, Paper.INK, 5.0, {0: true})
+			_expect(arrows.marks.size() == 1 and cos(arrows.marks[0].angle) > 0.9,
+				"the neutrino arrow follows the resolved fermion flow through a reversed stroke")
 		else:
-			_expect(arrows.marks.size() == 1 and arrows.marks[0].neutral and arrows.clips[0] == arrows.clips[1],
-				"%s uses one neutral ring across reversed continuations without directed play" % kind)
+			_expect(arrows.marks.size() == 1 and arrows.marks[0].neutral and arrows.marks[0].ink == Color.WHITE
+				and arrows.clips[0] == arrows.clips[1],
+				"%s uses one white ring across reversed continuations without directed play" % kind)
 
 
 func _quark_ink() -> void:
@@ -1278,11 +1321,37 @@ func _playthrough() -> void:
 
 func _later_rules() -> void:
 	var boards := Chapters.all()
-	_expect(boards.size() == 66, "the expanded campaign has 66 boards")
+	_expect(boards.size() == 60, "the revised campaign has 60 boards")
 	var by_id := {}
 	for board in boards:
 		by_id[board.id] = board
 	_expect(by_id.size() == boards.size(), "campaign IDs are unique")
+	var order: Array = by_id.keys()
+	_expect(order.slice(32, 40) == ["w-z-first", "w-z-gauge-rails", "w-z-neutrino-rails", "w-photon-vertex",
+		"w-z-gauge-loop", "w-z-neutrino-loop", "w-radiation-choice", "w-z-finale"],
+		"the sketches run in order and the retained Z puzzle sits just before the finale")
+	var retired := OldWeak.neighbors()
+	var migrated := Pack.decode(Pack.encode([retired]), boards)
+	var draft_id := "draft-" + "w-p2".sha256_text().left(16)
+	_expect(migrated.has("order") and migrated.order.has(draft_id) and migrated.levels[draft_id].fixed == retired.fixed,
+		"an earlier Z puzzle edited by the player imports as a custom draft")
+	var vertex: Dictionary = by_id["w-photon-vertex"]
+	_expect(vertex.tools == [B.WAVE, P.W, P.Z] and vertex.fixed == [["j", "p", B.WAVE]],
+		"the photon vertex starts with one fixed photon and the three brushes in the sketch")
+	for left: String in vertex.tools:
+		for right: String in vertex.tools:
+			var attempt := Diagram.new(vertex)
+			_expect(attempt.add("l", "j", left) and attempt.add("j", "r", right)
+				and attempt.analysis.valid == (left == P.W and right == P.W),
+				"only two W legs complete the fixed photon vertex")
+	for spec: Array in [["w-z-first", "a", "r"], ["w-z-gauge-rails", "tr", "br"],
+			["w-z-neutrino-rails", "top", "bottom"]]:
+		var exchange: Dictionary = by_id[spec[0]]
+		for kind: String in exchange.tools:
+			for ends: Array in [[spec[1], spec[2]], [spec[2], spec[1]]]:
+				var attempt := Diagram.new(exchange)
+				_expect(attempt.add(ends[0], ends[1], kind) and attempt.analysis.valid == (kind == P.Z),
+					"only the Z completes %s in either direction" % spec[0])
 	var fixtures := Moves.solutions()
 	_expect(fixtures.size() == boards.size() and by_id.keys().all(func(id: String): return fixtures.has(id)),
 		"every shipped ID has an input fixture")
@@ -1329,21 +1398,6 @@ func _later_rules() -> void:
 	_expect(by_id["w-muon"].nodes.lowerl.kind == B.TRIANGLE and by_id["w-muon"].tools == [B.WAVE, B.SOLID],
 		"the muon is introduced by completing its rail as well as the bridge")
 
-	var z_bridge := Diagram.new(by_id["w-sideways"])
-	_expect(z_bridge.board.fixed.has(["a", "z", P.Z]), "the neutral bridge is visibly started")
-	_expect(z_bridge.add("z", "b", B.WAVE) and z_bridge.analysis.connected and not z_bridge.analysis.valid,
-		"connectivity allows Check but a mismatched continuation is rejected")
-	z_bridge.undo()
-	_expect(z_bridge.add("z", "b", P.Z) and z_bridge.analysis.valid,
-		"continuing the fixed stepped wave completes the diagram")
-
-	var swap := Diagram.new(by_id["c-swap"])
-	_expect(swap.add("bottom", "top", "rg") and not swap.analysis.valid,
-		"color-flow direction matters")
-	var fork := Diagram.new(by_id["c-fork"])
-	_expect(fork.add("a", "b", "gb") and not fork.analysis.valid,
-		"two individually valid forks cannot exchange the wrong color pair")
-
 	var pilot := Diagram.new(by_id["f-pilot"])
 	_expect(pilot.add("top", "toprp", P.BOTTOM) and not pilot.analysis.valid,
 		"the pilot checks outgoing flavor as well as charge category")
@@ -1357,12 +1411,58 @@ func _later_rules() -> void:
 		"the pilot's authored target does not impose a universal same-generation W rule")
 
 
+func _strong_color_sketches() -> void:
+	var campaign := Chapters.all()
+	var fixtures := Moves.solutions()
+	var game := Game.instantiate()
+	root.add_child(game)
+	for board: Dictionary in campaign:
+		if board.chapter not in [3, 4]:
+			continue
+		var moves: Array = fixtures[board.id]
+		var missing_legs := 0
+		game._start(board)
+		for id: String in board.nodes:
+			var node: Dictionary = board.nodes[id]
+			missing_legs += node.get("capacity", Rules.MAX_DEGREE[node.role]) - game.draft.analysis.links[id].size()
+		_expect(board.free_junctions == 0 and 2 * moves.size() == missing_legs,
+			"%s solution fills every required leg" % board.id)
+		for touch: bool in [false, true]:
+			game._start(board)
+			_draw_moves(game, moves, touch)
+			_expect(game.draft.strokes.size() == moves.size() and game.draft.analysis.valid,
+				"%s accepts the sketch through %s input" % [board.id, "touch" if touch else "mouse"])
+			if game.draft.analysis.valid:
+				game.draft.remove(moves.size() - 1)
+				_expect(not game.draft.analysis.valid, "%s still needs its last connection" % board.id)
+	game.free()
+
+	var boards := {}
+	for board: Dictionary in campaign:
+		boards[board.id] = board
+	var transfer := Diagram.new(boards["s-color-transfer"])
+	_expect(transfer.add("b", "a", "rb") and not transfer.analysis.valid,
+		"the right color pair with reversed flow fails at the quark junctions")
+	var four := Diagram.new(boards["c-four-gluons"])
+	_expect(four.add("a", "tl", "rb") and four.add("a", "br", "gb") and four.analysis.mismatches == ["a"],
+		"a full four-gluon junction rejects unbalanced colors even when all terminals match")
+	_expect(four.remove(1) and four.add("br", "a", "rb") and four.analysis.valid,
+		"unlabeled ends accept a different conjugate pair from the sketch")
+	var arcs := Diagram.new(boards["c-double-arc"])
+	_expect(arcs.analysis.links.a.size() == 2 and arcs.centerlines[0][5].y < arcs.centerlines[1][5].y,
+		"the two fixed gluon propagators follow distinct arcs")
+	var paired := Pack.decode(Pack.encode([OldStrongColor.flexible_fork(), OldStrongColor.color_tag()]), campaign)
+	_expect(paired.get("levels", {}).size() == 2 and paired.get("order", []).has("c-diamond"),
+		"retired Strong and Color edits survive as custom drafts beside the sketch campaign")
+
+
 func _practice_levels() -> void:
 	var boards := {}
 	for board: Dictionary in Chapters.all():
 		boards[board.id] = board
 	boards.merge(OldOpening.all())
 	boards.merge(OldAntimatter.all())
+	boards["w-p2"] = OldWeak.neighbors()
 	var alternates := Moves.practice_alternatives()
 	for id: String in alternates:
 		for moves: Array in alternates[id]:
@@ -1376,7 +1476,7 @@ func _practice_levels() -> void:
 			_expect(draft.analysis.valid and Replay.new(draft).duration > 0.0, id + " accepts the alternate solution")
 	var middle := Diagram.new(boards["o-p2"])
 	_expect(middle.add("t0", "m0", B.WAVE) and not middle.analysis.connected, "one wave leaves the third rail out")
-	var fork := Diagram.new(boards["s-p2"])
+	var fork := Diagram.new(OldStrongColor.flexible_fork())
 	fork.add("l1p", "", P.CURL, Vector2(555, 350))
 	for id in ["l2p", "r1p", "r2p"]:
 		fork.add("@0", id, P.CURL)
@@ -1385,14 +1485,14 @@ func _practice_levels() -> void:
 	choices.add("t0", "m0", B.WAVE)
 	choices.add("m1", "b0", P.Z)
 	_expect(choices.analysis.connected and not choices.analysis.valid, "a photon cannot link the neutrino rail")
-	var tag := Diagram.new(boards["c-p2"])
+	var tag := Diagram.new(OldStrongColor.color_tag())
 	_expect(tag.add("q", "g", "rg") and tag.add("anti", "b", "qg") and not tag.analysis.valid,
 		"the missing antiquark is not green like the branch exit")
 	var flavor := Diagram.new(boards["f-p2"])
 	_expect(flavor.add("t", "trp", P.STRANGE) and not flavor.analysis.valid,
 		"the missing down quark is not a second-generation strange quark")
 	var pack := Pack.decode(Pack.encode(Chapters.all()), Chapters.all())
-	_expect(pack.has("levels") and pack.levels.size() == Chapters.all().size() and pack.levels["s-p2"].free_four_way
+	_expect(pack.has("levels") and pack.levels.size() == Chapters.all().size()
 		and pack.levels["f-p2"].tools.has(P.DOWN), "all practice boards round-trip through the editor")
 
 	var game = Game.instantiate()
@@ -1410,6 +1510,7 @@ func _review_changes() -> void:
 	var boards := {}
 	for board: Dictionary in Chapters.all():
 		boards[board.id] = board
+	var comparison_board := OldWeak.neighbors()
 	var top_board: Dictionary = boards["f-bottom"].duplicate(true)
 	top_board.species.append(P.TOP)
 	var top_leg: Array = top_board.fixed[0]
@@ -1433,22 +1534,18 @@ func _review_changes() -> void:
 		and wrong_flavor.add("top", "bottom", P.W) and not wrong_flavor.analysis.valid,
 		"the correct connector does not excuse the wrong outgoing flavor")
 
-	var tag := Diagram.new(boards["c-p2"])
+	var tag := Diagram.new(OldStrongColor.color_tag())
 	_expect(tag.add("anti", "b", "qr") and not tag.analysis.valid and tag.add("q", "g", "rg")
 		and tag.analysis.valid, "backward color inference requires a tag and an emission")
 	_expect(tag.stroke_kind(1) == B.SOLID and tag.stroke_kind(1, true) == "qr",
 		"the replay reveals the inferred red parent without printing the answer on the starting diagram")
-	for move in [["q", "f", "bg"], ["q", "f", "rb"], ["f", "q", "bg"]]:
-		var branch := Diagram.new(boards["c-backward"])
-		_expect(branch.add(move[0], move[1], move[2]) and branch.analysis.valid == (move[0] == "f"),
-			"the new color branch uses the reversed green–blue gesture")
 	var radiation := Diagram.new(boards["w-radiate"])
 	_expect(radiation.add("prp", "c", B.WAVE) and not radiation.analysis.valid and radiation.add("c", "b", P.W)
 		and radiation.analysis.valid, "radiating from W now needs a second segment")
 
 	for other_side: bool in [false, true]:
 		for kind: String in [B.WAVE, P.Z]:
-			var neighbors := Diagram.new(boards["w-p2"])
+			var neighbors := Diagram.new(comparison_board)
 			neighbors.add("t0", "m1" if other_side else "m0", P.Z)
 			neighbors.add("m0" if other_side else "m1", "b0", kind)
 			var shown := neighbors.companion()
@@ -1456,7 +1553,7 @@ func _review_changes() -> void:
 				and shown.draft.edges[shown.edge][2] == (P.Z if kind == B.WAVE else B.WAVE)
 				and neighbors.strokes[1][2] == kind and shown.draft.strokes[0] == neighbors.strokes[0],
 				"the companion swaps only the charged-side bridge, without changing the submitted diagram")
-	var flex := Diagram.new(boards["s-p2"])
+	var flex := Diagram.new(OldStrongColor.flexible_fork())
 	flex.add("l1p", "", P.CURL, Vector2(425, 348))
 	flex.add("@0", "l2p", P.CURL)
 	_expect(not flex.analysis.flexible_ready.has("@0"), "the two-leg flexible ring remains unfinished")
@@ -1469,8 +1566,9 @@ func _review_changes() -> void:
 	var game = Game.instantiate()
 	root.add_child(game)
 	var ids: Array = game.boards.map(func(b: Dictionary): return b.id)
-	var index: int = ids.find("w-p2")
+	var index: int = ids.find("w-photon-vertex")
 	game._open(index)
+	game._start(comparison_board)
 	game.draft.add("t0", "m0", P.Z)
 	game.draft.add("m1", "b0", B.WAVE)
 	game._submit()
@@ -1494,7 +1592,6 @@ func _review_changes() -> void:
 func _interaction_review() -> void:
 	var game = Game.instantiate()
 	root.add_child(game)
-	var ids: Array = game.boards.map(func(b: Dictionary): return b.id)
 	_click(_point(game, "lp"), true)
 	_expect(game.aiming and game.source == "lp" and game.draft.strokes.is_empty(),
 		"a tap selects a source without drawing")
@@ -1553,34 +1650,30 @@ func _interaction_review() -> void:
 	_click(Paper.CHECK.get_center(), true)
 	_expect(game.pieces.size() == 2 and game.draft.analysis.mismatches.is_empty(),
 		"two locally valid directed rails receive the same connectivity feedback")
-	game._open(ids.find("s-p2"))
+	game._start(OldStrongColor.flexible_fork())
 	_draw_moves(game, [["l1p", "l2p", P.CURL], ["r1p", Vector2(709, 346)],
 		["r2p", "@1"], ["r3p", "@1"]], true)
 	_click(Paper.CHECK.get_center(), true)
 	_expect(game.pieces.size() == 2 and game.draft.analysis.flexible_ready.has("@1"),
 		"the completed flexible fork and separate curl receive connectivity feedback")
 
-	for id: String in ["c-tag", "c-p2"]:
-		game._open(ids.find(id))
-		var at := _point(game, game.draft.board.tag[0])
-		var colors: Array = game._tag_colors()
-		var color := "qb" if id == "c-tag" else "qr"
-		_click(at, true)
-		_expect(game.tag_picker and game.draft.strokes.is_empty(), "tapping the blank opens its color swatches")
-		_click(Paper.tag_rect(at, colors.find(color), colors.size()).get_center(), true)
-		_expect(not game.tag_picker and game.draft.strokes.size() == 1 and game.draft.strokes[0][2] == color,
-			"a local swatch actually tags the tapped terminal")
-		if id == "c-p2":
-			_expect(not game.draft.analysis.valid, "choosing the tag does not solve the separate emission")
-			_draw_moves(game, [["q", "g", "rg"]], true)
-		_expect(game.draft.analysis.valid, "the local chooser supports the intended diagram")
+	game._start(OldStrongColor.color_tag())
+	var at := _point(game, game.draft.board.tag[0])
+	var colors: Array = game._tag_colors()
+	_click(at, true)
+	_expect(game.tag_picker and game.draft.strokes.is_empty(), "tapping the blank opens its color swatches")
+	_click(Paper.tag_rect(at, colors.find("qr"), colors.size()).get_center(), true)
+	_expect(not game.tag_picker and game.draft.strokes.size() == 1 and game.draft.strokes[0][2] == "qr",
+		"a local swatch actually tags the tapped terminal")
+	_expect(not game.draft.analysis.valid, "choosing the tag does not solve the separate emission")
+	_draw_moves(game, [["q", "g", "rg"]], true)
+	_expect(game.draft.analysis.valid, "the local chooser supports the intended diagram")
 	game.free()
 
 
 func _revision_controls() -> void:
 	var game = Game.instantiate()
 	root.add_child(game)
-	var ids: Array = game.boards.map(func(b: Dictionary): return b.id)
 	game._start(OldOpening.all()["o-second-dot"])
 	_click(_point(game, "rtp"), true)
 	_expect(game._status().begins_with("Loose tip"), "a selected continuation explains its line rule")
@@ -1625,7 +1718,7 @@ func _revision_controls() -> void:
 	_expect(game.draft.analysis.valid and game.draft.strokes[0].slice(0, 2) == ["brp", "b"],
 		"Reverse flips only the selected arrow without redrawing it")
 
-	game._open(ids.find("c-p2"))
+	game._start(OldStrongColor.color_tag())
 	var at := _point(game, "anti")
 	var colors: Array = game._tag_colors()
 	_click(at + Paper.TAG_BADGE, true)
@@ -1662,10 +1755,7 @@ func _progression_contrasts() -> void:
 		["w-dashed", "lp", "rp", P.DASH],
 		["w-first-dash", "nrp", "b", P.DASH],
 		["w-swap", "top", "bottom", P.W],
-		["w-neutral", "top", "bottom", P.Z],
-		["s-rail", "top", "bottom", P.CURL],
-		["c-fork-example", "known", "b", "rb"],
-		["c-retag", "rb", "b", "qr"],
+		["w-z-neutrino-rails", "top", "bottom", P.Z],
 		["f-strands", "lp", "rp", P.CHARM],
 		["f-dots", "lp", "rp", P.STRANGE],
 		["f-pilot", "top", "toprp", P.STRANGE],
@@ -1700,14 +1790,13 @@ func _progression_contrasts() -> void:
 		diagonal.nodes.a.at, diagonal.nodes.blp.at) != null, "the legal diagonals truly cross")
 
 	var swapped := Diagram.new(boards["w-radiation-choice"])
-	_expect(swapped.add("prp", "c", P.Z) and swapped.add("zrp", "d", B.WAVE)
-		and swapped.analysis.connected and not swapped.analysis.valid, "the photon can't attach to the neutrino site")
-	var mixed := Diagram.new(boards["s-mixed"])
-	_expect(mixed.add("php", "d", P.CURL) and mixed.add("g1p", "c", B.WAVE)
-		and mixed.analysis.connected and not mixed.analysis.valid, "the curl can't attach to the electron site")
-	var branch := Diagram.new(boards["s-branch"])
-	_expect(branch.add("c", "f", P.CURL) and not branch.analysis.valid
-		and branch.add("f", "g2p", P.CURL) and branch.analysis.valid, "the branch still needs its second arm")
+	_expect(swapped.add("prp", "d", B.WAVE) and swapped.add("zrp", "a", P.Z) and swapped.add("b", "c", P.Z)
+		and swapped.analysis.connected and not swapped.analysis.valid,
+		"the swapped radiation strokes and their exchange fit, then fail at the neutrino vertex")
+	var routed := Diagram.new(boards["w-radiation-choice"])
+	_expect(routed.add("prp", "c", B.WAVE) and routed.add("zrp", "b", P.Z)
+		and not routed.analysis.connected and routed.add("a", "d", P.Z) and routed.analysis.valid,
+		"the two radiation branches still need the player to draw a neutral exchange")
 
 
 func _poem_progress() -> void:
@@ -1834,7 +1923,7 @@ func _level_bar() -> void:
 	_select_level(game, color, false)
 	_select_level(game, color + 1, true)
 	_expect(game.level == color, "later puzzles still require the previous puzzle in their own chapter")
-	_draw_moves(game, Moves.solutions()["c-swap"], true)
+	_draw_moves(game, Moves.solutions()["c-split"], true)
 	_click(Paper.CHECK.get_center(), true)
 	_select_level(game, 0, false)
 	_select_level(game, color + 1, true)

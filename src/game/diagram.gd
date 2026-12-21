@@ -38,7 +38,7 @@ func stroke_kind(index: int, reveal := false) -> String:
 	if kind in [Board.SOLID, P.DASH] and not domains.is_empty():
 		var choices: Array = domains[index]
 		if choices.size() == 1 and (Notation.strand_count(choices[0], board) > 1
-				or (reveal and choices[0] in P.COLORED_QUARKS)):
+				or (reveal and (choices[0] in P.COLORED_QUARKS or choices[0] in P.UP_TYPE_QUARKS))):
 			return choices[0]
 	return kind
 
@@ -138,14 +138,14 @@ func over_ink(at: Vector2) -> bool:
 	return false
 
 
-func editable_stroke_at(at: Vector2, radius: float, weak_phase := 0.0) -> int:
+func editable_stroke_at(at: Vector2, radius: float, boson_phase := 0.0) -> int:
 	var best := -1
 	var distance := radius * radius
 	var fixed_count: int = board.fixed.size()
 	for i in range(strokes.size() - 1, -1, -1):
 		var edge: Array = strokes[i]
 		var path := Notation.trace_path(nodes[edge[0]].at, nodes[edge[1]].at,
-			stroke_kind(fixed_count + i), board, Path.bend(edge), weak_phase, bundle_joins(fixed_count + i))
+			stroke_kind(fixed_count + i), board, Path.bend(edge), boson_phase, bundle_joins(fixed_count + i))
 		for j in range(1, path.size()):
 			var d := at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, path[j - 1], path[j]))
 			if d < distance:

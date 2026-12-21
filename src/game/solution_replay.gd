@@ -73,18 +73,23 @@ class Track:
 	func contact_clear_time() -> float:
 		return maxf(CONTACT_FADE, (end - begin) * packet_length() / maxf(distance, 0.01))
 
-	func bright_segment(phase: float, after_contact := 0.0, counterflow := false) -> PackedVector2Array:
+	func packet_range(phase: float, after_contact := 0.0, counterflow := false) -> Vector2:
 		# On a synced exchange the leading edge makes contact before the packet clears.
 		var clearance := packet_length()
-		var head := (distance if contact else distance + clearance) * phase
-		var travelled := head + clearance * after_contact
+		var travelled := (distance if contact else distance + clearance) * phase + clearance * after_contact
 		var tail := travelled - clearance
-		var first := _sample_at((distance - travelled if counterflow else tail) / maxf(distance, 0.01))
-		var last := _sample_at((distance - tail if counterflow else travelled) / maxf(distance, 0.01))
+		return Vector2(distance - travelled, distance - tail) if counterflow else Vector2(tail, travelled)
+
+	func bright_segment(phase: float, after_contact := 0.0, counterflow := false) -> PackedVector2Array:
+		var packet := packet_range(phase, after_contact, counterflow)
+		var first := _sample_at(packet.x / maxf(distance, 0.01))
+		var last := _sample_at(packet.y / maxf(distance, 0.01))
 		if kind == B.WAVE:
 			# Count wave crests directly so the highlight stays three wavelengths long.
 			var tip := float(points.size() - 1)
 			var width := minf(PHOTON_STEPS, tip)
+			var clearance := packet.y - packet.x
+			var travelled := distance - packet.x if counterflow else packet.y
 			if travelled > distance and clearance > 0.0:
 				last = tip + width * (travelled - distance) / clearance
 			first = clampf(last - width, 0.0, tip)
@@ -131,12 +136,12 @@ var duration := 0.0
 var play_time := 0.0
 var _contacts: Array[Vector3] = []
 var _board: Dictionary
-var _weak_phase := 0.0
+var _boson_phase := 0.0
 
 
-func _init(draft: Diagram, weak_phase := 0.0) -> void:
+func _init(draft: Diagram, boson_phase := 0.0) -> void:
 	_board = draft.board
-	_weak_phase = weak_phase
+	_boson_phase = boson_phase
 	var ids := draft.nodes.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var p: Vector2 = draft.nodes[a].at
@@ -182,10 +187,10 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 		var path: PackedVector2Array
 		if from != edge[0] and Notation.strand_count(kind, _board) % 2 == 0:
 			# Follow the same strand through a continuation drawn in reverse.
-			path = Notation.trace_path(b, a, kind, _board, -Path.bend(edge), _weak_phase,
+			path = Notation.trace_path(b, a, kind, _board, -Path.bend(edge), _boson_phase,
 				PackedVector2Array([-joins[1], -joins[0]]))
 		else:
-			path = Notation.trace_path(a, b, kind, _board, Path.bend(edge), _weak_phase, joins)
+			path = Notation.trace_path(a, b, kind, _board, Path.bend(edge), _boson_phase, joins)
 			if from != edge[0]:
 				path.reverse()
 		for point in path:
@@ -397,6 +402,10 @@ func _reaches(start: String, finish: String, forward: Dictionary) -> bool:
 
 
 func _stage_interactions(draft: Diagram, incident: Dictionary) -> void:
+	# A radiated boson leaves at its terminal even when its path points back across the page.
+	for track in tracks:
+		if not P.matter(track.kind) and draft.nodes[track.from].get("radiation_exit", false):
+			track.reverse()
 	_orient_radiation_forks(draft, incident)
 	var cycles: Array[Track] = []
 	for track in tracks:
@@ -632,23 +641,16 @@ func draw(canvas: Node2D, elapsed: float) -> void:
 
 
 func _draw_boson(canvas: Node2D, track: Track, phase: float, alpha: float, clearing := 0.0) -> void:
-	if track.kind not in P.COLOR_CURLS:
-		var ink := Notation.stroke_ink(track.kind, _board, Color(Paper.INK, alpha))
-		Notation.draw_ink_path(canvas, track.bright_segment(phase, clearing), ink,
-			Notation.STROKE_WIDTH, P.electrically_charged(track.kind))
-		if track.contact:
-			canvas.draw_circle(track.at(phase), Notation.STROKE_WIDTH * 0.5, ink, true, -1, true)
+	var ink := Notation.stroke_ink(track.kind, _board, Color(Paper.INK, alpha))
+	if P.gluon(track.kind):
+		var packets: Array[Vector2] = [track.packet_range(phase, clearing)]
+		if track.kind in P.COLOR_CURLS:
+			packets.append(track.packet_range(phase, clearing, true))
+		Notation.draw_gluon(canvas, track.points, track.kind, ink, Notation.STROKE_WIDTH, 8.0, _boson_phase, packets)
 		return
-	# Two fine stripes share the ink width. Their tips meet the same drawn endpoints.
-	var side := track.points[0].direction_to(track.points[-1]).orthogonal()
-	for i in 2:
-		var path := track.bright_segment(phase, clearing, i == 1)
-		for j in path.size():
-			var inset := minf(path[j].distance_to(track.points[0]), path[j].distance_to(track.points[-1]))
-			path[j] += side * (1.4 if i == 0 else -1.4) * smoothstep(0.0, 8.0, inset)
-		var ink := Color(P.COLORS[track.kind[i]], alpha)
-		canvas.draw_polyline(path, ink, 2.8, true)
-		canvas.draw_circle(path[-1], 1.4, ink, true, -1, true)
+	Notation.draw_ink_path(canvas, track.bright_segment(phase, clearing), ink, Notation.STROKE_WIDTH)
+	if track.contact:
+		canvas.draw_circle(track.at(phase), Notation.STROKE_WIDTH * 0.5, ink, true, -1, true)
 
 
 func _draw_particle(canvas: Node2D, track: Track, phase: float, alpha: float) -> void:

@@ -18,7 +18,7 @@ const BOTTOM := "bottom"
 const UP_TYPE_QUARKS := [UP, CHARM, TOP]
 const DOWN_TYPE_QUARKS := [DOWN, STRANGE, BOTTOM]
 const HUES := ["r", "g", "b"]
-const COLORS := {"r": Color("#ff7777"), "g": Color("#5de3ad"), "b": Color("#70aeff")}
+const COLORS := {"r": Color("#ff7777"), "g": Color("#b1e45d"), "b": Color("#7493ff")}
 const COLORED_QUARKS := ["qr", "qg", "qb"]
 const COLOR_CURLS := ["rg", "gr", "rb", "br", "gb", "bg"]
 const MASS_MEV := {
@@ -46,8 +46,16 @@ static func electrically_charged(kind: String) -> bool:
 	return kind == W or (matter(kind) and not neutrino(kind))
 
 
+static func upper_doublet_member(kind: String) -> bool:
+	return neutrino(kind) or kind in UP_TYPE_QUARKS
+
+
 static func quark(kind: String) -> bool:
 	return kind == QUARK or kind in UP_TYPE_QUARKS or kind in DOWN_TYPE_QUARKS or kind in COLORED_QUARKS
+
+
+static func gluon(kind: String) -> bool:
+	return kind == CURL or kind in COLOR_CURLS
 
 
 static func muon_family(kind: String) -> bool:
@@ -65,7 +73,7 @@ static func shape(kind: String) -> String:
 		return QUARK
 	if kind == B.WAVE:
 		return B.WAVE
-	if kind == CURL or kind in COLOR_CURLS:
+	if gluon(kind):
 		return CURL
 	return B.CIRCLE
 
@@ -126,4 +134,10 @@ static func signatures(board: Dictionary) -> Array:
 		for tag: String in COLOR_CURLS:
 			result.append(["q" + tag[0] + "<", "q" + tag[1] + ">", tag])
 		result.append_array([["rg", "gb", "br"], ["rb", "bg", "gr"]])
+		# Four off-diagonal SU(3) gluons give a nonzero commutator pairing
+		# when their outgoing color-flow labels form two conjugate pairs.
+		var pairs := [["rg", "gr"], ["rb", "br"], ["gb", "bg"]]
+		for i in pairs.size():
+			for j in range(i, pairs.size()):
+				result.append(pairs[i] + pairs[j])
 	return result

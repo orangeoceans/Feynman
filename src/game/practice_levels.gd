@@ -13,76 +13,24 @@ const D := P.DASH
 const W := P.W
 const Z := P.Z
 const G := P.CURL
-const Q := P.QUARK
 
 
 static func all() -> Dictionary:
 	var boards := {}
-	for chapter in [_weak(), _strong(), _color(), _flavor()]:
+	for chapter in [_weak(), _flavor()]:
 		boards.merge(chapter)
 	return boards
 
 
 static func _weak() -> Dictionary:
-	var bridge := _board([F, W, Z], [E, N], [F, W, Z])
+	var bridge := _board([F, W], [E, N], [F, W])
 	_rail(bridge, "t", 232, [560], E, N)
 	_rail(bridge, "b", 468, [560], N, E)
 
-	var neighbors := _board([F, W, Z], [E, M, N], [F, W, Z])
-	neighbors.compare_brushes = [F, Z]
-	_rail(neighbors, "t", 195, [405], N)
-	_rail(neighbors, "m", 350, [405, 715], E)
-	_rail(neighbors, "b", 505, [715], M)
-
-	return {"w-p1": bridge, "w-p2": neighbors, "w-p3": _radiation(F), "w-p3-z": _radiation(Z)}
-
-
-static func _radiation(boson: String) -> Dictionary:
-	var board := _board([S, D, boson, W], [E, M, N, V], [boson, W], false, 3)
-	_ends(board, [["ml", 164, 286, M], ["mr", 164 if boson == Z else 956, 176, V], ["nr", 956, 307, N],
-		["er", 956, 427, E], ["ph", 956, 544, boson]])
-	return board
-
-
-static func _strong() -> Dictionary:
-	var middle := _board([S, G], [Q], [G])
-	_middle(middle, Q)
-
-	var tree := _board([G], [Q], [G], false, 3)
-	tree.free_four_way = true
-	_ends(tree, [["l1", 164, 230, G], ["l2", 164, 470, G], ["r1", 956, 168, G],
-		["r2", 956, 350, G], ["r3", 956, 532, G]])
-
-	var radiate := _board([S, G], [E, Q], [F, G], false, 8)
-	_dots(radiate, {"a": [337, 350], "b": [580, 350]})
-	radiate.fixed.append(["a", "b", F])
-	_ends(radiate, [["tl", 164, 225, E, "a"], ["bl", 164, 475, E, "a"],
-		["qt", 956, 172, Q], ["g1", 956, 287, G], ["g2", 956, 413, G], ["qb", 956, 528, Q]])
-	return {"s-p1": middle, "s-p2": tree, "s-p3": radiate}
-
-
-static func _color() -> Dictionary:
-	var swap := _color_board(["rb", "br"])
-	_rail(swap, "t", 232, [560], "qb", "qr")
-	_rail(swap, "b", 468, [560], "qr", "qb")
-
-	var tag := _color_board(P.COLORED_QUARKS + ["rg", "rb", "gb"])
-	_dots(tag, {"a": [364, 350], "b": [585, 350], "q": [775, 256]})
-	tag.fixed.append_array([["a", "b", F], ["b", "q", S]])
-	_ends(tag, [["tl", 164, 231, E, "a", true], ["bl", 164, 469, E, "a", false],
-		["qr", 956, 188, "qg", "q", false]])
-	B.node(tag, "g", 956, 322, B.TERMINAL, "rg")
-	tag.nodes.g.outgoing = false
-	B.node(tag, "anti", 956, 501, B.TERMINAL, Q)
-	tag.nodes.anti.outgoing = true
-	tag.tag = ["anti", "b"]
-	tag.brush = "rb"
-
-	var forks := _color_board(P.COLOR_CURLS)
-	_dots(forks, {"a": [405, 350], "b": [705, 267]})
-	_ends(forks, [["in", 164, 350, "rg"], ["r1", 956, 177, "rg"],
-		["r2", 956, 354, "gb"], ["r3", 956, 524, "bg"]])
-	return {"c-p1": swap, "c-p2": tag, "c-p3": forks}
+	var radiation := _board([S, D, F, W], [E, M, N, V], [F, W], false, 3)
+	_ends(radiation, [["ml", 164, 286, M], ["mr", 956, 176, V], ["nr", 956, 307, N],
+		["er", 956, 427, E], ["ph", 956, 544, F]])
+	return {"w-p1": bridge, "w-p3": radiation}
 
 
 static func _flavor() -> Dictionary:
@@ -107,12 +55,6 @@ static func _flavor() -> Dictionary:
 static func _board(tools: Array, species: Array, forces: Array, directed := false, free := 0) -> Dictionary:
 	var board := B.make(tools, tools[0], free)
 	board.merge({"species": species, "forces": forces, "directed": directed})
-	return board
-
-
-static func _color_board(tools: Array) -> Dictionary:
-	var board := _board(tools, [E] + P.COLORED_QUARKS, [F], true)
-	board.color = true
 	return board
 
 

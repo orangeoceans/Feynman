@@ -126,7 +126,14 @@ static func _patterns(node: Dictionary, board: Dictionary, interactions: Array) 
 		return interactions.filter(func(legs: Array) -> bool:
 			return legs.size() == node.get("capacity", 3) or (node.get("flexible_capacity", false) and legs.size() == 3))
 	if node.role == B.TERMINAL:
-		var kinds: Array = P.COLORED_QUARKS if board.get("color", false) and node.kind == P.QUARK else [node.kind]
+		var kinds: Array = [node.kind]
+		if board.get("color", false):
+			if node.kind == P.QUARK:
+				kinds = P.COLORED_QUARKS
+			elif node.kind == P.CURL:
+				kinds = P.COLOR_CURLS
+				if P.CURL in board.forces:
+					kinds = kinds + [P.CURL]
 		var patterns: Array = []
 		for kind: String in kinds:
 			if node.has("outgoing"):

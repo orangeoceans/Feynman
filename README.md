@@ -1,6 +1,6 @@
 # A Videogame Introduction to the Standard Model of Particle Physics
 
-A drawing puzzle with 66 playable boards, including 13 in the arrowless opening and nine in Antiparticles and Crossing. Later chapters cover Antiparticles and Crossing, Weak and Mixed Forces, Strong Force, Quark Color, and Generation and Flavor.
+A drawing puzzle with 60 playable boards, including 13 in the arrowless opening and nine in Antiparticles and Crossing. Later chapters cover Antiparticles and Crossing, Weak and Mixed Forces, Strong Force, Quark Color, and Generation and Flavor.
 
 ## Play
 
@@ -14,13 +14,13 @@ Drag from a loose tip or ring and release near the target, or tap the start and 
 
 Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. Tap the marked terminal to open its color swatches, even after choosing a color. Reset restores the current puzzle to its starting layout.
 
-Quarks end in filled triangles and leptons in filled circles. The strand count shows the generation. Up-type quarks use dashed strands and keep their charge arrows and glow. Neutrinos use the same dashes with a ring-shaped cutout around a filled dot. Neutrino strokes can be drawn in either direction.
+Quarks end in filled triangles and leptons in filled circles. The strand count shows the generation. Neutrinos and up-type quarks use dotted strands. Charged leptons and down-type quarks use solid strands. Neutrinos have white arrow badges and can be drawn in either direction. On puzzles with directed rules, a valid diagram shows the inferred neutrino flow.
 
-Each continuous directed line has a triangular cutout in a filled circle between its endpoints or interaction junctions. A colored gluon uses two circles for opposite color flows. W and Z bosons share a lavender zigzag. The W zigzag scrolls toward its arrowhead, and Reverse flips the arrow using the same brush. The Z zigzag stays still and shares the neutrino’s ring-shaped cutout.
+Charged particles have yellow badges. Photons use yellow waves and white ring badges. W and Z bosons share a lavender zigzag. The W zigzag scrolls toward its yellow arrow badge, and the Z has a stationary white ring. The two arrow badges on a colored gluon point in the directions their matching stripes scroll. Reverse swaps the gluon flows or flips a W arrow.
 
 Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft.
 
-A fresh launch starts at puzzle 1. Use the arrows at the top to browse eight levels at a time without disturbing your drawing. Tap a white number to open that puzzle. The current level has a white circle around it. Dim numbers are locked. Each chapter’s first required puzzle is available from the start. Weak begins at Level 23, Strong at 39, and Color at 49.
+A fresh launch starts at puzzle 1. Use the arrows at the top to browse eight levels at a time without disturbing your drawing. Tap a white number to open that puzzle. The current level has a white circle around it. Dim numbers are locked. Each chapter’s first required puzzle is available from the start. Weak begins at Level 23, Strong at 41, and Color at 49.
 
 The cloud pattern keeps changing as a swirl settles. When a line snaps into place, a wisp of condensation lifts off the new stroke. The whole diagram leaves an impression when it returns to full brightness after a replay. Advance to the next puzzle and the old diagram dissolves into a much denser cloud. You can start drawing immediately as it drifts away.
 
@@ -62,7 +62,7 @@ Add `?debug=1` to the web URL or launch Godot with `godot --path . -- --debug` t
 
 ## Develop
 
-- `opening_levels.gd`, `antimatter_levels.gd`, and `chapters.gd` define the puzzles, including fixed edges and brushes.
+- `opening_levels.gd`, `antimatter_levels.gd`, `strong_levels.gd`, and `chapters.gd` define the puzzles, including fixed edges and brushes.
 - `rules.gd` and `chapter_rules.gd` validate the graph without using its geometry. `particles.gd` defines the particle kinds and allowed interactions.
 - `diagram.gd` owns draft edits and undo. `play.gd` handles input and progression. `paper.gd` and `notation.gd` draw the boards using the curve geometry in `stroke_path.gd`.
 - `cloud_chamber.gd` controls the simulation rate, grid sizes, airflow, and track settings. The GPU carries the mist and particle trails together through a persistent velocity field. See [Cloud chamber simulation](docs/CLOUD_CHAMBER.md) for the noise, shader pipeline, particle tracks and tuning controls.

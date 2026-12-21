@@ -27,35 +27,24 @@ w-first-dash | weak | In a weak process, charged leptons and neutrinos have dist
 w-swap | weak | A weak current can connect charged and neutral members of a lepton family. The gauge interaction conserves total electric charge.
 w-split | charged | Muon decay produces an electron and two neutrinos. One of the outgoing neutral leptons is an antineutrino.
 w-charged-rails | ew | Muons and electrons can scatter elastically. At low energies electromagnetic exchange usually dominates the weak contribution.
-w-neutral | ew | An electrically neutral neutrino can scatter from an electron. It does not couple directly to a photon at tree level.
 w-p1 | weak | A weak scattering process can change which lepton is observed on each line, while conserving electric charge overall.
-w-sideways | weak | A neutral-current vertex leaves the lepton species unchanged. This is distinct from the charged-current interaction.
-w-p2 | ew | A neutrino, electron and muon can participate in the same process. Their electric and weak charges determine the allowed exchanges.
 w-photon | ew_gauge | A lepton decay can be accompanied by radiation. Several diagrams can contribute to the same radiative final state.
 w-radiate | ew_gauge | The weak gauge bosons themselves take part in gauge interactions. Radiation is not limited to external charged matter.
 w-radiation-choice | ew_gauge | A process with several gauge lines is still built from local terms. Its different emission diagrams contribute to one amplitude.
 w-p3 | ew_gauge | Radiative muon decay has an additional photon in its final state. A single observed final state need not have one unique diagram.
-s-bridge | qcd | Quarks interact through the color field. The gluon carries color information between the lines in a partonic scattering diagram.
-s-fork | yang_mills | Gluons carry the charge of their own gauge field. The strong interaction therefore includes vertices containing only gluons.
-s-four | yang_mills | Expanding the field-strength term produces both cubic and quartic gluon couplings in quantum chromodynamics.
-s-capacities | yang_mills | A strong-interaction diagram can combine three-gluon and four-gluon vertices. Their two couplings come from the same field strength.
-s-rail | qcd | A quark can scatter from a gluon. Both types of line carry color and participate in the strong interaction.
-s-p1 | qcd | Quarks exchange momentum with gluons. An internal quark line is integrated over rather than observed as a free particle.
-s-p2 | yang_mills | Several external gluons can be connected by a tree of gauge interactions. Different trees can contribute to the same process.
-s-mixed | mixed | A quark has both electric charge and color. A lepton carries no color, so it has no direct gluon coupling.
-s-branch | mixed | Electromagnetic production of a quark pair can be followed by gluon radiation and further strong interactions.
-s-p3 | mixed | In electron--positron annihilation, colored radiation can dress the quark pair. Partons are a description of the short-distance process.
-c-swap | qcd | Red, green and blue are names for color states, not visible colors. The strong interaction can transfer color between quarks.
-c-choose | qcd | A color-flow line represents how a gauge interaction changes the color state of a quark. Overall color is conserved.
-c-p1 | qcd | Color and anticolor flow are complementary. Reversing an arrow changes which of the two labels travels in that direction.
-c-pass | qcd | Color can be transferred through successive interactions. The color on an internal segment must be consistent at both ends.
-c-tag | mixed | A photon carries no color. An electromagnetic vertex preserves color along a quark line, or creates a matching color and anticolor pair.
-c-retag | qcd | Unlike a photon, a gluon can change a quark's color. A color-flow representation keeps track of both labels.
-c-p2 | mixed | The color state is correlated across electromagnetic pair production and subsequent strong radiation. The photon itself is colorless.
-c-fork-example | yang_mills | Gluon self-interactions are possible because the color charges belong to a non-Abelian gauge group, $\mathrm{SU}(3)$.
-c-fork | yang_mills | Color and anticolor labels must balance across a gluon vertex. The curls represent a bookkeeping basis for the gauge field.
-c-backward | mixed | The two labels on a gluon represent opposite color flows. An arrow is part of that notation, not its physical velocity.
-c-p3 | yang_mills | Multiple gluon vertices can transport color through a whole tree. Their color factors contribute to the scattering amplitude.
+s-photon-exchange | qed | Quarks carry electric charge as well as color. A virtual photon can transfer momentum between them while preserving their colors.
+s-three-photon-rails | qed | Successive photon exchanges can link several quark lines. The color on each quark line stays the same through both interactions.
+s-quark-annihilation | qed | A quark and its antiquark can annihilate through a virtual photon and produce a pair with a different color.
+s-color-transfer | qcd | A gluon can transfer color between quark lines. The two halves of each stripe show color and anticolor flowing in opposite directions.
+s-color-cascade | qcd | A quark can change color at successive gluon vertices. The intermediate segment carries one consistent color between them.
+s-quark-radiation | mixed | A virtual photon can produce a quark pair. One member of the pair can then radiate a gluon and change color.
+s-color-relay | mixed | Gluons redistribute color along the quark lines on each side. A photon links the two parts without carrying color between them.
+s-quark-loops | qcd_qed | The quark changes color at all three vertices of the central loop. Photon exchanges in the outer loops preserve the quark color.
+c-split | yang_mills | A gluon interacts with two others because it carries color charge. The color flows around the three legs form a cycle.
+c-four-gluons | yang_mills | The gauge field also has a four-gluon vertex. Here its four outgoing labels form two conjugate color pairs.
+c-double-arc | yang_mills | Two gluon propagators can connect the same pair of four-gluon vertices. Each line must carry compatible color flow at both ends.
+c-fusion | qcd | The intermediate quark has the color required at both emission sites. The emitted gluons meet at a separate three-gluon vertex.
+c-diamond | qcd_qed | Four-gluon vertices connect the outer paths to a virtual quark loop. The photon exchanged inside that loop leaves the quark colors unchanged.
 f-strands | quark_free | Up and charm are different flavors with the same electric charge. The strand marks distinguish their generations in this drawing.
 f-dots | quark_free | Charm and strange belong to the second generation but have different charges and masses. Flavor is independent of color.
 f-pilot | flavor | A charged weak current can change quark flavor. The matrix $V_{ij}$ weights transitions between up- and down-type quarks.
@@ -63,5 +52,10 @@ f-p1 | qcd | Gluon interactions act on color and leave quark flavor unchanged. T
 f-p2 | flavor | The ordinary up and down quarks participate in charged weak transitions. The associated lepton current also couples to the weak field.
 f-p3 | flavor | Quark mixing allows weak transitions between generations. The coupling strengths are not all equal.
 f-bottom | flavor | Weak currents can connect quarks from different generations. The quark flavors and the lepton transition are separate observations.
-w-radiate-z | wwz | A virtual charged W can radiate a Z. Here a muon and a muon antineutrino collide with enough energy to produce it.
-w-p3-z | wwz | In a high-energy lepton collision, a Z can be emitted by the exchanged W or from one of the external lepton lines.
+w-photon-vertex | ew_gauge | The photon couples to the charged W field. This vertex appears when a W radiates a photon as part of a larger process.
+w-z-first | neutral | An electron and a positron can couple to a Z at a neutral-current vertex.
+w-z-gauge-rails | wwz | Charged W bosons can exchange a photon and a Z. Both neutral gauge fields couple to a pair of W legs.
+w-z-neutrino-rails | neutral | Two neutrinos can scatter by exchanging a virtual Z. The interaction preserves the flavor of each neutrino line.
+w-z-gauge-loop | wwz | Charged W bosons can circulate in a loop between two neutral currents. A photon can connect two points inside the loop.
+w-z-neutrino-loop | neutral | A Z can decay into a neutrino and antineutrino. A virtual Z exchanged between the legs contributes a loop correction.
+w-z-finale | ew | Photon and Z exchanges can connect several loops in one contribution to neutrino--electron scattering.

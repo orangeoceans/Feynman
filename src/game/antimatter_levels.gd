@@ -83,19 +83,17 @@ static func _ring() -> Dictionary:
 
 static func _weave() -> Dictionary:
 	var board := _board([S])
-	var points := {"a": [69, 891], "d": [98, 920], "b": [136, 890], "c": [176, 885],
-		"e": [208, 885], "r": [254, 950], "f": [63, 927], "g": [63, 958],
-		"h": [135, 922], "i": [135, 958], "j": [176, 921], "k": [206, 920],
-		"m": [88, 958], "n": [139, 1022], "o": [173, 958], "p": [141, 986],
-		"q": [178, 983], "s": [178, 1019], "t": [217, 953], "u": [254, 987],
-		"v": [220, 987], "z": [251, 1019]}
-	for id: String in points:
-		var point: Array = points[id]
-		B.node(board, id, 117 + (point[0] - 23) * 3.05, 135 + (point[1] - 882) * 2.85, B.JUNCTION)
-	_terminal(board, "l", 145, 169, E, true)
-	_terminal(board, "out", 950, 329, E, false)
-	_terminal(board, "p1", 125, board.nodes.f.at.y, F, true, "f")
-	_terminal(board, "p2", 125, board.nodes.g.at.y, F, true, "g")
+	_joints(board, {
+		"a": [240, 144], "b": [464, 144], "c": [576, 144], "e": [688, 144],
+		"f": [240, 240], "d": [352, 240], "h": [464, 240], "j": [576, 240], "k": [688, 240],
+		"g": [240, 336], "m": [352, 336], "i": [464, 336], "o": [576, 336], "t": [688, 336], "r": [800, 336],
+		"p": [464, 432], "q": [576, 432], "v": [688, 432], "u": [800, 432],
+		"n": [464, 528], "s": [576, 528], "z": [800, 528],
+	})
+	_terminal(board, "l", 128, 144, E, true)
+	_terminal(board, "out", 912, 336, E, false)
+	_terminal(board, "p1", 128, 240, F, true, "f")
+	_terminal(board, "p2", 128, 336, F, true, "g")
 	board.fixed.append_array([["a", "d", F], ["b", "c", F], ["e", "r", F, 25.0],
 		["h", "i", F], ["j", "k", F], ["m", "n", F, -38.0],
 		["o", "p", F], ["q", "s", F], ["t", "u", F], ["v", "z", F]])

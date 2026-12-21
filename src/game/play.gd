@@ -27,7 +27,7 @@ var debug_tools := false
 var show_hints := false
 var show_notes := true
 var typeout := true
-var weak_phase := 0.0
+var boson_phase := 0.0
 var figure: FigureNote
 var chamber: Chamber
 var _last_emitter := ""
@@ -57,6 +57,7 @@ var comparison := {}
 var flash := 0.0
 var crossing_time := 0.0
 var crossing_path := PackedVector2Array()
+var crossing_gluon := false
 var rejected := false
 var feedback := ""
 var pieces: Array = []
@@ -162,7 +163,7 @@ func _start(board: Dictionary, solution: Diagram = null) -> void:
 	draft = solution if solution != null else Diagram.new(board)
 	_last_emitter = ""
 	brush = draft.board.brush
-	weak_phase = 0.0
+	boson_phase = 0.0
 	solved = solution != null
 	figure = FigureNote.new(board.id) if solved and show_notes else null
 	_clear_feedback()
@@ -192,9 +193,9 @@ func _emit_diagram_track() -> void:
 func _process(dt: float) -> void:
 	if is_instance_valid(editor) and editor.visible:
 		return
-	if not chamber.still and replay == null and ((brush == P.W and not source.is_empty())
-			or draft.edges.any(func(edge: Array) -> bool: return edge[2] == P.W)):
-		weak_phase = fposmod(weak_phase + dt * Notation.W_SCROLL_RATE, 1.0)
+	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
+			or draft.edges.any(func(edge: Array) -> bool: return Notation.scrolls(edge[2]))):
+		boson_phase = fposmod(boson_phase + dt * Notation.BOSON_SCROLL_RATE, 1.0)
 		queue_redraw()
 	if flash > 0.0:
 		flash = maxf(0.0, flash - dt * (1.7 if solved else 1.25))
@@ -211,7 +212,7 @@ func _process(dt: float) -> void:
 
 
 func _draw_replay_board() -> void:
-	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true, -1, weak_phase)
+	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true, -1, boson_phase)
 
 
 func _draw() -> void:
@@ -229,7 +230,7 @@ func _draw() -> void:
 		draw_set_transform(diagram_offset)
 		Paper.diagram(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
-			solved, selected_stroke, weak_phase)
+			solved, selected_stroke, boson_phase)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:
@@ -242,14 +243,18 @@ func _draw() -> void:
 			_replay_ink.queue_redraw()
 		if comparing:
 			_replay_group.self_modulate.a = 0.24
-			shown_brush = Paper.companion(self, board, comparison.edge, replay_elapsed - replay.play_time, weak_phase)
+			shown_brush = Paper.companion(self, board, comparison.edge, replay_elapsed - replay.play_time, boson_phase)
 		else:
 			var story_time := replay.story_at(replay_elapsed)
 			_replay_group.self_modulate.a = replay.opacity(story_time)
 			replay.draw(self, story_time)
 	if crossing_time > 0.0:
 		var alpha := smoothstep(0.0, CROSSING_FLASH * 0.75, crossing_time)
-		draw_polyline(crossing_path, Color(Paper.INVALID_INK, alpha), Notation.STROKE_WIDTH, true)
+		var tint := Color(Paper.INVALID_INK, alpha)
+		if crossing_gluon:
+			Notation.draw_gluon(self, crossing_path, P.CURL, tint)
+		else:
+			draw_polyline(crossing_path, tint, Notation.STROKE_WIDTH, true)
 	if rejected and pieces.is_empty():
 		Paper.rejection(self, draft, maxf(flash, 0.22))
 	if not pieces.is_empty():
@@ -433,7 +438,7 @@ func _press(screen_at: Vector2, id: int) -> void:
 			source = start
 		_move(screen_at)
 	elif start.is_empty():
-		var hit := draft.editable_stroke_at(at, 20.0, weak_phase)
+		var hit := draft.editable_stroke_at(at, 20.0, boson_phase)
 		if hit >= 0 and hit == draft.tag_stroke():
 			_open_tag()
 		else:
@@ -556,7 +561,8 @@ func _release(screen_at: Vector2, id: int) -> void:
 		if draft.crosses(source, target, finish, bend):
 			_clear_feedback()
 			feedback = "Lines can only meet at a shared point."
-			crossing_path = Notation.trace_path(draft.nodes[source].at, finish, brush, draft.board, bend, weak_phase)
+			crossing_path = Notation.trace_path(draft.nodes[source].at, finish, brush, draft.board, bend, boson_phase)
+			crossing_gluon = P.gluon(brush)
 			crossing_time = CROSSING_FLASH
 		elif not target.is_empty():
 			added = draft.add(source, target, brush)
@@ -655,7 +661,7 @@ func _submit() -> void:
 		return
 	solved = true
 	figure = FigureNote.new(draft.board.id) if show_notes else null
-	replay = Replay.new(draft, weak_phase)
+	replay = Replay.new(draft, boson_phase)
 	comparison = draft.companion()
 	replay_elapsed = 0.0
 	if not playtesting:
@@ -692,7 +698,7 @@ func _open_editor() -> void:
 			"flash": flash, "replay": replay, "replay_elapsed": replay_elapsed,
 			"unfinished": unfinished.duplicate(), "comparison": comparison.duplicate(),
 			"feedback": feedback, "pieces": pieces.duplicate(), "tag_shortcut": tag_shortcut, "conflict": conflict,
-			"rejected": rejected, "figure": figure, "weak_phase": weak_phase}
+			"rejected": rejected, "figure": figure, "boson_phase": boson_phase}
 		editor.open_campaign_level(boards[level].id, level)
 	_cancel()
 	editor.show()
@@ -726,6 +732,6 @@ func _close_editor() -> void:
 	conflict = campaign.conflict
 	rejected = campaign.rejected
 	figure = campaign.figure
-	weak_phase = campaign.weak_phase
+	boson_phase = campaign.boson_phase
 	campaign.clear()
 	_cancel()
