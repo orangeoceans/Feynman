@@ -1,6 +1,6 @@
 # A Videogame Introduction to the Standard Model of Particle Physics
 
-A drawing puzzle with 60 playable boards, including 13 in the arrowless opening and nine in Antiparticles and Crossing. Later chapters cover Antiparticles and Crossing, Weak and Mixed Forces, Strong Force, Quark Color, and Generation and Flavor.
+A drawing puzzle with 77 playable boards, including 13 in the arrowless opening and nine in Antiparticles and Crossing. Later chapters cover Antiparticles and Crossing, Weak and Mixed Forces, Strong Force, Gluons, Flavor, and Mixed Interactions.
 
 ## Play
 
@@ -18,9 +18,11 @@ Quarks end in filled triangles and leptons in filled circles. The strand count s
 
 Charged particles have yellow badges. Photons use yellow waves and white ring badges. W and Z bosons share a lavender zigzag. The W zigzag scrolls toward its yellow arrow badge, and the Z has a stationary white ring. The two arrow badges on a colored gluon point in the directions their matching stripes scroll. Reverse swaps the gluon flows or flips a W arrow.
 
+For puzzle validation, a W can pair any charged lepton with any neutrino, or any up-type quark with any down-type quark. These pairings work across generations. A Z vertex preserves the flavor on each fermion line. In Mixed Interactions, quark strand count and dash style show flavor while the ink shows color.
+
 Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft.
 
-A fresh launch starts at puzzle 1. Use the arrows at the top to browse eight levels at a time without disturbing your drawing. Tap a white number to open that puzzle. The current level has a white circle around it. Dim numbers are locked. Each chapter’s first required puzzle is available from the start. Weak begins at Level 23, Strong at 41, and Color at 49.
+A fresh launch starts at puzzle 1. Use the arrows at the top to browse eight levels at a time without disturbing your drawing. Tap a white number to open that puzzle. The current level has a white circle around it. Dim numbers are locked. Each chapter’s first required puzzle is available from the start. Weak begins at Level 23, Strong at 41, Gluons at 51, Flavor at 59, and Mixed Interactions at 68.
 
 The cloud pattern keeps changing as a swirl settles. When a line snaps into place, a wisp of condensation lifts off the new stroke. The whole diagram leaves an impression when it returns to full brightness after a replay. Advance to the next puzzle and the old diagram dissolves into a much denser cloud. You can start drawing immediately as it drifts away.
 

@@ -37,9 +37,11 @@ func stroke_kind(index: int, reveal := false) -> String:
 	var domains: Array = analysis.get("domains", [])
 	if kind in [Board.SOLID, P.DASH] and not domains.is_empty():
 		var choices: Array = domains[index]
-		if choices.size() == 1 and (Notation.strand_count(choices[0], board) > 1
-				or (reveal and (choices[0] in P.COLORED_QUARKS or choices[0] in P.UP_TYPE_QUARKS))):
-			return choices[0]
+		if choices.size() == 1:
+			var specific: String = choices[0]
+			if Notation.strand_count(specific, board) > 1 or (reveal and (
+					not P.quark_color(specific).is_empty() or P.quark_flavor(specific) in P.UP_TYPE_QUARKS)):
+				return specific
 	return kind
 
 

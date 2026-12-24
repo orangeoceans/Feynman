@@ -3,12 +3,14 @@ extends RefCounted
 
 const Paper := preload("res://src/game/paper.gd")
 const Path := preload("res://src/game/stroke_path.gd")
+const P := preload("res://src/game/particles.gd")
 const FORMAT := "feynman-levels"
 const VERSION := 1
 const MAX_SIZE := 1048576
 const MAX_LEVELS := 128
 const KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "curl", "nu_e", "nu_m",
-	"quark", "charm", "strange", "up", "down", "top", "bottom", "qr", "qg", "qb", "rg", "gr", "rb", "br", "gb", "bg"]
+	"quark", "charm", "strange", "up", "down", "top", "bottom", "qr", "qg", "qb", "rg", "gr", "rb", "br", "gb", "bg",
+	"tau", "nu_t"] + P.FLAVORED_COLORS
 const ROLES := ["junction", "terminal", "port"]
 const FLAGS := ["directed", "reject_mismatch", "color", "bundles", "hold_incomplete",
 	"free_four_way", "optional", "parallel_lines", "w_charge"]
@@ -21,6 +23,7 @@ const RETIRED_STRONG := ["s-bridge", "s-fork", "s-four", "s-capacities", "s-rail
 	"s-p1", "s-p2", "s-mixed", "s-branch", "s-p3"]
 const RETIRED_COLOR := ["c-swap", "c-choose", "c-p1", "c-pass", "c-tag", "c-retag",
 	"c-p2", "c-fork-example", "c-fork", "c-backward", "c-p3"]
+const RETIRED_FLAVOR := ["f-strands", "f-dots", "f-pilot", "f-p1", "f-p2", "f-p3", "f-bottom"]
 
 
 static func encode(levels: Array, indent := "", order: Variant = null) -> String:
@@ -112,6 +115,9 @@ static func _migrate_retired(pack: Dictionary, index: Dictionary) -> void:
 	if index.has("c-diamond"):
 		for id: String in RETIRED_COLOR:
 			retired[id] = 4
+	if index.has("f-maze"):
+		for id: String in RETIRED_FLAVOR:
+			retired[id] = 5
 	var replacements := {}
 	for board in pack.levels:
 		if board is Dictionary and retired.has(board.get("id")) and board.get("chapter") == retired[board.id]:

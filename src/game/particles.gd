@@ -8,6 +8,10 @@ const Z := "z"
 const CURL := "curl"
 const NU_E := "nu_e"
 const NU_M := "nu_m"
+const NU_T := "nu_t"
+const TAU := "tau"
+const CHARGED_LEPTONS := [B.CIRCLE, B.TRIANGLE, TAU]
+const NEUTRINO_FLAVORS := [NU_E, NU_M, NU_T]
 const QUARK := "quark"
 const CHARM := "charm"
 const STRANGE := "strange"
@@ -20,9 +24,12 @@ const DOWN_TYPE_QUARKS := [DOWN, STRANGE, BOTTOM]
 const HUES := ["r", "g", "b"]
 const COLORS := {"r": Color("#ff7777"), "g": Color("#b1e45d"), "b": Color("#7493ff")}
 const COLORED_QUARKS := ["qr", "qg", "qb"]
+const FLAVORED_COLORS := ["up:r", "up:g", "up:b", "down:r", "down:g", "down:b",
+	"charm:r", "charm:g", "charm:b", "strange:r", "strange:g", "strange:b",
+	"top:r", "top:g", "top:b", "bottom:r", "bottom:g", "bottom:b"]
 const COLOR_CURLS := ["rg", "gr", "rb", "br", "gb", "bg"]
 const MASS_MEV := {
-	B.CIRCLE: 0.511, B.SOLID: 0.511, B.TRIANGLE: 105.7, UP: 2.2,
+	B.CIRCLE: 0.511, B.SOLID: 0.511, B.TRIANGLE: 105.7, TAU: 1776.86, UP: 2.2,
 	QUARK: 2.2, DOWN: 4.7, STRANGE: 93.0, CHARM: 1270.0, BOTTOM: 4180.0, TOP: 172760.0,
 	W: 80370.0, Z: 91190.0,
 }
@@ -31,15 +38,15 @@ const MASS_MEV := {
 static func rest_mass(kind: String) -> float:
 	# Generic and colored quarks use the same light-quark stand-in. Neutrino masses
 	# are negligible at this scale and are not assigned by flavor in the replay.
-	return MASS_MEV.get(QUARK if kind in COLORED_QUARKS else kind, 0.0)
+	return MASS_MEV.get(quark_flavor(kind), 0.0)
 
 
 static func neutrino(kind: String) -> bool:
-	return kind in [DASH, NU_E, NU_M]
+	return kind == DASH or kind in NEUTRINO_FLAVORS
 
 
 static func matter(kind: String) -> bool:
-	return kind in [B.SOLID, B.CIRCLE, B.TRIANGLE] or neutrino(kind) or quark(kind)
+	return kind == B.SOLID or kind in CHARGED_LEPTONS or neutrino(kind) or quark(kind)
 
 
 static func electrically_charged(kind: String) -> bool:
@@ -47,25 +54,35 @@ static func electrically_charged(kind: String) -> bool:
 
 
 static func upper_doublet_member(kind: String) -> bool:
-	return neutrino(kind) or kind in UP_TYPE_QUARKS
+	return neutrino(kind) or quark_flavor(kind) in UP_TYPE_QUARKS
 
 
 static func quark(kind: String) -> bool:
-	return kind == QUARK or kind in UP_TYPE_QUARKS or kind in DOWN_TYPE_QUARKS or kind in COLORED_QUARKS
+	var flavor := quark_flavor(kind)
+	return flavor == QUARK or flavor in UP_TYPE_QUARKS or flavor in DOWN_TYPE_QUARKS
+
+
+static func quark_flavor(kind: String) -> String:
+	if kind in COLORED_QUARKS:
+		return QUARK
+	return kind.get_slice(":", 0) if kind in FLAVORED_COLORS else kind
+
+
+static func quark_color(kind: String) -> String:
+	if kind in COLORED_QUARKS:
+		return kind[1]
+	return kind.get_slice(":", 1) if kind in FLAVORED_COLORS else ""
 
 
 static func gluon(kind: String) -> bool:
 	return kind == CURL or kind in COLOR_CURLS
 
 
-static func muon_family(kind: String) -> bool:
-	return kind in [B.TRIANGLE, NU_M]
-
-
 static func generation(kind: String) -> int:
+	kind = quark_flavor(kind)
 	if kind in [CHARM, STRANGE, B.TRIANGLE, NU_M]:
 		return 2
-	return 3 if kind in [TOP, BOTTOM] else 1
+	return 3 if kind in [TOP, BOTTOM, TAU, NU_T] else 1
 
 
 static func shape(kind: String) -> String:
@@ -113,17 +130,17 @@ static func signatures(board: Dictionary) -> Array:
 		if CURL in board.forces and quark(kind):
 			result.append(pair(kind, directed) + [CURL])
 	if W in board.forces:
-		var transitions := [[B.CIRCLE, NU_E], [B.TRIANGLE, NU_M]]
-		for up: String in UP_TYPE_QUARKS:
-			for down: String in DOWN_TYPE_QUARKS:
-				transitions.append([up, down])
-		for transition: Array in transitions:
-			if transition[0] in board.species and transition[1] in board.species:
-				var drops_charge := quark(transition[0])
-				result.append([leg(transition[0], false, directed), leg(transition[1], true, directed),
+		for first: String in board.species:
+			for second: String in board.species:
+				var lepton := first in CHARGED_LEPTONS and second in NEUTRINO_FLAVORS
+				var drops_charge := quark_flavor(first) in UP_TYPE_QUARKS \
+					and quark_flavor(second) in DOWN_TYPE_QUARKS and quark_color(first) == quark_color(second)
+				if not lepton and not drops_charge:
+					continue
+				result.append([leg(first, false, directed), leg(second, true, directed),
 					absorb_w_minus if drops_charge else emit_w_minus])
 				if directed:
-					result.append([leg(transition[1], false, true), leg(transition[0], true, true),
+					result.append([leg(second, false, true), leg(first, true, true),
 						emit_w_minus if drops_charge else absorb_w_minus])
 		if Z in board.forces:
 			result.append([emit_w_minus, absorb_w_minus, Z])
@@ -133,6 +150,11 @@ static func signatures(board: Dictionary) -> Array:
 	if board.get("color", false):
 		for tag: String in COLOR_CURLS:
 			result.append(["q" + tag[0] + "<", "q" + tag[1] + ">", tag])
+			for kind: String in board.species:
+				if kind in FLAVORED_COLORS and quark_color(kind) == tag[0]:
+					var out := quark_flavor(kind) + ":" + tag[1]
+					if out in board.species:
+						result.append([leg(kind, false, directed), leg(out, true, directed), tag])
 		result.append_array([["rg", "gb", "br"], ["rb", "bg", "gr"]])
 		# Four off-diagonal SU(3) gluons give a nonzero commutator pairing
 		# when their outgoing color-flow labels form two conjugate pairs.

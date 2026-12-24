@@ -1,8 +1,16 @@
 # Progression revision
 
-## Strong Force and Quark Color sketch rework
+## Strong Force and Gluons
 
-The 13 sketches replace the former Strong Force and Quark Color rosters, including their practice puzzles. Strong Force opens at Level 41 with three color-preserving photon diagrams. Color transfer, successive exchanges, radiation, a relay, and coupled loops follow. Quark Color opens at Level 49 with a three-gluon junction, then introduces a four-gluon junction, two curved propagators, quark-mediated fusion, and a diamond finale. Previously edited boards from either chapter import as custom drafts.
+Strong Force opens at Level 41 with three color-preserving photon diagrams and closes with Color Tree and Photon Ring. Gluons opens at Level 51 with a three-gluon junction, then introduces a four-gluon junction, two curved propagators, quark-mediated fusion, a diamond diagram, and Gluon Weave. Switchyard and Coupled Rings close the chapter by combining three- and four-gluon vertices. Previously edited boards from either chapter import as custom drafts.
+
+## Flavor
+
+Levels 59–66 follow the eight flavor sketches. The first two use photons to set up the generation marks. The next three introduce the tau-neutrino strands and W handoffs across generations. Two electroweak loops and a sparse ladder lead to the 4×4 Flavor Maze at level 67. The maze follows the same rules and accepts alternate legal routes.
+
+## Mixed Interactions
+
+Levels 68–77 combine the established rules. A W changes quark type while preserving its color. A gluon can change color while preserving exact flavor. The puzzles introduce these constraints on a pair of rails, then use them in radiation diagrams, circular loops, gluon junctions, a free-junction puzzle, and a 4×5 grid. The boards validate the diagram under the same local rules as the rest of the game.
 
 ## Earlier revisions
 
@@ -14,7 +22,7 @@ This revision keeps the earlier campaign IDs and save keys. It adds 13 boards an
 | Antiparticles and Crossing | `a-arrow` reuses the opening gap with arrows and gives the player one task, choosing the direction of the drag. `a-flip` adds a visible external photon leg, so an exchange alone leaves a particle unaccounted for. It accepts straight and crossed matter routes, and two emission sites. `a-diagonals` forces crossing through opposite arrow directions rather than a geometric rule or an early second particle family. `a-electron-pair` now leaves the lower matter leg open as well as the lower photon. |
 | Weak and Mixed Forces | The W radiation exercises precede the Z sequence. The new Z boards introduce a neutral-current vertex, exchanges between W and neutrino rails, and a photon vertex. A W loop and a neutrino loop lead into the retained radiation-choice board and the multi-loop finale. |
 | Strong Force | `s-capacities` contrasts a three-curl fork with a four-curl vertex. `s-rail` now starts with solid selected. `s-mixed` exposes both an electron and a quark attachment, so the player must reserve the quark site for the curl. `s-branch` keeps that scaffold and leaves a fork arm to complete. |
-| Quark Color | `c-tag` remains a conservation example. `c-retag` uses the same endpoint gesture but makes copying blue fail because the connecting gluon carries the color change. `c-fork-example` first shows which color curl leaves a completed vertex, then `c-fork` asks players to infer it at both ends. `c-backward` remains a synthesis. |
+| Gluons | `c-tag` remains a conservation example. `c-retag` uses the same endpoint gesture but makes copying blue fail because the connecting gluon carries the color change. `c-fork-example` first shows which color curl leaves a completed vertex, then `c-fork` asks players to infer it at both ends. `c-backward` remains a synthesis. |
 | Generation and Flavor | `f-strands` compares one and two dashed strands. `f-dots` contrasts dashed charm with solid strange at the same strand count. Both precede `f-pilot`, which starts with a same-count but wrong-flavor brush. `f-bottom` changes the target stub to bottom to show that W interactions can change quark generation. |
 
 ## First blind playtest
@@ -34,7 +42,7 @@ The 18 [Practice Puzzles](https://chatgpt.com/space/page_609af8667858819193a2f49
 | Antiparticles and Crossing | A-P1 through A-P3 after `a-electron-pair`. |
 | Weak and Mixed Forces | W-P1 after `w-charged-rails` and W-P3 after the scaffolded photon-radiation boards. |
 | Strong Force | S-P1 and S-P2 after `s-rail`, and S-P3 after `s-branch`. |
-| Quark Color | C-P1 after `c-choose`, C-P2 after `c-retag`, and C-P3 after `c-backward`. |
+| Gluons | C-P1 after `c-choose`, C-P2 after `c-retag`, and C-P3 after `c-backward`. |
 | Generation and Flavor | F-P1 through F-P3 after `f-pilot`, before the bottom-quark variation. |
 
 The automated input fixtures exercise each playable board in campaign order. They also cover alternate layouts and deliberate counterexamples, not what a new player will infer.
@@ -44,7 +52,7 @@ The automated input fixtures exercise each playable board in campaign order. The
 - **Opening.** Check now highlights unfinished player-created rings on `o-p3`, just as on the scaffolded loop. Crossed solutions remain legal.
 - **Weak.** `w-muon` leaves a muon continuation as well as the exchange open. `w-charged-rails` still prepares the neutral-bridge contrast. `w-radiate` asks for the missing W segment as well as the photon, while `w-p3` still accepts all three radiation sites.
 - **Strong.** A pip marks the spare slot on four-way rings. Flexible rings with three legal legs have a filled center even while the rest of the diagram is incomplete. All-three-way and mixed trees both clear.
-- **Color.** `c-p2` needs both the missing color tag and its gluon emission. `c-backward` needs the reversed green–blue gesture. The useful first tag contrast and started versus unstarted fork pair are unchanged.
+- **Gluons.** `c-p2` needs both the missing color tag and its gluon emission. `c-backward` needs the reversed green–blue gesture. The useful first tag contrast and started versus unstarted fork pair are unchanged.
 - **Flavor.** `f-p2` is optional rehearsal, indicated by a small ring below its level number. The finale requires both the bottom-quark leg and the W exchange. The first two flavor boards still teach strands and dots separately.
 
 ## Interaction review follow-up

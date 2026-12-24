@@ -30,7 +30,7 @@ const WASH := Color("#354150")
 const ACCENT := Color("#d3eaff")
 const INVALID_INK := Color("#ff695f")
 const SECTIONS := ["Electromagnetism", "Matter and antimatter", "Weak interactions",
-	"Strong interactions", "Color flow", "Quark flavor"]
+	"Strong interactions", "Gluons", "Flavor", "Mixed interactions"]
 
 
 static func chapter_name(text: Lettering, chapter: int) -> void:

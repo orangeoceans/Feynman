@@ -10,7 +10,7 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "assets/figure_notes"
-WIDTH, HEIGHT, COLUMNS = 1000, 160, 3
+WIDTH, HEIGHT, COLUMNS = 1000, 160, 4
 
 QED = r"-e\, A_\mu J_{\rm em}^{\mu}"
 CHARGED = r"-\frac{g}{\sqrt{2}}\bigl(W^+_\mu J_+^\mu+\mathrm{h.c.}\bigr)"
@@ -39,6 +39,10 @@ LAWS = {
     "mixed": r"\mathcal{L}_{\rm int}\supset " + QED
     + r"-g_s G^a_\mu\bar q\gamma^\mu T^a q",
     "quark_free": r"\mathcal{L}_{\rm free}=\sum_f\bar q_f(i\gamma^\mu\partial_\mu-m_f)q_f",
+    "qcd_weak": r"\mathcal{L}_{\rm int}\supset " + CHARGED
+    + r"-g_s G^a_\mu\bar q\gamma^\mu T^a q",
+    "qcd_ew": r"\mathcal{L}_{\rm int}\supset " + QED + CHARGED + NEUTRAL
+    + r"-g_s G^a_\mu\bar q\gamma^\mu T^a q",
     "flavor": r"\mathcal{L}_{\rm CC}=" + CHARGED
     + r",\quad J_+^\mu=\bar u_i\gamma^\mu P_L V_{ij}d_j+\bar\nu_\ell\gamma^\mu P_L\ell",
 }

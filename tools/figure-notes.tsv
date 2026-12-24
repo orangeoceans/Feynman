@@ -45,13 +45,15 @@ c-four-gluons | yang_mills | The gauge field also has a four-gluon vertex. Here 
 c-double-arc | yang_mills | Two gluon propagators can connect the same pair of four-gluon vertices. Each line must carry compatible color flow at both ends.
 c-fusion | qcd | The intermediate quark has the color required at both emission sites. The emitted gluons meet at a separate three-gluon vertex.
 c-diamond | qcd_qed | Four-gluon vertices connect the outer paths to a virtual quark loop. The photon exchanged inside that loop leaves the quark colors unchanged.
-f-strands | quark_free | Up and charm are different flavors with the same electric charge. The strand marks distinguish their generations in this drawing.
-f-dots | quark_free | Charm and strange belong to the second generation but have different charges and masses. Flavor is independent of color.
-f-pilot | flavor | A charged weak current can change quark flavor. The matrix $V_{ij}$ weights transitions between up- and down-type quarks.
-f-p1 | qcd | Gluon interactions act on color and leave quark flavor unchanged. Two quarks can share a flavor while having different colors.
-f-p2 | flavor | The ordinary up and down quarks participate in charged weak transitions. The associated lepton current also couples to the weak field.
-f-p3 | flavor | Quark mixing allows weak transitions between generations. The coupling strengths are not all equal.
-f-bottom | flavor | Weak currents can connect quarks from different generations. The quark flavors and the lepton transition are separate observations.
+f-lepton-pair | qed | An electron and positron can annihilate through a virtual photon and produce a muon pair when the collision has enough energy.
+f-lepton-rails | qed | Electron--muon scattering can exchange a virtual photon. The photon preserves each charged lepton's flavor.
+f-w-choice | charged | A W carries electric charge. It can couple a charged lepton to a neutrino at the same vertex.
+f-tau-neutrino | charged | The three-strand neutral line represents tau-neutrino flavor. The puzzle treats mixing as a free choice at W vertices.
+f-neutrino-handoff | charged | A neutrino connecting two charged weak currents can be detected in a different flavor after propagation.
+f-double-loop | ew | A W can connect a charged lepton with a neutrino. The Z preserves the flavor along the neutral leg.
+f-weak-triangle | ew_gauge | Gauge bosons interact with one another. The $WW\gamma$ and $WWZ$ vertices each balance the two charged W legs.
+f-weak-ladder | ew | W vertices link charged leptons to neutrinos. The Z exchanges along the neutral path preserve its flavor.
+f-maze | ew | Photons preserve charged-lepton flavor, and Z bosons can also couple to neutrinos. W exchange links the charged and neutral sectors.
 w-photon-vertex | ew_gauge | The photon couples to the charged W field. This vertex appears when a W radiates a photon as part of a larger process.
 w-z-first | neutral | An electron and a positron can couple to a Z at a neutral-current vertex.
 w-z-gauge-rails | wwz | Charged W bosons can exchange a photon and a Z. Both neutral gauge fields couple to a pair of W legs.
@@ -59,3 +61,18 @@ w-z-neutrino-rails | neutral | Two neutrinos can scatter by exchanging a virtual
 w-z-gauge-loop | wwz | Charged W bosons can circulate in a loop between two neutral currents. A photon can connect two points inside the loop.
 w-z-neutrino-loop | neutral | A Z can decay into a neutrino and antineutrino. A virtual Z exchanged between the legs contributes a loop correction.
 w-z-finale | ew | Photon and Z exchanges can connect several loops in one contribution to neutrino--electron scattering.
+c-weave | yang_mills | In this network of three-gluon vertices, each internal line carries a color and an anticolor between its ends. The gluons interact through the Yang--Mills field strength.
+s-color-tree | qcd | Five quark lines exchange color through a tree of gluons. A color change on one quark line constrains the flows available at the other vertices.
+s-photon-ring | qcd_qed | External gluons change the color carried around a virtual quark loop. At the two ends of the internal photon, the quark color is preserved.
+c-switchyard | yang_mills | Three-gluon and four-gluon interactions can appear in the same diagram. The cubic and quartic terms both come from the non-Abelian field strength.
+c-coupled-rings | yang_mills | Several virtual gluons can connect two loops. The color flow on each propagator participates in the interaction at both of its endpoints.
+m-charged-current | flavor | A W can change an up-type quark into a down-type quark while preserving its color. The other vertex couples to leptons.
+m-radiative-pair | ew_gauge | A charged W line can couple to a photon or a Z. Its charge flow continues through both neutral emissions.
+m-color-before-flavor | qcd_weak | The gluon changes the quark's color, and the W changes its flavor. Each vertex preserves the other label.
+m-crossed-currents | ew | A W changes the charged lepton into a neutrino. A Z can then scatter that neutrino without changing its flavor at the vertex.
+m-color-ring | qcd_weak | Two W interactions change quark flavor around a loop. Two gluon vertices complete the color flow.
+m-color-fork | qcd_weak | Three gluons can meet at a vertex. A separate W couples the quark line to a lepton current.
+m-four-gluon-relay | qcd_weak | Four gluons can meet at a vertex. Their color flows must balance even when a nearby W changes quark flavor.
+m-neutral-box | qcd_ew | A Z couples to a neutrino rail. A photon or a Z can couple to the charged rail on the other side of the quark loop.
+m-open-construction | qcd_weak | The point where a gluon changes color and the point where a W changes flavor are two distinct interactions.
+m-all-currents | qcd_ew | Across this diagram, photons and Z bosons preserve quark flavor and color. Ws change flavor and gluons carry color.

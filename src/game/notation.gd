@@ -21,8 +21,9 @@ static func stroke_ink(kind: String, board: Dictionary, ink: Color) -> Color:
 		return Color(EM_INK, ink.a)
 	if kind in [P.W, P.Z]:
 		return Color(WEAK_INK, ink.a)
-	if kind in P.COLORED_QUARKS:
-		return Color(P.COLORS[kind[1]], ink.a)
+	var hue := P.quark_color(kind)
+	if not hue.is_empty():
+		return Color(P.COLORS[hue], ink.a)
 	# On color boards, an unassigned quark must not look like an assigned red one.
 	if not board.get("color", false):
 		if P.quark(kind):
@@ -156,7 +157,7 @@ static func _same_marker_kind(a: String, b: String, reversed: bool,
 
 
 static func strand_count(kind: String, board: Dictionary) -> int:
-	return P.generation(kind) if P.muon_family(kind) or board.get("bundles", false) else 1
+	return 1 if P.quark(kind) and not board.get("bundles", false) else P.generation(kind)
 
 
 # Playback uses the same samples as the ink. Bundles follow one of the real strands.
@@ -231,7 +232,8 @@ static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: Strin
 		width := STROKE_WIDTH, amplitude := 8.0, phase := 0.0, packets: Array[Vector2] = []) -> void:
 	var lengths := _lengths(path)
 	var length := lengths[-1]
-	if length < 0.1:
+	# Fractional junction coordinates can leave a subpixel preview at drag start.
+	if length < 1.0:
 		return
 	var reach := minf(amplitude * 1.55, length * 0.23)
 	var weight := minf(width, reach * 0.68)
@@ -479,8 +481,9 @@ static func terminal(canvas: CanvasItem, at: Vector2, kind: String, ink: Color, 
 					_color_mark(canvas, at + Vector2(8 * i - 4, 0), hue, 2.75, tint)
 		P.QUARK:
 			_polygon(canvas, at, 3, QUARK_RADIUS, -PI * 0.5, stroke_ink(kind, board, ink))
-			if kind in P.COLORED_QUARKS:
-				_color_mark(canvas, at, kind[1], 4.5, Color(paper, ink.a))
+			var hue := P.quark_color(kind)
+			if not hue.is_empty():
+				_color_mark(canvas, at, hue, 4.5, Color(paper, ink.a))
 
 
 static func _color_mark(canvas: CanvasItem, at: Vector2, hue: String, radius: float, tint: Color) -> void:

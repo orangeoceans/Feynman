@@ -88,7 +88,7 @@
   const [x0, y0, x1, y1] = bounds;
   const starts = new Map(levels.map(level => [level.id, level]));
   const initial = [...starts.keys()];
-  const chapters = ["Opening", "Antiparticles", "Weak", "Strong", "Color", "Generations"];
+  const chapters = ["Opening", "Antiparticles", "Weak", "Strong", "Gluons", "Flavor", "Mixed Interactions"];
   const svg = q("[data-board]");
   const clone = value => JSON.parse(JSON.stringify(value));
   const pack = (levels, order) => ({format, version, levels, order});
@@ -345,16 +345,17 @@
   const num = n => Math.round(n*100)/100;
   const xy = (x,y) => `${num(x)},${num(y)}`;
   const hue = key => ({r:"#ff7777",g:"#b1e45d",b:"#7493ff"}[key]);
-  const taggedQuark = kind => /^q[rgb]$/.test(kind);
-  const upType = kind => ["up","charm","top"].includes(kind);
-  const flavoredQuark = kind => upType(kind) || ["down","strange","bottom"].includes(kind);
-  const quark = kind => taggedQuark(kind) || kind === "quark" || flavoredQuark(kind);
-  const neutrino = kind => ["dash","nu_e","nu_m"].includes(kind);
+  const quarkFlavor = kind => kind.split(":")[0];
+  const quarkColor = kind => /^q[rgb]$/.test(kind) ? kind[1] : kind.split(":")[1] || "";
+  const upType = kind => ["up","charm","top"].includes(quarkFlavor(kind));
+  const flavoredQuark = kind => upType(kind) || ["down","strange","bottom"].includes(quarkFlavor(kind));
+  const quark = kind => Boolean(quarkColor(kind)) || kind === "quark" || flavoredQuark(kind);
+  const neutrino = kind => ["dash","nu_e","nu_m","nu_t"].includes(kind);
   const em = "#ffd45c";
   function strokeInk(kind, fallback) {
     if (kind === "wave") return em;
     if (kind === "w" || kind === "z") return "#a783c6";
-    if (taggedQuark(kind)) return hue(kind[1]);
+    if (quarkColor(kind)) return hue(quarkColor(kind));
     if (board.color) return fallback;
     const types = kind === "solid" ? (board.species || []).filter(k => !neutrino(k)) : [kind];
     return types.length && types.every(quark) ? hue("r") : fallback;
@@ -450,9 +451,9 @@
           return point(j/(n*12),reach*Math.sin(ang));
         }).join(" ");
       };
-      const double = ["triangle","nu_m"].includes(k) || (board.bundles && ["charm","strange"].includes(k));
+      const double = ["triangle","nu_m"].includes(k) || (board.bundles && ["charm","strange"].includes(quarkFlavor(k)));
       const offsets = double ? [-2,2]
-        : board.bundles && ["top","bottom"].includes(k) ? [-3,0,3] : [0];
+        : (["tau","nu_t"].includes(k) || (board.bundles && ["top","bottom"].includes(quarkFlavor(k)))) ? [-3,0,3] : [0];
       const ink = strokeInk(k,c);
       marks += preview ? '<g data-draw-preview opacity=".72">' : '<g data-fixed-stroke>';
       const radius = Math.min(8,d*.3);
@@ -511,7 +512,7 @@
           const angle = n.kind === "wave" ? Math.PI/4 : -Math.PI/2;
           marks += polygon(sides,sides === 3 ? 9.5 : 7,angle,fill);
         } else marks += ball(6,fill,"none");
-        if (taggedQuark(n.kind)) marks += mark(n.kind[1],paper,2.7);
+        if (quarkColor(n.kind)) marks += mark(quarkColor(n.kind),paper,2.7);
         if (colorCurl) {
           for (const [i,letter] of [...n.kind].entries())
             marks += mark(letter,`color-mix(in srgb,${hue(letter)} 60%,${paper})`,1.7,(i*2-1)*2.6);

@@ -17,6 +17,7 @@ const FigureNote := preload("res://src/game/figure_note.gd")
 const OldAntimatter := preload("res://tests/retired_antimatter.gd")
 const OldStrongColor := preload("res://tests/retired_strong_color.gd")
 const OldWeak := preload("res://tests/retired_weak.gd")
+const OldFlavor := preload("res://tests/retired_flavor.gd")
 const OldOpening := preload("res://tests/retired_opening.gd")
 const OpeningAudit := preload("res://tests/opening_audit.gd")
 const StrokePath := preload("res://src/game/stroke_path.gd")
@@ -48,6 +49,8 @@ func _run() -> void:
 	_rules_and_undo()
 	_later_rules()
 	_strong_color_sketches()
+	_flavor_sketches()
+	_mixed_interactions()
 	_practice_levels()
 	_review_changes()
 	_interaction_review()
@@ -876,7 +879,7 @@ func _quark_bundle_continuations() -> void:
 
 
 func _direction_marks() -> void:
-	var board: Dictionary = Chapters.all().filter(func(level: Dictionary) -> bool: return level.id == "f-pilot")[0]
+	var board: Dictionary = OldFlavor.all()["f-pilot"]
 	var pilot := Diagram.new(board)
 	pilot.add("top", "toprp", P.STRANGE)
 	var kinds: Array = range(pilot.edges.size()).map(func(i: int) -> String: return pilot.stroke_kind(i, true))
@@ -1321,12 +1324,15 @@ func _playthrough() -> void:
 
 func _later_rules() -> void:
 	var boards := Chapters.all()
-	_expect(boards.size() == 60, "the revised campaign has 60 boards")
+	_expect(boards.size() == 77, "the campaign has 77 boards")
 	var by_id := {}
 	for board in boards:
 		by_id[board.id] = board
 	_expect(by_id.size() == boards.size(), "campaign IDs are unique")
 	var order: Array = by_id.keys()
+	_expect(order.slice(47, 51) == ["s-quark-loops", "s-color-tree", "s-photon-ring", "c-split"]
+		and order.slice(55, 59) == ["c-weave", "c-switchyard", "c-coupled-rings", "f-lepton-pair"],
+		"both challenge pairs finish their chapters")
 	_expect(order.slice(32, 40) == ["w-z-first", "w-z-gauge-rails", "w-z-neutrino-rails", "w-photon-vertex",
 		"w-z-gauge-loop", "w-z-neutrino-loop", "w-radiation-choice", "w-z-finale"],
 		"the sketches run in order and the retained Z puzzle sits just before the finale")
@@ -1398,10 +1404,11 @@ func _later_rules() -> void:
 	_expect(by_id["w-muon"].nodes.lowerl.kind == B.TRIANGLE and by_id["w-muon"].tools == [B.WAVE, B.SOLID],
 		"the muon is introduced by completing its rail as well as the bridge")
 
-	var pilot := Diagram.new(by_id["f-pilot"])
+	var pilot_board: Dictionary = OldFlavor.all()["f-pilot"]
+	var pilot := Diagram.new(pilot_board)
 	_expect(pilot.add("top", "toprp", P.BOTTOM) and not pilot.analysis.valid,
 		"the pilot checks outgoing flavor as well as charge category")
-	var mixed_generation: Dictionary = by_id["f-pilot"].duplicate(true)
+	var mixed_generation := pilot_board.duplicate(true)
 	mixed_generation.nodes.topr.kind = P.BOTTOM
 	for edge: Array in mixed_generation.fixed:
 		if edge[1] == "topr":
@@ -1409,6 +1416,23 @@ func _later_rules() -> void:
 	pilot = Diagram.new(mixed_generation)
 	_expect(pilot.add("top", "toprp", P.BOTTOM) and pilot.analysis.valid,
 		"the pilot's authored target does not impose a universal same-generation W rule")
+
+	mixed_generation.w_charge = true
+	mixed_generation.species.append(P.NU_E)
+	mixed_generation.nodes.bottomr.kind = P.NU_E
+	for edge: Array in mixed_generation.fixed:
+		if edge[1] == "bottomr":
+			edge[2] = P.NU_E
+	pilot = Diagram.new(mixed_generation)
+	_expect(pilot.add("top", "toprp", P.BOTTOM) and pilot.analysis.valid,
+		"one W can exchange charge between cross-generation quark and lepton transitions")
+	for i in mixed_generation.fixed.size():
+		var edge: Array = mixed_generation.fixed[i]
+		if edge[2] == P.W:
+			mixed_generation.fixed[i] = [edge[1], edge[0], P.W]
+	pilot = Diagram.new(mixed_generation)
+	_expect(pilot.add("top", "toprp", P.BOTTOM) and not pilot.analysis.valid,
+		"cross-generation transitions still require the correct W direction")
 
 
 func _strong_color_sketches() -> void:
@@ -1432,6 +1456,8 @@ func _strong_color_sketches() -> void:
 			_draw_moves(game, moves, touch)
 			_expect(game.draft.strokes.size() == moves.size() and game.draft.analysis.valid,
 				"%s accepts the sketch through %s input" % [board.id, "touch" if touch else "mouse"])
+			if not touch:
+				_strong_color_curves(game.draft)
 			if game.draft.analysis.valid:
 				game.draft.remove(moves.size() - 1)
 				_expect(not game.draft.analysis.valid, "%s still needs its last connection" % board.id)
@@ -1454,6 +1480,115 @@ func _strong_color_sketches() -> void:
 	var paired := Pack.decode(Pack.encode([OldStrongColor.flexible_fork(), OldStrongColor.color_tag()]), campaign)
 	_expect(paired.get("levels", {}).size() == 2 and paired.get("order", []).has("c-diamond"),
 		"retired Strong and Color edits survive as custom drafts beside the sketch campaign")
+
+
+func _strong_color_curves(draft) -> void:
+	var circles := {}
+	match draft.board.id:
+		"s-quark-loops":
+			circles = {"a": [Vector2(300, 223), 96.0], "b": [Vector2(820, 223), 96.0],
+				"c": [Vector2(560, 440), 94.0]}
+			_expect(draft.board.fixed == [["l", "al", "br"], ["low", "cb", "gb"], ["br", "r", "gr"]],
+				"all three external gluons start as straight strokes into their loop junctions")
+			var bend := StrokePath.authored(draft.board, "al", "at", "qb")
+			_expect(not is_zero_approx(bend) and is_equal_approx(bend, -StrokePath.authored(
+				draft.board, "at", "al", "qg")), "loop curvature follows the junction pair across colors and directions")
+		"s-photon-ring":
+			circles = {"": [Vector2(560, 350), 192.0]}
+		"c-double-arc":
+			circles = {"": [Vector2(560, 350), 180.0]}
+		"c-diamond":
+			circles = {"": [Vector2(560, 350), 96.0]}
+		"c-coupled-rings":
+			circles = {"l": [Vector2(326, 428), 130.0], "r": [Vector2(794, 272), 130.0]}
+		_:
+			return
+	var curved_edges := 0
+	for i in draft.edges.size():
+		var edge: Array = draft.edges[i]
+		if is_zero_approx(StrokePath.bend(edge)):
+			continue
+		if draft.board.id == "c-coupled-rings" and edge[0].left(1) != edge[1].left(1):
+			continue
+		curved_edges += 1
+		var circle: Array = circles.get(edge[0].left(1), circles.get(""))
+		var center: Vector2 = circle[0]
+		var path: PackedVector2Array = draft.centerlines[i]
+		_expect(path.size() > 2 and Array(path).all(func(point: Vector2) -> bool:
+			return absf(point.distance_to(center) - circle[1]) < 0.01),
+			"%s %s–%s stays on the shared circle" % [draft.board.id, edge[0], edge[1]])
+	_expect(curved_edges == {"s-quark-loops": 11, "s-photon-ring": 6, "c-double-arc": 2,
+		"c-diamond": 4, "c-coupled-rings": 8}[draft.board.id], "%s draws all loop arcs" % draft.board.id)
+
+
+func _flavor_sketches() -> void:
+	var campaign := Chapters.all()
+	var moves_by_id := Moves.solutions()
+	var game := Game.instantiate()
+	root.add_child(game)
+	for board: Dictionary in campaign:
+		if board.chapter != 5:
+			continue
+		var moves: Array = moves_by_id[board.id]
+		for touch: bool in [false, true]:
+			game._start(board)
+			_draw_moves(game, moves, touch)
+			_expect(game.draft.strokes.size() == moves.size() and game.draft.analysis.valid,
+				"%s clears through %s input" % [board.id, "touch" if touch else "mouse"])
+	game.free()
+
+	var old: Dictionary = OldFlavor.all()["f-pilot"]
+	var migrated := Pack.decode(Pack.encode([old]), campaign)
+	var draft_id := "draft-" + "f-pilot".sha256_text().left(16)
+	_expect(migrated.has("levels") and migrated.levels.has(draft_id) and migrated.levels[draft_id].fixed == old.fixed,
+		"old flavor edits survive as custom drafts")
+	var packed := Pack.decode(Pack.encode(campaign), campaign)
+	_expect(packed.has("levels") and packed.levels["f-maze"].tools.has(P.TAU)
+		and packed.levels["f-maze"].tools.has(P.NU_T), "the maze and both tau brushes round-trip")
+	_expect(Notation.strand_count(P.TAU, {}) == 3 and Notation.strand_count(P.NU_T, {}) == 3,
+		"tau and tau neutrino both use three strands")
+
+
+func _mixed_interactions() -> void:
+	var campaign := Chapters.all()
+	var moves_by_id := Moves.solutions()
+	var game := Game.instantiate()
+	root.add_child(game)
+	for board: Dictionary in campaign:
+		if board.chapter != 6:
+			continue
+		var moves: Array = moves_by_id[board.id]
+		for touch: bool in [false, true]:
+			game._start(board)
+			_draw_moves(game, moves, touch)
+			_expect(game.draft.strokes.size() == moves.size() and game.draft.analysis.valid,
+				"%s clears through %s input" % [board.id, "touch" if touch else "mouse"])
+			if game.draft.analysis.valid:
+				game.draft.remove(moves.size() - 1)
+				_expect(not game.draft.analysis.valid, "%s still needs its final connection" % board.id)
+	game.free()
+
+	var rules := {"species": ["up:r", "up:g", "down:r", "down:g"], "forces": [P.W, P.Z],
+		"color": true, "directed": true, "w_charge": true}
+	var signatures := P.signatures(rules)
+	_expect(["up:r<", "down:r>", "w>"] in signatures and ["up:r<", "down:g>", "w>"] not in signatures,
+		"the W changes quark type while preserving its color")
+	_expect(["up:r<", "up:g>", "rg"] in signatures and ["up:r<", "down:g>", "rg"] not in signatures,
+		"the gluon changes color while preserving exact quark flavor")
+	_expect(["up:r<", "up:r>", P.Z] in signatures and ["up:r<", "up:g>", P.Z] not in signatures
+		and ["up:r<", "down:r>", P.Z] not in signatures, "the Z preserves quark flavor and color")
+	_expect(Notation.dotted("charm:g", {}) and Notation.strand_count("charm:g", {"bundles": true}) == 2
+		and Notation.stroke_ink("charm:g", rules, Paper.INK) == P.COLORS.g,
+		"quark flavor and color are legible together")
+	var last: Dictionary = campaign.back()
+	var round_trip := Pack.decode(Pack.encode([last]), campaign)
+	_expect(round_trip.has("levels") and round_trip.levels[last.id] == last,
+		"flavored colors and the seventh chapter round-trip through the editor")
+	var box_board: Dictionary = campaign[campaign.size() - 3]
+	var box := Diagram.new(box_board)
+	for move: Array in moves_by_id[box_board.id]:
+		box.add(move[0], move[1], move[2] if move[2] != B.WAVE else P.Z)
+	_expect(box.analysis.valid, "a second Z is a legal alternative on the charged side of the neutral box")
 
 
 func _practice_levels() -> void:
@@ -1488,12 +1623,12 @@ func _practice_levels() -> void:
 	var tag := Diagram.new(OldStrongColor.color_tag())
 	_expect(tag.add("q", "g", "rg") and tag.add("anti", "b", "qg") and not tag.analysis.valid,
 		"the missing antiquark is not green like the branch exit")
-	var flavor := Diagram.new(boards["f-p2"])
+	var flavor := Diagram.new(OldFlavor.all()["f-p2"])
 	_expect(flavor.add("t", "trp", P.STRANGE) and not flavor.analysis.valid,
 		"the missing down quark is not a second-generation strange quark")
 	var pack := Pack.decode(Pack.encode(Chapters.all()), Chapters.all())
 	_expect(pack.has("levels") and pack.levels.size() == Chapters.all().size()
-		and pack.levels["f-p2"].tools.has(P.DOWN), "all practice boards round-trip through the editor")
+		and pack.levels["w-p1"].tools.has(P.W), "all practice boards round-trip through the editor")
 
 	var game = Game.instantiate()
 	root.add_child(game)
@@ -1510,6 +1645,7 @@ func _review_changes() -> void:
 	var boards := {}
 	for board: Dictionary in Chapters.all():
 		boards[board.id] = board
+	boards.merge(OldFlavor.all())
 	var comparison_board := OldWeak.neighbors()
 	var top_board: Dictionary = boards["f-bottom"].duplicate(true)
 	top_board.species.append(P.TOP)
@@ -1581,11 +1717,6 @@ func _review_changes() -> void:
 		"Check skips the companion and stays on the solved board")
 	game._submit()
 	_expect(game.level == index + 1, "the arrow advances after the companion finishes")
-	var optional: int = ids.find("f-p2")
-	for i in optional:
-		game.completed[i] = true
-	_expect(game._unlocked(optional) and game._unlocked(optional + 1),
-		"the flavor rehearsal is available but does not block the next required board")
 	game.free()
 
 
@@ -1749,6 +1880,7 @@ func _progression_contrasts() -> void:
 	for board: Dictionary in Chapters.all():
 		boards[board.id] = board
 	boards.merge(OldOpening.all())
+	boards.merge(OldFlavor.all())
 	for spec: Array in [
 		["o-electron", "j", "r", B.SOLID],
 		["o-solid", "left", "right", B.SOLID],
@@ -1902,14 +2034,14 @@ func _level_bar() -> void:
 	_click(Paper.NEXT_LEVELS.get_center(), false)
 	_click(Paper.step_rect(game.chapter_starts[1] % Paper.LEVELS_PER_PAGE).position + Vector2(2, 2), true)
 	_expect(game.level == game.chapter_starts[1], "tapping the corner of a level selects it")
-	for chapter in [1, 2, 3, 4, 5, 0]:
+	for chapter in [1, 2, 3, 4, 5, 6, 0]:
 		var index: int = game.chapter_starts[chapter]
 		while game.boards[index].get("optional", false):
 			index += 1
 		_select_level(game, index, chapter % 2 == 0)
 		_expect(game.level == index and not game.completed.has(true),
 			"the first required puzzle in chapter %d is available on a fresh launch" % (chapter + 1))
-		if chapter == 5:
+		if chapter == 6:
 			var last_board: int = game.boards.size() - 1
 			var last_page := last_board - last_board % Paper.LEVELS_PER_PAGE
 			for _page in range(game.level_page_start, last_page, Paper.LEVELS_PER_PAGE):

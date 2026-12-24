@@ -6,6 +6,8 @@ const P := preload("res://src/game/particles.gd")
 const Opening := preload("res://src/game/opening_levels.gd")
 const Antimatter := preload("res://src/game/antimatter_levels.gd")
 const Strong := preload("res://src/game/strong_levels.gd")
+const Mixed := preload("res://src/game/mixed_levels.gd")
+const Flavor := preload("res://src/game/flavor_levels.gd")
 const Practice := preload("res://src/game/practice_levels.gd")
 const E := B.CIRCLE
 const M := B.TRIANGLE
@@ -28,18 +30,22 @@ const IDS := [
 		"w-p1", "w-photon", "w-radiate", "w-p3", "w-z-first", "w-z-gauge-rails", "w-z-neutrino-rails",
 		"w-photon-vertex", "w-z-gauge-loop", "w-z-neutrino-loop", "w-radiation-choice", "w-z-finale"],
 	["s-photon-exchange", "s-three-photon-rails", "s-quark-annihilation", "s-color-transfer",
-		"s-color-cascade", "s-quark-radiation", "s-color-relay", "s-quark-loops"],
-	["c-split", "c-four-gluons", "c-double-arc", "c-fusion", "c-diamond"],
-	["f-strands", "f-dots", "f-pilot", "f-p1", "f-p2", "f-p3", "f-bottom"],
+		"s-color-cascade", "s-quark-radiation", "s-color-relay", "s-quark-loops", "s-color-tree", "s-photon-ring"],
+	["c-split", "c-four-gluons", "c-double-arc", "c-fusion", "c-diamond", "c-weave",
+		"c-switchyard", "c-coupled-rings"],
+	["f-lepton-pair", "f-lepton-rails", "f-w-choice", "f-tau-neutrino", "f-neutrino-handoff",
+		"f-double-loop", "f-weak-triangle", "f-weak-ladder", "f-maze"],
+	["m-charged-current", "m-radiative-pair", "m-color-before-flavor", "m-crossed-currents", "m-color-ring",
+		"m-color-fork", "m-four-gluon-relay", "m-neutral-box", "m-open-construction", "m-all-currents"],
 ]
 const OPTIONAL := [
-	"w-dashed", "f-p1", "f-p2",
+	"w-dashed",
 ]
 
 
 static func all() -> Array[Dictionary]:
 	var boards: Array[Dictionary] = []
-	var chapters := [Opening.all(), Antimatter.all(), weak(), Strong.strong(), Strong.color(), flavor()]
+	var chapters := [Opening.all(), Antimatter.all(), weak(), Strong.strong(), Strong.gluons(), Flavor.all(), Mixed.all()]
 	var practice := Practice.all()
 	for i in chapters.size():
 		var core := 0
@@ -157,31 +163,6 @@ static func _z_finale() -> Dictionary:
 	_end(board, "nr", 924, 402, N, "n_out", false)
 	_end(board, "er", 924, 530, E, "e_out", false)
 	board.fixed.append_array([["box_bl", "box_tr", F], ["e_m", "e_br", F], ["loop_bl", "loop_tr", Z]])
-	return board
-
-
-static func flavor() -> Array[Dictionary]:
-	var strands := _strand([P.UP, P.CHARM], P.CHARM, [P.UP, P.CHARM], true)
-	var flavors := _strand([P.CHARM, P.STRANGE], P.STRANGE, [P.CHARM, P.STRANGE], true)
-	strands.bundles = true
-	flavors.bundles = true
-	return [strands, flavors, pilot(), pilot(P.BOTTOM)]
-
-
-static func pilot(outgoing := P.STRANGE) -> Dictionary:
-	var species := [P.CHARM, P.UP, P.STRANGE, P.BOTTOM]
-	var finale := outgoing == P.BOTTOM
-	var tools := species + ([F, Z, W] if finale else [])
-	# Only W can account for both changing rails. The outgoing flavor is a separate choice.
-	var board := _board(tools, species + [M, V], [F, W, Z] if finale else [F, W], true)
-	board.bundles = true
-	board.brush = P.CHARM if outgoing == P.STRANGE else P.STRANGE
-	_joints(board, {"top": [560, 238]})
-	_end(board, "topl", 164, 238, P.CHARM, "top", true)
-	_end(board, "topr", 956, 238, outgoing, "", false)
-	_rail(board, "bottom", 460, M, V)
-	if not finale:
-		_edge(board, "top", "bottom", W)
 	return board
 
 

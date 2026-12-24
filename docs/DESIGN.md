@@ -2,7 +2,7 @@
 
 A minimalist drawing puzzle. The board shows what enters and leaves. The player invents a diagram connecting the endpoints. The diagrams are based on particle interactions, but players learn the rules by drawing, comparing outcomes, and revisiting completed boards.
 
-[Opening](mockups/01-Opening.png) · [Antiparticles and crossing](mockups/02-Antiparticles.png) · [Weak and mixed forces](mockups/03-Weak.png) · [Strong force](mockups/04-Strong.png) · [Quark color](mockups/05-Quark-Color.png) · [Generation and quark flavor](mockups/06-Generation-and-Flavor.png)
+[Opening](mockups/01-Opening.png) · [Antiparticles and crossing](mockups/02-Antiparticles.png) · [Weak and mixed forces](mockups/03-Weak.png) · [Strong force](mockups/04-Strong.png) · [Gluons](mockups/05-Quark-Color.png) · [Generation and quark flavor](mockups/06-Generation-and-Flavor.png)
 
 [Practice Puzzles](https://chatgpt.com/space/page_609af8667858819193a2f49a03996996) defines 18 reinforcement boards now included in the campaign.
 
@@ -90,7 +90,7 @@ Introduce arrows after the arrowless opening. A photon junction needs one solid 
 
 # Weak and Mixed Forces
 
-The first board introduces muons after the antiparticle chapter. A triangle rail shares a familiar photon with a circle rail. Muons and their neutrinos use two parallel strands from their first appearance. A notch in a circle or triangle and dashes distinguish neutrinos. The black zigzag represents a charged W connector. It joins a charged line and its same-family notched counterpart. A black stepped wave represents a neutral Z bridge. Teach each from a board with one junction or part of the connector already drawn. Do not display a legend on the board.
+The first board introduces muons after the antiparticle chapter. A triangle rail shares a familiar photon with a circle rail. Muons and their neutrinos use two parallel strands from their first appearance. A notch in a circle or triangle and dashes distinguish neutrinos. The black zigzag represents a charged W connector. For puzzle validation, any charged lepton can pair with any neutrino at a W vertex. A black stepped wave represents a neutral Z bridge. Teach each from a board with one junction or part of the connector already drawn. Do not display a legend on the board.
 
 | Board | Starting board and intended discovery |
 | --- | --- |
@@ -115,7 +115,7 @@ Hexagons mark red quark lines. A diamond marks the black gluon curl. The new beh
 | 5. Wave and curl | Give a photon bridge from a circle pair to a hexagon pair and one extra diamond terminal. Attach a curl to a solid hexagon line. The mockup shows one valid placement. |
 | 6. One attachment, two exits | Give the same photon bridge, two diamond ends and one available junction on the hexagon line. Run a single curl to a branch that reaches both diamonds. |
 
-# Quark Color
+# Gluons
 
 Start with the same black curls from the strong-force boards. Treat red, green, and blue as charge tags, not visual identities for different quark flavors. Keep geometric color marks on the ports or next to the colored segments where a color-independent cue is needed. The working examples use distinct-color pairs, not a full simulator of the gluon state space.
 

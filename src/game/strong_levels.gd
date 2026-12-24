@@ -1,8 +1,9 @@
 extends RefCounted
-## Strong Force and Quark Color, in sketch order.
+## Strong Force and Gluons.
 
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
+const Path := preload("res://src/game/stroke_path.gd")
 const F := B.WAVE
 const RED := "qr"
 const GREEN := "qg"
@@ -14,11 +15,12 @@ const GB := "gb"
 
 static func strong() -> Array[Dictionary]:
 	return [_exchange(), _three_rails(), _annihilation(), _transfer(), _cascade(),
-		_radiation(), _relay(), _loops()]
+		_radiation(), _relay(), _loops(), _color_tree(), _photon_ring()]
 
 
-static func color() -> Array[Dictionary]:
-	return [_split(), _four_gluons(), _double_arc(), _fusion(), _diamond()]
+static func gluons() -> Array[Dictionary]:
+	return [_split(), _four_gluons(), _double_arc(), _fusion(), _diamond(), _gluon_weave(),
+		_switchyard(), _coupled_rings()]
 
 
 static func _exchange() -> Dictionary:
@@ -57,62 +59,79 @@ static func _transfer() -> Dictionary:
 
 
 static func _cascade() -> Dictionary:
-	var board := _board([RG, RB, GB], {"t": [388, 184], "ml": [388, 350], "mr": [732, 350], "b": [732, 516]})
-	_end(board, "tl", 144, 184, RED, "t", true)
-	_end(board, "tr", 976, 184, GREEN, "t")
+	var board := _board([RG, RB, GB], {"t": [388, 142], "ml": [388, 350], "mr": [732, 350], "b": [732, 558]})
+	_end(board, "tl", 144, 142, RED, "t", true)
+	_end(board, "tr", 976, 142, GREEN, "t")
 	_end(board, "mlt", 144, 350, GREEN, "ml", true)
 	_end(board, "mrt", 976, 350, BLUE, "mr")
-	_end(board, "bl", 144, 516, BLUE, "b", true)
-	_end(board, "br", 976, 516, RED, "b")
+	_end(board, "bl", 144, 558, BLUE, "b", true)
+	_end(board, "br", 976, 558, RED, "b")
 	board.fixed.append(["ml", "mr", RED])
 	return board
 
 
 static func _radiation() -> Dictionary:
-	var board := _board([F, GREEN, RED, BLUE, RG], {"a": [336, 350], "b": [644, 350], "c": [779, 455]})
+	var board := _board([F, GREEN, RED, BLUE, RG], {"a": [336, 350], "b": [590, 350], "c": [728, 438]})
 	_end(board, "tl", 147, 193, BLUE, "a", true)
 	_end(board, "bl", 147, 507, BLUE, "a")
 	_end(board, "tr", 968, 190, GREEN, "", true)
 	_end(board, "qr", 968, 380, RED, "")
-	B.node(board, "gp", 849, 478, B.PORT)
-	_end(board, "g", 968, 547, "gr", "gp")
+	B.node(board, "gp", 859.5, 495, B.PORT)
+	_end(board, "g", 991, 552, "gr", "gp")
 	return board
 
 
 static func _relay() -> Dictionary:
 	var board := _board([F, RED, GREEN, BLUE, RG, RB, GB], {
-		"lt": [300, 170], "lu": [300, 280], "ld": [300, 420], "lb": [300, 530],
+		"lt": [254, 132], "lu": [384, 266], "ld": [384, 434], "lb": [254, 568],
 		"a": [450, 350], "b": [670, 350],
-		"rt": [820, 170], "ru": [820, 280], "rd": [820, 420], "rb": [820, 530],
+		"rt": [866, 132], "ru": [736, 266], "rd": [736, 434], "rb": [866, 568],
 	})
-	for spec: Array in [["lt", 170, RED, true], ["lu", 280, GREEN, true],
-			["ld", 420, GREEN, false], ["lb", 530, RED, false]]:
-		_end(board, spec[0] + "e", 140, spec[1], spec[2], spec[0], spec[3])
-	for spec: Array in [["rt", 170, BLUE, false], ["ru", 280, GREEN, false],
-			["rd", 420, GREEN, true], ["rb", 530, BLUE, true]]:
-		_end(board, spec[0] + "e", 980, spec[1], spec[2], spec[0], spec[3])
+	for spec: Array in [["lt", RED, true], ["lu", GREEN, true], ["ld", GREEN, false], ["lb", RED, false]]:
+		_end(board, spec[0] + "e", 140, board.nodes[spec[0]].at.y, spec[1], spec[0], spec[2])
+	for spec: Array in [["rt", BLUE, false], ["ru", GREEN, false], ["rd", GREEN, true], ["rb", BLUE, true]]:
+		_end(board, spec[0] + "e", 980, board.nodes[spec[0]].at.y, spec[1], spec[0], spec[2])
 	return board
 
 
 static func _loops() -> Dictionary:
-	var board := _board([F, RED, GREEN, BLUE, RG, RB, GB], {
-		"al": [235, 285], "at": [335, 175], "ab": [335, 395], "ar": [435, 285],
-		"cl": [516, 305], "cb": [568, 444], "cr": [620, 305],
-		"bl": [701, 285], "bt": [801, 175], "bb": [801, 395], "br": [901, 285],
+	var board := _board([F, RED, GREEN, BLUE, RG, RB, GB], {})
+	_round_loop(board, Vector2(300, 223), 96.0, PI, ["al", "at", "ar", "ab"])
+	_round_loop(board, Vector2(560, 440), 94.0, deg_to_rad(220.0), ["cl", "cb", "cr"], false)
+	_round_loop(board, Vector2(820, 223), 96.0, PI, ["bl", "bt", "br", "bb"])
+	_end(board, "l", 106, 450, "br", "al", true)
+	_end(board, "low", 350, 568, GB, "cb", true)
+	_end(board, "r", 1014, 450, "gr", "br")
+	return board
+
+
+static func _color_tree() -> Dictionary:
+	var board := _board([RED, GREEN, BLUE, RG, RB, GB], {
+		"lu": [257, 207], "ld": [257, 493], "top": [560, 154], "ru": [863, 207], "rd": [863, 493],
+		"left": [360, 350], "hub": [560, 350], "right": [760, 350],
 	})
-	B.node(board, "lp", 180, 325, B.PORT)
-	B.node(board, "bp", 415, 514, B.PORT)
-	B.node(board, "rp", 944, 255, B.PORT)
-	_end(board, "l", 116, 365, "br", "lp", true)
-	_end(board, "low", 116, 514, GB, "bp", true)
-	_end(board, "r", 1004, 222, "gr", "rp")
-	board.bends = [
-		["al", "at", BLUE, 18.0], ["at", "ar", BLUE, 18.0],
-		["ar", "ab", RED, 18.0], ["ab", "al", RED, 18.0],
-		["cl", "cb", BLUE, -15.0], ["cb", "cr", GREEN, -15.0], ["cr", "cl", RED, -21.0],
-		["bl", "bt", GREEN, 18.0], ["bt", "br", GREEN, 18.0],
-		["br", "bb", RED, 18.0], ["bb", "bl", RED, 18.0],
-	]
+	_end(board, "lu_in", 107, 223, RED, "lu", true)
+	B.node(board, "lu_out", 367, 135, B.TERMINAL, P.QUARK)
+	_end(board, "ld_in", 107, 477, GREEN, "ld", true)
+	B.node(board, "ld_out", 367, 565, B.TERMINAL, P.QUARK)
+	_end(board, "top_in", 454, 135, BLUE, "top", true)
+	B.node(board, "top_out", 666, 135, B.TERMINAL, P.QUARK)
+	_end(board, "ru_in", 1013, 223, BLUE, "ru", true)
+	B.node(board, "ru_out", 753, 135, B.TERMINAL, P.QUARK)
+	_end(board, "rd_in", 1013, 477, GREEN, "rd", true)
+	B.node(board, "rd_out", 753, 565, B.TERMINAL, P.QUARK)
+	return board
+
+
+static func _photon_ring() -> Dictionary:
+	# Green-blue exchange cannot change the red arc, so a photon is still necessary.
+	var board := _board([F, RED, GREEN, BLUE, GB], {})
+	_round_loop(board, Vector2(560, 350), 192.0, -PI * 0.5, ["t", "ur", "dr", "b", "dl", "ul"])
+	_end(board, "tl", 107, 177, "gr", "ul")
+	_end(board, "tr", 1013, 177, RG, "ur")
+	B.node(board, "bl", 107, 523, B.TERMINAL, P.CURL)
+	B.node(board, "br", 1013, 523, B.TERMINAL, P.CURL)
+	board.fixed.append(["t", "ur", RED, Path.authored(board, "t", "ur", RED)])
 	return board
 
 
@@ -135,11 +154,12 @@ static func _four_gluons() -> Dictionary:
 
 
 static func _double_arc() -> Dictionary:
-	var board := _board([RG, RB, GB], {"a": [396, 350], "b": [724, 350]})
+	var radius := 180.0
+	var board := _board([RG, RB, GB], {"a": [560 - radius, 350], "b": [560 + radius, 350]})
 	board.nodes.a.capacity = 4
 	board.nodes.b.capacity = 4
 	board.parallel_lines = true
-	board.fixed = [["a", "b", RG, 105.0], ["a", "b", GB, -105.0]]
+	board.fixed = [["a", "b", RG, radius], ["a", "b", GB, -radius]]
 	B.node(board, "tl", 155, 174, B.TERMINAL, P.CURL)
 	B.node(board, "bl", 155, 526, B.TERMINAL, P.CURL)
 	B.node(board, "tr", 965, 174, B.TERMINAL, P.CURL)
@@ -148,30 +168,91 @@ static func _double_arc() -> Dictionary:
 
 
 static func _fusion() -> Dictionary:
-	var board := _board([RED, GREEN, BLUE, RG, RB, GB], {"t": [366, 220], "b": [366, 480], "a": [725, 350]})
-	_end(board, "tl", 144, 220, GREEN, "t")
-	_end(board, "bl", 144, 480, BLUE, "b", true)
-	B.node(board, "p", 847, 350, B.PORT)
-	_end(board, "r", 976, 350, "bg", "p")
+	var board := _board([RED, GREEN, BLUE, RG, RB, GB], {"t": [333, 201], "b": [333, 499], "a": [700, 350]})
+	_end(board, "tl", 144, 201, GREEN, "t")
+	_end(board, "bl", 144, 499, BLUE, "b", true)
+	B.node(board, "p", 850, 350, B.PORT)
+	_end(board, "r", 1000, 350, "bg", "p")
 	return board
 
 
 static func _diamond() -> Dictionary:
 	var board := _board([RED, GREEN, BLUE, RG, RB, GB], {
-		"t": [560, 153], "b": [560, 547], "l": [293, 350], "r": [827, 350],
-		"ql": [423, 350], "qr": [697, 350], "qt": [560, 265], "qb": [560, 435],
+		"t": [560, 138], "b": [560, 562], "l": [284, 350], "r": [836, 350],
 	})
+	_round_loop(board, Vector2(560, 350), 96.0, PI, ["ql", "qt", "qr", "qb"])
 	for dot: String in ["t", "b", "l", "r"]:
 		board.nodes[dot].capacity = 4
 	board.fixed = [["l", "ql", "br"], ["r", "qr", RB], ["qt", "qb", F]]
-	board.bends = [
-		["ql", "qt", BLUE, 14.0], ["qt", "qr", BLUE, 14.0],
-		["qr", "qb", RED, 14.0], ["qb", "ql", RED, 14.0],
-	]
-	for spec: Array in [["tl", 132, 153], ["tr", 988, 153], ["bl", 132, 547], ["br", 988, 547],
-			["ml", 132, 350], ["mr", 988, 350]]:
+	for spec: Array in [["tl", 104, 138], ["tr", 1016, 138], ["bl", 104, 562], ["br", 1016, 562],
+			["ml", 104, 350], ["mr", 1016, 350]]:
 		B.node(board, spec[0], spec[1], spec[2], B.TERMINAL, P.CURL)
 	return board
+
+
+static func _gluon_weave() -> Dictionary:
+	var board := _board([RG, RB, GB], {})
+	board.species = []
+	board.forces = []
+	var rows := ["a", "b", "c", "d"]
+	var heights := [136, 278, 422, 564]
+	for row in rows.size():
+		for column in 5:
+			B.node(board, rows[row] + str(column + 1), 240 + 160 * column, heights[row], B.JUNCTION)
+	_end(board, "tl", 104, 208, RG, "a1")
+	_end(board, "tr", 1016, 208, GB, "a5")
+	_end(board, "bl", 104, 492, "gr", "d1")
+	_end(board, "br", 1016, 492, "bg", "d5")
+	board.fixed.append_array([["a3", "b3", "br"], ["b2", "c2", GB], ["c5", "c4", RG]])
+	return board
+
+
+static func _switchyard() -> Dictionary:
+	var board := _board([RG, RB, GB], {
+		"tl": [320, 144], "t": [560, 144], "tr": [800, 144],
+		"l": [320, 350], "hub": [560, 350], "r": [800, 350],
+		"bl": [320, 556], "b": [560, 556], "br": [800, 556],
+	})
+	for id: String in ["l", "hub", "r"]:
+		board.nodes[id].capacity = 4
+	_end(board, "lt", 105, 203, GB, "tl")
+	_end(board, "rt", 1015, 203, "br", "tr")
+	B.node(board, "midl", 105, 350, B.TERMINAL, P.CURL)
+	B.node(board, "midr", 1015, 350, B.TERMINAL, P.CURL)
+	_end(board, "lb", 105, 497, GB, "bl")
+	_end(board, "rb", 1015, 497, RG, "br")
+	return board
+
+
+static func _coupled_rings() -> Dictionary:
+	var board := _board([RG, RB, GB], {})
+	# Align the four-gluon junctions at y = 350 and bow the other two links away from them.
+	var start := Vector2(-78, -104).angle()
+	_round_loop(board, Vector2(326, 428), 130.0, start, ["lt", "lu", "ld", "lb"], true, board.tools)
+	_round_loop(board, Vector2(794, 272), 130.0, start, ["ru", "rt", "rb", "rd"], true, board.tools)
+	board.nodes.lu.capacity = 4
+	board.nodes.rd.capacity = 4
+	_end(board, "atl", 104, 143, "bg", "lt")
+	_end(board, "abl", 104, 557, GB, "lb")
+	_end(board, "atr", 1016, 143, "gr", "rt")
+	_end(board, "abr", 1016, 557, RG, "rb")
+	for kind: String in board.tools:
+		board.bends.append(["lu", "ru", kind, 65.0])
+		board.bends.append(["ld", "rd", kind, -65.0])
+	return board
+
+
+static func _round_loop(board: Dictionary, center: Vector2, radius: float, start: float,
+		junctions: Array[String], clockwise := true, kinds: Array = P.COLORED_QUARKS) -> void:
+	var step := (TAU if clockwise else -TAU) / junctions.size()
+	var bend := signf(step) * radius * (1.0 - cos(step * 0.5))
+	var bends: Array = board.get_or_add("bends", [])
+	for i in junctions.size():
+		var at := center + Vector2.from_angle(start + i * step) * radius
+		B.node(board, junctions[i], at.x, at.y, B.JUNCTION)
+		var next := junctions[(i + 1) % junctions.size()]
+		for kind: String in kinds:
+			bends.append([junctions[i], next, kind, bend])
 
 
 static func _board(tools: Array, junctions: Dictionary) -> Dictionary:
