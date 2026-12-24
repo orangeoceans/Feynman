@@ -61,7 +61,7 @@ static func solutions() -> Dictionary:
 		"w-radiation-choice": [["prp", "c", B.WAVE], ["zrp", "b", P.Z], ["a", "d"]],
 		"w-p1": [["t0", "b0", P.W]],
 		"w-p3": [["mlp", Vector2(390, 285)], ["@0", "mrp", P.DASH],
-			["@0", Vector2(578, 391), P.W], ["@2", "nrp", P.DASH],
+			["nrp", Vector2(578, 391), P.DASH], ["@0", "@2", P.W],
 			["@2", Vector2(733, 426), B.SOLID], ["@4", "erp"], ["@4", "php", B.WAVE]],
 		# Strong Force
 		"s-photon-exchange": [["t", "b"]],
@@ -131,7 +131,8 @@ static func solutions() -> Dictionary:
 			["c2", "d2", P.W], ["d3", "c3", P.W]],
 		# Mixed Interactions
 		"m-charged-current": [["q", "qr", "down:r"], ["q", "l", P.W]],
-		"m-radiative-pair": [["c", "z", P.W], ["c", "pt", B.WAVE], ["z", "zt", P.Z]],
+		"m-radiative-pair": [["c", "z", P.W], ["z", "l", P.W], ["c", "pt", B.WAVE],
+			["z", "n", P.Z], ["l", "v", P.NU_M]],
 		"m-color-before-flavor": [["a", "b", "up:g"], ["a", "l", "rg"], ["b", "r", P.W]],
 		"m-crossed-currents": [["l", "r", P.NU_T], ["a", "l", P.W], ["r", "b", P.Z]],
 		"m-color-ring": [["b", "c", "down:r"], ["c", "d", "down:g"], ["d", "a", "up:g"],

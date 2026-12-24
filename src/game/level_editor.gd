@@ -304,7 +304,7 @@ func _refresh() -> void:
 		if mode != SELECT:
 			break
 		var stroke: Array = board.fixed[i]
-		targets.add_item("%s → %s  ·  %s" % stroke)
+		targets.add_item("%s → %s  ·  %s" % stroke.slice(0, 3))
 		targets.set_item_metadata(targets.item_count - 1, i)
 		if i == edge:
 			item = targets.item_count - 1
@@ -428,10 +428,10 @@ func _connect_node(node: String) -> void:
 		message.text = "This board already has 128 fixed strokes."
 		return
 	var before := board.duplicate(true)
-	var stroke := [selected, node, kind]
+	var stroke := [node, selected, kind] if kind == P.W else [selected, node, kind]
 	var rise := canvas.route(selected, board.nodes[node].at, node, kind)
 	if not is_zero_approx(rise):
-		stroke.append(rise)
+		stroke.append(-rise if kind == P.W else rise)
 	board.fixed.append(stroke)
 	selected = ""
 	edge = board.fixed.size() - 1

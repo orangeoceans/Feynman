@@ -13,7 +13,7 @@ static func all() -> Array[Dictionary]:
 
 	var stub := B.make([F], F)
 	B.rail(stub, "j", 241, E)
-	B.node(stub, "p", 560, 494, B.PORT)
+	B.node(stub, "p", 560, 406, B.PORT)
 	_end(stub, "pt", 560, 546, F, "p")
 	stub.guide = ["j", "p"]
 

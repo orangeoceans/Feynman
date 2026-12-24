@@ -75,8 +75,8 @@ func _draw() -> void:
 				Path.bend(stroke), 0.0, PackedVector2Array(), arrows.clips.get(i, []))
 	Notation.draw_marks(self, arrows.marks)
 	if board.nodes.has(preview_from):
-		Notation.stroke(self, board.nodes[preview_from].at, preview_to, preview_kind,
-			Color(ACCENT, 0.68), board, 4.5, 8.0, route(preview_from, preview_to, snap, preview_kind))
+		Notation.gesture_stroke(self, board.nodes[preview_from].at, preview_to, preview_kind,
+			Color(ACCENT, 0.68), board, 4.5, route(preview_from, preview_to, snap, preview_kind))
 	for id: String in board.nodes:
 		var node: Dictionary = board.nodes[id]
 		var at: Vector2 = node.at

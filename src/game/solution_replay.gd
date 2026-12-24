@@ -483,7 +483,7 @@ func _through_rail(legs: Array, id: String, branch: Track) -> bool:
 
 
 func _stage_matter_loop(cycle: Array[Track], incident: Dictionary) -> void:
-	# A four-vertex matter box can stage pair creation and reunion on its two arms.
+	# A four-vertex matter box can stage a split and reunion between gauge legs.
 	# More complicated loops still use the network sketch.
 	if cycle.size() != 4 or not cycle.all(func(t: Track) -> bool: return P.matter(t.kind)):
 		return
@@ -497,7 +497,7 @@ func _stage_matter_loop(cycle: Array[Track], incident: Dictionary) -> void:
 	var entrance: String
 	for id: String in vertices:
 		var legs: Array = incident[id].filter(func(t: Track) -> bool: return t not in cycle)
-		if legs.size() != 1 or legs[0].kind != B.WAVE:
+		if legs.size() != 1 or P.matter(legs[0].kind):
 			return
 		if vertices[id] == 2:
 			feeder = legs[0]

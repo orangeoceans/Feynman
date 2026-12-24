@@ -42,17 +42,17 @@ static func _charged_current() -> Dictionary:
 
 
 static func _radiative_pair() -> Dictionary:
-	var board := _board([W, F, Z], [UR, DR, M, V], [F, W, Z],
-		{"q": [284, 365], "c": [457, 365], "z": [663, 365], "l": [836, 365]})
-	_end(board, "u", [127, 183], UR, "q", true)
-	_end(board, "d", [127, 540], DR, "q")
-	_end(board, "n", [993, 183], V, "l")
-	_end(board, "m", [993, 540], M, "l", true)
-	B.node(board, "pt", 457, 205, B.PORT)
-	B.node(board, "zt", 663, 505, B.PORT)
-	_end(board, "p", [457, 131], F, "pt")
-	_end(board, "zz", [663, 571], Z, "zt")
-	board.fixed.append_array([["q", "c", W], ["z", "l", W]])
+	var board := _board([W, F, Z, V], [UR, DR, M, V], [F, W, Z],
+		{"q": [270, 342], "c": [450, 342], "z": [660, 342], "l": [843, 342], "n": [660, 139]})
+	_end(board, "u", [113, 187], UR, "q", true)
+	_end(board, "d", [113, 519], DR, "q")
+	_end(board, "v", [1007, 224], V)
+	_end(board, "m", [1007, 519], M, "l", true)
+	_end(board, "nl", [342, 139], V, "n", true)
+	_end(board, "nr", [1007, 139], V, "n")
+	B.node(board, "pt", 450, 414, B.PORT)
+	_end(board, "p", [450, 570], F, "pt")
+	board.fixed.append(["q", "c", W])
 	return board
 
 
@@ -157,25 +157,27 @@ static func _open_construction() -> Dictionary:
 
 static func _maze() -> Dictionary:
 	var board := _board([UR, UG, DR, DB, RG, RB, W, Z], [UR, UG, UB, DR, DB, CR, CB, SB, M], [F, W, Z],
-		{"p": [390, 125], "q": [730, 125]})
+		{"p": [275, 125], "q": [862, 125]})
+	var bottom_y := 553
 	for row in 4:
 		var letter: String = ["a", "b", "c", "d"][row]
 		for col in 5:
-			B.node(board, letter + str(col + 1), 220 + 170 * col, 203 + 100 * row, B.JUNCTION)
+			# Leave a straight path under the center quark junction.
+			var y := bottom_y if row == 3 and col != 2 else 203 + 100 * row
+			B.node(board, letter + str(col + 1), 220 + 170 * col, y, B.JUNCTION)
 	board.nodes.b3.capacity = 4
 	board.nodes.c3.capacity = 4
 	for leg: Array in [
 		["al", [103, 203], CR, "a1", true], ["ar", [1017, 203], UB, "a5", false],
 		["bl", [103, 303], DR, "b1", true], ["br", [1017, 303], CB, "b5", true],
 		["cl", [103, 403], DR, "c1", false], ["cr", [1017, 403], DB, "c5", false],
-		["dl", [103, 503], SB, "d1", true], ["dr", [1017, 503], UR, "d5", false],
+		["dl", [103, bottom_y], SB, "d1", true], ["dr", [1017, bottom_y], UR, "d5", false],
 		["ml", [103, 125], M, "p", true], ["mr", [1017, 125], M, "q", false],
 	]:
 		_end(board, leg[0], leg[1], leg[2], leg[3], leg[4])
 	board.fixed.append_array([
 		["d1", "d2", UB], ["d2", "d3", UB], ["p", "q", M], ["a4", "q", F], ["c5", "d5", F],
 	])
-	board.bends = [["d2", "d4", Z, -59.0]]
 	return board
 
 

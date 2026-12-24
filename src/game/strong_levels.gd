@@ -76,7 +76,8 @@ static func _radiation() -> Dictionary:
 	_end(board, "bl", 147, 507, BLUE, "a")
 	_end(board, "tr", 968, 190, GREEN, "", true)
 	_end(board, "qr", 968, 380, RED, "")
-	B.node(board, "gp", 859.5, 495, B.PORT)
+	var tip: Vector2 = board.nodes.c.at.lerp(Vector2(991, 552), 0.36)
+	B.node(board, "gp", tip.x, tip.y, B.PORT)
 	_end(board, "g", 991, 552, "gr", "gp")
 	return board
 
@@ -171,7 +172,7 @@ static func _fusion() -> Dictionary:
 	var board := _board([RED, GREEN, BLUE, RG, RB, GB], {"t": [333, 201], "b": [333, 499], "a": [700, 350]})
 	_end(board, "tl", 144, 201, GREEN, "t")
 	_end(board, "bl", 144, 499, BLUE, "b", true)
-	B.node(board, "p", 850, 350, B.PORT)
+	B.node(board, "p", 814, 350, B.PORT)
 	_end(board, "r", 1000, 350, "bg", "p")
 	return board
 
@@ -195,14 +196,14 @@ static func _gluon_weave() -> Dictionary:
 	board.species = []
 	board.forces = []
 	var rows := ["a", "b", "c", "d"]
-	var heights := [136, 278, 422, 564]
+	var heights := [123, 273, 423, 573]
 	for row in rows.size():
 		for column in 5:
-			B.node(board, rows[row] + str(column + 1), 240 + 160 * column, heights[row], B.JUNCTION)
-	_end(board, "tl", 104, 208, RG, "a1")
-	_end(board, "tr", 1016, 208, GB, "a5")
-	_end(board, "bl", 104, 492, "gr", "d1")
-	_end(board, "br", 1016, 492, "bg", "d5")
+			B.node(board, rows[row] + str(column + 1), 232 + 164 * column, heights[row], B.JUNCTION)
+	_end(board, "tl", 95, 227, RG, "a1")
+	_end(board, "tr", 1025, 227, GB, "a5")
+	_end(board, "bl", 95, 469, "gr", "d1")
+	_end(board, "br", 1025, 469, "bg", "d5")
 	board.fixed.append_array([["a3", "b3", "br"], ["b2", "c2", GB], ["c5", "c4", RG]])
 	return board
 
@@ -228,13 +229,13 @@ static func _coupled_rings() -> Dictionary:
 	var board := _board([RG, RB, GB], {})
 	# Align the four-gluon junctions at y = 350 and bow the other two links away from them.
 	var start := Vector2(-78, -104).angle()
-	_round_loop(board, Vector2(326, 428), 130.0, start, ["lt", "lu", "ld", "lb"], true, board.tools)
-	_round_loop(board, Vector2(794, 272), 130.0, start, ["ru", "rt", "rb", "rd"], true, board.tools)
+	_round_loop(board, Vector2(346, 428), 130.0, start, ["lt", "lu", "ld", "lb"], true, board.tools)
+	_round_loop(board, Vector2(774, 272), 130.0, start, ["ru", "rt", "rb", "rd"], true, board.tools)
 	board.nodes.lu.capacity = 4
 	board.nodes.rd.capacity = 4
 	_end(board, "atl", 104, 143, "bg", "lt")
-	_end(board, "abl", 104, 557, GB, "lb")
-	_end(board, "atr", 1016, 143, "gr", "rt")
+	_end(board, "abl", 99, 574, GB, "lb")
+	_end(board, "atr", 1021, 126, "gr", "rt")
 	_end(board, "abr", 1016, 557, RG, "rb")
 	for kind: String in board.tools:
 		board.bends.append(["lu", "ru", kind, 65.0])

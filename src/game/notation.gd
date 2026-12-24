@@ -61,6 +61,15 @@ static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink
 	draw_ink_path(canvas, path, line_ink, width, clips)
 
 
+# W strokes are stored against their displayed charge arrow in level packs.
+static func gesture_stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink: Color,
+		board: Dictionary, width := STROKE_WIDTH, bend := 0.0, phase := 0.0) -> void:
+	if kind == P.W:
+		stroke(canvas, b, a, kind, ink, board, width, 8.0, -bend, phase)
+	else:
+		stroke(canvas, a, b, kind, ink, board, width, 8.0, bend, phase)
+
+
 static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: Array,
 		board: Dictionary, ink: Color, width := STROKE_WIDTH, reversed_neutrinos: Variant = null) -> Dictionary:
 	var links := {}

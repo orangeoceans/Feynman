@@ -196,7 +196,8 @@ static func _end(board: Dictionary, id: String, x: float, y: float, kind: String
 	board.nodes[id].outgoing = outgoing
 	if anchor.is_empty():
 		anchor = id + "p"
-		B.node(board, anchor, x + (104 if x < 560 else -104), y, B.PORT)
+		var length := 150 if kind in [F, Z] else 104
+		B.node(board, anchor, x + (length if x < 560 else -length), y, B.PORT)
 	_edge(board, id if outgoing else anchor, anchor if outgoing else id, kind)
 
 
@@ -208,11 +209,11 @@ static func _rail(board: Dictionary, id: String, y: float, incoming: String, out
 
 static func _decay(radiation := "", charged_ready := false) -> Dictionary:
 	var board := _board([S, D, F, W] if radiation else [S, D, W], [E, M, N, V], [F, W])
-	_joints(board, {"a": [405, 286], "b": [635, 389]})
+	_joints(board, {"a": [405, 286], "b": [694 if radiation == "w" else 635, 389]})
 	_end(board, "ml", 164, 286, M, "a")
 	_end(board, "mr", 956, 198, V, "a", false)
 	if radiation == "w":
-		_joints(board, {"c": [519, 337]})
+		_joints(board, {"c": [552, 348]})
 		_edge(board, "a", "c", W)
 	else:
 		_edge(board, "a", "b", W)

@@ -167,7 +167,7 @@ func nearest(at: Vector2, radius: float) -> String:
 	return best
 
 
-func add(from: String, to: String, brush: String, at := Vector2.ZERO) -> bool:
+func add(from: String, to: String, brush: String, at := Vector2.ZERO, reverse_flow := false) -> bool:
 	if not can_attach(from) or not _accepts_brush(from, to, brush):
 		return false
 	if to.is_empty():
@@ -188,9 +188,9 @@ func add(from: String, to: String, brush: String, at := Vector2.ZERO) -> bool:
 		nodes[to] = {"at": at, "role": Board.JUNCTION, "kind": ""}
 		if board.get("free_four_way", false):
 			nodes[to].merge({"capacity": 4, "flexible_capacity": true})
-	var stroke := [from, to, brush]
+	var stroke := [to, from, brush] if reverse_flow else [from, to, brush]
 	if not is_zero_approx(rise):
-		stroke.append(rise)
+		stroke.append(-rise if reverse_flow else rise)
 	strokes.append(stroke)
 	return _accept_edit()
 

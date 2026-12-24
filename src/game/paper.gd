@@ -275,8 +275,8 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		var bend := draft.preview_bend(source, target, snap, brush)
 		var crossing := draft.crosses(source, snap, target, bend)
 		var tint := Color(INK if not snap.is_empty() else GRAPHITE, 0.5 if crossing else 1.0)
-		Notation.stroke(canvas, start, target, brush, tint,
-			draft.board, Notation.STROKE_WIDTH, 8.0, bend, boson_phase)
+		Notation.gesture_stroke(canvas, start, target, brush, tint,
+			draft.board, Notation.STROKE_WIDTH, bend, boson_phase)
 		if free_target and not crossing:
 			_socket(canvas, pointer, true)
 

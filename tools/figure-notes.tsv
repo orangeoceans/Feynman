@@ -67,7 +67,7 @@ s-photon-ring | qcd_qed | External gluons change the color carried around a virt
 c-switchyard | yang_mills | Three-gluon and four-gluon interactions can appear in the same diagram. The cubic and quartic terms both come from the non-Abelian field strength.
 c-coupled-rings | yang_mills | Several virtual gluons can connect two loops. The color flow on each propagator participates in the interaction at both of its endpoints.
 m-charged-current | flavor | A W can change an up-type quark into a down-type quark while preserving its color. The other vertex couples to leptons.
-m-radiative-pair | ew_gauge | A charged W line can couple to a photon or a Z. Its charge flow continues through both neutral emissions.
+m-radiative-pair | ew_gauge | A charged W can radiate a photon. It can also exchange a Z with a neutrino, which does not couple to the photon.
 m-color-before-flavor | qcd_weak | The gluon changes the quark's color, and the W changes its flavor. Each vertex preserves the other label.
 m-crossed-currents | ew | A W changes the charged lepton into a neutrino. A Z can then scatter that neutrino without changing its flavor at the vertex.
 m-color-ring | qcd_weak | Two W interactions change quark flavor around a loop. Two gluon vertices complete the color flow.

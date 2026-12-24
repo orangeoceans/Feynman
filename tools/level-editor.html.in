@@ -483,7 +483,11 @@
     const accent = "var(--viz-series-1)";
     board.fixed.forEach(([a,b,k,bend],i) => strokeMark(board.nodes[a].at,board.nodes[b].at,k,
       i === edge && mode === "select" ? accent : "currentColor",false,bend));
-    if (drag?.from && drag.tip) strokeMark(board.nodes[drag.from].at,drag.tip,toolKind,accent,true);
+    if (drag?.from && drag.tip) {
+      const start = board.nodes[drag.from].at;
+      const [a,b] = toolKind === "w" ? [drag.tip,start] : [start,drag.tip];
+      strokeMark(a,b,toolKind,accent,true);
+    }
     for (const [key,n] of Object.entries(board.nodes)) {
       const [x,y] = map(n.at);
       const active = [selection, drag?.from, drag?.snap].includes(key);
@@ -573,7 +577,8 @@
       return report("Those points already share a stroke.",true);
     }
     if (board.fixed.length >= 128) return report("This board already has 128 fixed strokes.",true);
-    change(() => { board.fixed.push([selection,node,toolKind]); selection=""; edge=board.fixed.length-1; });
+    const [a,b] = toolKind === "w" ? [node,selection] : [selection,node];
+    change(() => { board.fixed.push([a,b,toolKind]); selection=""; edge=board.fixed.length-1; });
   }
   function erase() {
     if (edge >= 0) board.fixed.splice(edge,1);

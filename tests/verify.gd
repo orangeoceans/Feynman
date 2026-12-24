@@ -527,6 +527,11 @@ func _replay_campaign() -> void:
 		if board.id in ["c-split", "c-four-gluons"]:
 			_expect(replay.tracks.all(func(t: Replay.Track) -> bool: return t.mode == Replay.TRAVEL),
 				"%s sequences its gluon tree instead of launching both sides at once" % board.id)
+		elif board.id == "m-color-ring":
+			_expect(replay.tracks.all(func(t: Replay.Track) -> bool: return t.mode == Replay.TRAVEL)
+				and replay.tracks.any(func(t: Replay.Track) -> bool: return t.from == "gl" and t.to == "a")
+				and replay.tracks.any(func(t: Replay.Track) -> bool: return t.from == "c" and t.to == "gr"),
+				"the two quark paths start at the incoming gluon and reunite at the outgoing gluon")
 		elif board.id == "s-photon-exchange":
 			_expect(replay.tracks.any(func(t: Replay.Track) -> bool:
 				return (t.mode == Replay.EXCHANGE and t.contact
@@ -715,6 +720,11 @@ func _weak_boson_notation() -> void:
 	game.chamber.still = true
 	game._process(0.5)
 	_expect(game.boson_phase == sampled, "reduced motion keeps gluon stripes still")
+	game._open(boards.map(func(board: Dictionary) -> String: return board.id).find("f-w-choice"))
+	_click(Paper.tool_rect(game.draft.board.tools.find(P.W), game.draft.board.tools.size()).get_center(), false)
+	_drag(_point(game, "j"), _point(game, "w"), false)
+	_expect(game.draft.strokes == [["w", "j", P.W]] and game.draft.analysis.valid,
+		"dragging a W toward the lower terminal follows its visible arrow and conserves charge")
 	game.free()
 
 
@@ -1048,6 +1058,9 @@ func _level_editor() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
 	var photon: int = Chapters.IDS[0].find("o-photon-stub")
+	var photon_tip: Vector2 = boards[photon].nodes.p.at
+	var drag_delta := Vector2(40, -14)
+	var moved_tip := photon_tip + drag_delta
 	game._open(photon)
 	_expect(game.draft.add("j", "p", "wave"), "prepare an active campaign draft")
 	var player_draft = game.draft
@@ -1060,28 +1073,29 @@ func _level_editor() -> void:
 	_expect(colored_charm >= 0 and editor.kinds.item_count == editor.particle_kinds.size()
 		and editor.kinds.get_item_text(colored_charm) == "charm:g".capitalize(),
 		"the particle dropdown includes the mixed flavor and color kinds")
-	editor._press(Vector2(555, 494))
-	editor._move(Vector2(595, 480))
+	var grab := photon_tip - Vector2(5, 0)
+	editor._press(grab)
+	editor._move(grab + drag_delta)
 	editor._release()
-	_expect(editor.board.nodes.p.at == Vector2(600, 480) and game.boards[photon].nodes.p.at == Vector2(560, 494),
+	_expect(editor.board.nodes.p.at == moved_tip and game.boards[photon].nodes.p.at == photon_tip,
 		"drag preserves the grab offset and only moves the editor's draft")
 	var saved := Pack.decode(FileAccess.get_file_as_string(editor.save_path), boards)
-	_expect(saved.has("levels") and saved.levels[boards[photon].id].nodes.p.at == Vector2(600, 480),
+	_expect(saved.has("levels") and saved.levels[boards[photon].id].nodes.p.at == moved_tip,
 		"edited position is persisted in a separate pack")
 	editor.open_level(boards.size() - 1)
 	editor.open_level(photon)
-	_expect(editor.board.nodes.p.at == Vector2(600, 480), "navigate away and back without discarding edits")
+	_expect(editor.board.nodes.p.at == moved_tip, "navigate away and back without discarding edits")
 	editor._play()
-	_expect(game.playtesting and game.draft.nodes.p.at == Vector2(600, 480),
+	_expect(game.playtesting and game.draft.nodes.p.at == moved_tip,
 		"playtest opens the edited board")
 	_expect(game.draft.add("j", "p", "wave"), "playtest uses real game moves")
 	game._submit()
 	_expect(game.solved and game.replay != null and not game.completed[photon] and not game._can_advance(),
 		"solving a playtest neither marks progress nor advances the campaign")
 	game._open_editor()
-	_expect(editor.board.nodes.p.at == Vector2(600, 480), "return to the same editor draft after playtest")
+	_expect(editor.board.nodes.p.at == moved_tip, "return to the same editor draft after playtest")
 	editor._undo()
-	_expect(editor.board.nodes.p.at == Vector2(560, 494), "undo restores the original node position")
+	_expect(editor.board.nodes.p.at == photon_tip, "undo restores the original node position")
 	editor.mode = editor.ADD
 	editor._press(Vector2(300, 340))
 	_expect(editor.board.nodes.has("n1") and editor.mode == editor.SELECT and editor.selected == "n1",
@@ -1100,8 +1114,8 @@ func _level_editor() -> void:
 		"releasing in empty space clears the preview without adding a stroke")
 	editor._press(Vector2(560, 241))
 	editor._finish(Vector2(560, 241))
-	editor._press(Vector2(560, 494))
-	editor._finish(Vector2(560, 494))
+	editor._press(photon_tip)
+	editor._finish(photon_tip)
 	_expect(editor.board.fixed[-1] == ["j", "p", "wave"], "tapping a start then end still works")
 	editor._undo()
 	editor._select("", boards[photon].fixed.size())
@@ -1519,7 +1533,7 @@ func _strong_color_curves(draft) -> void:
 		"c-diamond":
 			circles = {"": [Vector2(560, 350), 96.0]}
 		"c-coupled-rings":
-			circles = {"l": [Vector2(326, 428), 130.0], "r": [Vector2(794, 272), 130.0]}
+			circles = {"l": [Vector2(346, 428), 130.0], "r": [Vector2(774, 272), 130.0]}
 		_:
 			return
 	var curved_edges := 0
@@ -1582,6 +1596,10 @@ func _mixed_interactions() -> void:
 			_draw_moves(game, moves, touch)
 			_expect(game.draft.strokes.size() == moves.size() and game.draft.analysis.valid,
 				"%s clears through %s input" % [board.id, "touch" if touch else "mouse"])
+			if board.id == "m-all-currents":
+				_expect(game.draft.edges.all(func(edge: Array) -> bool:
+					return is_zero_approx(StrokePath.bend(edge))),
+					"All Currents can be solved using only straight connections")
 			if game.draft.analysis.valid:
 				game.draft.remove(moves.size() - 1)
 				_expect(not game.draft.analysis.valid, "%s still needs its final connection" % board.id)
@@ -2169,8 +2187,12 @@ func _draw_moves(game, moves: Array, touch: bool, snap_offset := Vector2.ZERO) -
 		if move[1] == null:
 			_click(start, touch)
 		else:
-			var target: Vector2 = move[1] if move[1] is Vector2 else _point(game, move[1]) + snap_offset
-			_drag(start, target, touch)
+			var target: Vector2 = move[1] if move[1] is Vector2 else _point(game, move[1])
+			# Fixtures store W edges opposite to their displayed arrow.
+			if game.brush == P.W and move[1] is String:
+				_drag(target, start + snap_offset, touch)
+			else:
+				_drag(start, target + (Vector2.ZERO if move[1] is Vector2 else snap_offset), touch)
 
 
 func _point(game, id: String) -> Vector2:

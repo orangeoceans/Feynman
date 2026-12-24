@@ -10,7 +10,7 @@ Import `project.godot` in Godot 4.3 or newer (standard edition, no .NET required
 godot --path .
 ```
 
-Drag from a loose tip or ring and release near the target, or tap the start and end in order. A loose tip continues a line. An unattached terminal has a neutral marker that takes on the shape of the connected line. Each junction in the opening needs two electron legs and one photon leg. A new stroke bends when it would nearly overlap another line. On boards that allow new junctions, aim into empty space to preview the ring before placing it. A crossing preview appears at half opacity and flashes red if you try to place it. Lines can meet at a shared point. Matter arrows follow the stroke from start to end.
+Drag from a loose tip or ring and release near the target, or tap the start and end in order. A loose tip continues a line. An unattached terminal has a neutral marker that takes on the shape of the connected line. Each junction in the opening needs two electron legs and one photon leg. A new stroke bends when it would nearly overlap another line. On boards that allow new junctions, aim into empty space to preview the ring before placing it. A crossing preview appears at half opacity and flashes red if you try to place it. Lines can meet at a shared point. Charged fermion and W arrows follow the stroke from start to end.
 
 Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. Tap the marked terminal to open its color swatches, even after choosing a color. Reset restores the current puzzle to its starting layout.
 

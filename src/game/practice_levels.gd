@@ -52,7 +52,8 @@ static func _ends(board: Dictionary, specs: Array) -> void:
 			board.nodes[id].outgoing = outward
 		if dot.is_empty():
 			dot = id + "p"
-			B.node(board, dot, at.x + (104 if at.x < 560 else -104), at.y, B.PORT)
+			var length := 150 if spec[3] == F else 104
+			B.node(board, dot, at.x + (length if at.x < 560 else -length), at.y, B.PORT)
 		board.fixed.append([id, dot, spec[3]] if outward else [dot, id, spec[3]])
 
 

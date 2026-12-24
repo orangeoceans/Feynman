@@ -310,9 +310,7 @@ func _status() -> String:
 			match draft.nodes[source].role:
 				Boards.PORT: return "Loose tip · Continue the same kind of line"
 				Boards.JUNCTION: return "Junction · Lines can meet here"
-		if brush == P.W:
-			return "The W arrow points toward the start"
-		if draft.board.get("directed", false) and P.matter(brush) and not P.neutrino(brush):
+		if brush == P.W or (draft.board.get("directed", false) and P.matter(brush) and not P.neutrino(brush)):
 			return "The arrow points from start to end"
 		return "Choose an end or empty space" if draft.can_place() else "Choose where the stroke ends"
 	if not feedback.is_empty():
@@ -579,21 +577,24 @@ func _release(screen_at: Vector2, id: int) -> void:
 		var target := _target()
 		var finish: Vector2 = at if target.is_empty() else draft.nodes[target].at
 		var bend := draft.preview_bend(source, finish, target, brush)
+		var reverse_flow := brush == P.W
 		var added := false
 		if draft.crosses(source, target, finish, bend):
 			_clear_feedback()
 			feedback = "Lines can only meet at a shared point."
-			crossing_path = Notation.trace_path(draft.nodes[source].at, finish, brush, draft.board, bend, boson_phase)
+			var start: Vector2 = draft.nodes[source].at
+			crossing_path = (Notation.trace_path(finish, start, brush, draft.board, -bend, boson_phase) if reverse_flow
+				else Notation.trace_path(start, finish, brush, draft.board, bend, boson_phase))
 			crossing_gluon = P.gluon(brush)
 			crossing_time = CROSSING_FLASH
 		elif not target.is_empty():
-			added = draft.add(source, target, brush)
+			added = draft.add(source, target, brush, Vector2.ZERO, reverse_flow)
 		elif _free_target():
 			if _drop_on_ink():
 				_clear_feedback()
 				feedback = "Place the junction in empty space. Crossing lines don’t join."
 			else:
-				added = draft.add(source, "", brush, at)
+				added = draft.add(source, "", brush, at, reverse_flow)
 		if added:
 			chamber.place_line(draft, diagram_offset)
 			_clear_feedback()
