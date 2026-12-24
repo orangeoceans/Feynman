@@ -5,6 +5,7 @@ const Board := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const P := preload("res://src/game/particles.gd")
 const Notation := preload("res://src/game/notation.gd")
+const Sketch := preload("res://src/game/sketch_ink.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const Lettering := preload("res://src/game/chamber_text.gd")
 const Type := preload("res://src/game/document_type.gd")
@@ -228,6 +229,7 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
 		pointer: Vector2, snap: String, hover: String, free_target: bool, settled := false, selected := -1,
 		boson_phase := 0.0) -> void:
+	var sketch := not settled
 	var guide: Array = draft.board.guide
 	if not guide.is_empty() and draft.strokes.is_empty():
 		var a: Vector2 = draft.nodes[guide[0]].at
@@ -240,7 +242,7 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 	var tag: Array = draft.board.get("tag", [])
 	if not tag.is_empty() and draft.can_attach(tag[0]):
 		Notation.stroke(canvas, draft.nodes[tag[0]].at, draft.nodes[tag[1]].at,
-			P.QUARK, MUTED, draft.board)
+			P.QUARK, MUTED, draft.board, Notation.STROKE_WIDTH, 8.0, 0.0, 0.0, PackedVector2Array(), null, sketch)
 	var kinds: Array = range(draft.edges.size()).map(func(i: int) -> String: return draft.stroke_kind(i, settled))
 	var neutrino_flow: Variant = draft.analysis.get("reversed_neutrinos") if draft.analysis.valid else null
 	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds,
@@ -262,13 +264,13 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		if P.gluon(kind):
 			if arrows.gluons.has(i):
 				var run: Dictionary = arrows.gluons[i]
-				Notation.draw_gluon(canvas, run.path, run.kind, INK, Notation.STROKE_WIDTH, 8.0, boson_phase)
+				Notation.draw_gluon(canvas, run.path, run.kind, INK, Notation.STROKE_WIDTH, 8.0, boson_phase, [], sketch)
 		else:
 			var joins := draft.bundle_joins(i, settled) if path == draft.centerlines[i] else PackedVector2Array()
 			Notation.stroke(canvas, path[0], path[-1], kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0,
-				Path.bend(edge), boson_phase, joins, arrows.clips.get(i, []))
+				Path.bend(edge), boson_phase, joins, arrows.clips.get(i, []), sketch)
 		earlier.append(path)
-	Notation.draw_marks(canvas, arrows.marks)
+	Notation.draw_marks(canvas, arrows.marks, sketch)
 	if not source.is_empty():
 		var target: Vector2 = pointer if snap.is_empty() else draft.nodes[snap].at
 		var start: Vector2 = draft.nodes[source].at
@@ -276,7 +278,7 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		var crossing := draft.crosses(source, snap, target, bend)
 		var tint := Color(INK if not snap.is_empty() else GRAPHITE, 0.5 if crossing else 1.0)
 		Notation.gesture_stroke(canvas, start, target, brush, tint,
-			draft.board, Notation.STROKE_WIDTH, bend, boson_phase)
+			draft.board, Notation.STROKE_WIDTH, bend, boson_phase, sketch)
 		if free_target and not crossing:
 			_socket(canvas, pointer, true)
 
@@ -297,7 +299,7 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 					at + outward * 7.0, base - side, base + side,
 				]), INK)
 			else:
-				Notation.terminal(canvas, at, kind, INK, PAPER, draft.board)
+				Notation.terminal(canvas, at, kind, INK, PAPER, draft.board, sketch)
 			if id in [source, snap, hover]:
 				canvas.draw_circle(at, 22, GRAPHITE, false, 1.8, true)
 		elif node.role == Board.JUNCTION:
@@ -305,6 +307,8 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			var ready: bool = draft.analysis.get("flexible_ready", {}).has(id)
 			if open and not ready:
 				_socket(canvas, at, id in [source, snap, hover])
+			elif sketch:
+				Sketch.stamp(canvas, at, 6.5, INK)
 			else:
 				canvas.draw_circle(at, 6.5, INK, true, -1, true)
 			if open and node.get("capacity", 3) == 4:

@@ -239,14 +239,18 @@ func _replay_fade() -> void:
 	_expect(shift.y > 0 and frame.get_pixelv(joint + shift).r8 > 240 and not _has_caption_pixels(frame, game),
 		"the editable diagram is centered without a caption, even with a valid solution drawn")
 	game._submit()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	_expect(game._replay_sketch.visible and is_zero_approx(game._replay_ink.modulate.a),
+		"the replay begins with the sketch ink still visible")
 	game._process(game.replay.playback_at(Replay.LEAD * 0.5))
 	await process_frame
 	await RenderingServer.frame_post_draw
 	frame = view.get_texture().get_image()
 	var mid := frame.get_pixelv(joint + shift / 2).r8
 	_expect(mid > 100 and mid < 220 and _has_caption_pixels(frame, game)
-		and not game.chamber.lettering._current.has("tile"),
-		"the diagram lifts and fades while the source starts typing")
+		and not game.chamber.lettering._current.has("tile") and not game._replay_sketch.visible,
+		"the clean diagram lifts and fades while the source starts typing")
 	# Sample just before the moving markers appear on the terminals.
 	game.replay_elapsed = game.replay.playback_at(Replay.LEAD * 0.95)
 	game.queue_redraw()

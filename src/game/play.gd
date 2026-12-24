@@ -19,6 +19,7 @@ const SNAP := 27.0
 const TAP := 12.0
 const COMPARE_TIME := 1.05
 const CROSSING_FLASH := 0.28
+const INK_POLISH := 0.13
 
 var boards := Chapters.all()
 var completed: Array = []
@@ -53,6 +54,7 @@ var diagram_offset: Vector2:
 		return shift * (1.0 - replay.entrance(replay.story_at(replay_elapsed)))
 @onready var _replay_group: CanvasGroup = $ReplayDiagram
 @onready var _replay_ink: Node2D = $ReplayDiagram/Ink
+@onready var _replay_sketch: Node2D = $ReplayDiagram/Sketch
 var _replay_board: Diagram
 var comparison := {}
 var flash := 0.0
@@ -95,6 +97,7 @@ func _ready() -> void:
 	chamber.lettering.canvas = self
 	chamber.diagram_track_requested.connect(_emit_diagram_track)
 	_replay_ink.draw.connect(_draw_replay_board)
+	_replay_sketch.draw.connect(_draw_replay_sketch)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	for i in boards.size():
@@ -217,6 +220,10 @@ func _draw_replay_board() -> void:
 	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true, -1, boson_phase)
 
 
+func _draw_replay_sketch() -> void:
+	Paper.diagram(_replay_sketch, _replay_board, "", "", Vector2.ZERO, "", "", false, false, -1, boson_phase)
+
+
 func _draw() -> void:
 	var playing := is_instance_valid(draft) and not (is_instance_valid(editor) and editor.visible)
 	_replay_group.visible = playing and replay != null
@@ -243,11 +250,17 @@ func _draw() -> void:
 		if _replay_board != board:
 			_replay_board = board
 			_replay_ink.queue_redraw()
+			_replay_sketch.queue_redraw()
+		var story_time := replay.story_at(replay_elapsed)
+		# Polish the drawing during the existing lead-in, before the particles move.
+		var polish := 1.0 if chamber.still else smoothstep(0.0, INK_POLISH, story_time)
+		_replay_ink.modulate.a = polish
+		_replay_sketch.modulate.a = 1.0 - polish
+		_replay_sketch.visible = polish < 1.0
 		if comparing:
 			_replay_group.self_modulate.a = 0.24
 			shown_brush = Paper.companion(self, board, comparison.edge, replay_elapsed - replay.play_time, boson_phase)
 		else:
-			var story_time := replay.story_at(replay_elapsed)
 			_replay_group.self_modulate.a = replay.opacity(story_time)
 			replay.draw(self, story_time)
 	if crossing_time > 0.0:

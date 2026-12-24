@@ -72,6 +72,7 @@ Press **L** during play to open the debug level picker. Search by level number, 
 - `cloud_chamber.gd` controls the simulation rate, grid sizes, airflow, and track settings. The GPU carries the mist and particle trails together through a persistent velocity field. See [Cloud chamber simulation](docs/CLOUD_CHAMBER.md) for the noise, shader pipeline, particle tracks and tuning controls.
 - `solution_replay.gd` collapses ports into continuous paths, times handoffs and exchanges, and uses sketch pulses for loops without a clear ordering. The replay illustrates the diagram, not a physical time history.
 - `tools/figure-notes.tsv` contains figure prose by stable level ID. `tools/build_figure_notes.py` compiles it and the shared equations using pdfLaTeX with shell escape disabled. Run it with PyMuPDF and Pillow to refresh the art and TeX source index. The game uses these checked-in assets offline. The interface, poem, and source use bundled Latin Modern fonts, with their license in `assets/fonts`.
+- `tools/build_sketch_ink.py` rasterizes the traced pen profiles into a tintable sprite atlas. During play, `sketch_ink.gd` draws those sprites along the existing diagram paths. The replay lead-in dissolves to the clean rendering.
 - `level_editor.gd` and `editor_canvas.gd` author local drafts. `level_pack.gd` validates the shared versioned JSON. Each node's `at` is a two-number array. A stroke can include a fourth number for its signed bend in board coordinates.
 
 Run the graph tests and full mouse and touch playthrough with:

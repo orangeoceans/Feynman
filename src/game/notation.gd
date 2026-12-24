@@ -4,6 +4,7 @@ extends RefCounted
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const Path := preload("res://src/game/stroke_path.gd")
+const Sketch := preload("res://src/game/sketch_ink.gd")
 const ELECTRON_RADIUS := 12.0
 const QUARK_RADIUS := 19.0
 const STROKE_WIDTH := 5.0
@@ -41,33 +42,34 @@ static func scrolls(kind: String) -> bool:
 
 static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink: Color,
 		board: Dictionary, width := STROKE_WIDTH, amplitude := 8.0, bend := 0.0, phase := 0.0,
-		joins := PackedVector2Array(), clips: Variant = null) -> void:
+		joins := PackedVector2Array(), clips: Variant = null, sketch := false) -> void:
 	var length := a.distance_to(b)
 	if length < 0.1:
 		return
 	if P.gluon(kind):
-		draw_gluon(canvas, Path.centerline(a, b, bend), kind, ink, width, amplitude, phase)
+		draw_gluon(canvas, Path.centerline(a, b, bend), kind, ink, width, amplitude, phase, [], sketch)
 		return
 	if clips == null:
 		var marks := direction_marks(Path.centerline(a, b, bend), kind, ink, board, width)
-		draw_marks(canvas, marks)
+		draw_marks(canvas, marks, sketch)
 		clips = marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.disk)
 	var axis := (b - a) / length
 	if P.matter(kind):
-		_matter(canvas, a, b, kind, ink, board, width, bend, joins, clips)
+		_matter(canvas, a, b, kind, ink, board, width, bend, joins, clips, sketch)
 		return
 	var line_ink := stroke_ink(kind, board, ink)
-	var path := Path.warp(_boson_path(a, b, kind, length, axis, amplitude, phase), a, b, bend)
-	draw_ink_path(canvas, path, line_ink, width, clips)
+	var path := Path.warp(_boson_path(a, b, kind, length, axis, amplitude, phase, sketch), a, b, bend)
+	var brush := Sketch.Brush.WAVE if kind == B.WAVE else Sketch.Brush.ZIGZAG
+	draw_ink_path(canvas, path, line_ink, width, clips, brush if sketch else -1)
 
 
 # W strokes are stored against their displayed charge arrow in level packs.
 static func gesture_stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink: Color,
-		board: Dictionary, width := STROKE_WIDTH, bend := 0.0, phase := 0.0) -> void:
+		board: Dictionary, width := STROKE_WIDTH, bend := 0.0, phase := 0.0, sketch := false) -> void:
 	if kind == P.W:
-		stroke(canvas, b, a, kind, ink, board, width, 8.0, -bend, phase)
+		stroke(canvas, b, a, kind, ink, board, width, 8.0, -bend, phase, PackedVector2Array(), null, sketch)
 	else:
-		stroke(canvas, a, b, kind, ink, board, width, 8.0, bend, phase)
+		stroke(canvas, a, b, kind, ink, board, width, 8.0, bend, phase, PackedVector2Array(), null, sketch)
 
 
 static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: Array,
@@ -187,7 +189,7 @@ static func trace_path(a: Vector2, b: Vector2, kind: String, board: Dictionary,
 
 
 static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
-		axis: Vector2, amplitude: float, phase: float) -> PackedVector2Array:
+		axis: Vector2, amplitude: float, phase: float, sketch := false) -> PackedVector2Array:
 	var normal := axis.orthogonal()
 	var cycles := maxi(1, roundi(length / 25.0))
 	var height := minf(amplitude, length / 6.0)
@@ -202,8 +204,12 @@ static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
 			var x := (scroll + 0.25 + float(i) * 0.5) * period
 			if x <= 0.001 or x >= length - 0.001:
 				continue
-			var taper := minf(1.0, minf(x, length - x) / 9.0)
 			var tooth := height if i % 2 == 0 else -height
+			if sketch:
+				# Vary the corners by position so a scrolling W keeps its rhythm across a repeat.
+				x += sin(x * 0.081) * minf(period * 0.07, minf(x, length - x) * 0.4)
+				tooth *= 1.0 + 0.20 * sin(x * 0.061 + 0.4)
+			var taper := minf(1.0, minf(x, length - x) / 9.0)
 			path.append(a + axis * x + normal * tooth * taper)
 		path.append(b)
 	else:
@@ -211,7 +217,12 @@ static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
 		for i in samples + 1:
 			var t := float(i) / samples
 			var wave := t * TAU * cycles
-			path.append(a.lerp(b, t) + normal * sin(wave) * height)
+			var shape := sin(wave)
+			if sketch:
+				var x := t * length
+				wave += sin(PI * t) * (0.29 * sin(x * 0.065) + 0.10 * sin(x * 0.141))
+				shape = (sin(wave) + 0.16 * sin(wave * 2.0)) * (1.0 + 0.18 * sin(x * 0.091 + 0.6))
+			path.append(a.lerp(b, t) + normal * shape * height)
 	path[-1] = b
 	return path
 
@@ -238,7 +249,8 @@ static func direction_marks(path: PackedVector2Array, kind: String, ink: Color,
 
 
 static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: String, ink: Color,
-		width := STROKE_WIDTH, amplitude := 8.0, phase := 0.0, packets: Array[Vector2] = []) -> void:
+		width := STROKE_WIDTH, amplitude := 8.0, phase := 0.0, packets: Array[Vector2] = [],
+		sketch := false) -> void:
 	var lengths := _lengths(path)
 	var length := lengths[-1]
 	# Fractional junction coordinates can leave a subpixel preview at drag start.
@@ -261,8 +273,10 @@ static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: Strin
 	if not packets.is_empty():
 		coverage = packets
 	for packet: Vector2 in coverage:
-		_gluon_stub(canvas, path, lengths, Vector2(maxf(0.0, packet.x), minf(inset, packet.y)), ink, weight, disks)
-		_gluon_stub(canvas, path, lengths, Vector2(maxf(length - inset, packet.x), minf(length, packet.y)), ink, weight, disks)
+		_gluon_stub(canvas, path, lengths, Vector2(maxf(0.0, packet.x), minf(inset, packet.y)),
+			ink, weight, disks, sketch)
+		_gluon_stub(canvas, path, lengths, Vector2(maxf(length - inset, packet.x), minf(length, packet.y)),
+			ink, weight, disks, sketch)
 	for side in 2:
 		# Each half follows its color flow. Extend the pattern into a short fade at each end.
 		var shift := fposmod(phase if side == 0 else -phase, 1.0) * pitch if colored else 0.0
@@ -278,7 +292,7 @@ static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: Strin
 				var half := minf(probe, minf(distance, length - distance))
 				var axis := _tangent(path, lengths, distance, half)
 				var clips := disks if at.distance_to(center) < clearance + reach * 1.3 else []
-				_gluon_stripe(canvas, at, axis, -1.0 if side == 0 else 1.0, reach, weight, tint, clips)
+				_gluon_stripe(canvas, at, axis, -1.0 if side == 0 else 1.0, reach, weight, tint, clips, sketch)
 			distance += pitch
 	for i in badges.size():
 		var badge := badges[i]
@@ -286,7 +300,7 @@ static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: Strin
 		tint.a *= _packet_alpha(packets, i, badge.distance, reach * 0.6)
 		if tint.a > 0.0:
 			badge.ink = tint
-			_draw_mark(canvas, badge)
+			_draw_mark(canvas, badge, sketch)
 
 
 static func _gluon_marks(path: PackedVector2Array, lengths: PackedFloat32Array,
@@ -308,7 +322,7 @@ static func _gluon_marks(path: PackedVector2Array, lengths: PackedFloat32Array,
 
 
 static func _gluon_stripe(canvas: CanvasItem, at: Vector2, axis: Vector2, side: float,
-		reach: float, width: float, ink: Color, clips: Array) -> void:
+		reach: float, width: float, ink: Color, clips: Array, sketch: bool) -> void:
 	if axis.is_zero_approx():
 		return
 	var slope := (axis * 0.76 + axis.orthogonal()) * side
@@ -328,7 +342,10 @@ static func _gluon_stripe(canvas: CanvasItem, at: Vector2, axis: Vector2, side: 
 	for piece in pieces:
 		# A stripe grazing a badge can leave a zero-area fragment.
 		if clips.is_empty() or not Geometry2D.triangulate_polygon(piece).is_empty():
-			canvas.draw_colored_polygon(piece, ink)
+			if sketch:
+				Sketch.stripe(canvas, piece, at, tip, width, ink)
+			else:
+				canvas.draw_colored_polygon(piece, ink)
 
 
 static func _packet_alpha(packets: Array[Vector2], side: int, distance: float, feather: float) -> float:
@@ -340,14 +357,14 @@ static func _packet_alpha(packets: Array[Vector2], side: int, distance: float, f
 
 
 static func _gluon_stub(canvas: CanvasItem, path: PackedVector2Array, lengths: PackedFloat32Array,
-		span: Vector2, ink: Color, width: float, clips: Array) -> void:
+		span: Vector2, ink: Color, width: float, clips: Array, sketch: bool) -> void:
 	if span.y <= span.x:
 		return
 	var stub := PackedVector2Array([_point_at(path, lengths, span.x)])
 	for i in range(lengths.bsearch(span.x, false), lengths.bsearch(span.y)):
 		stub.append(path[i])
 	stub.append(_point_at(path, lengths, span.y))
-	draw_ink_path(canvas, stub, ink, width, clips)
+	draw_ink_path(canvas, stub, ink, width, clips, Sketch.Brush.PEN if sketch else -1)
 
 
 static func _lengths(path: PackedVector2Array) -> PackedFloat32Array:
@@ -381,12 +398,17 @@ static func _disk(center: Vector2, radius: float, angle := 0.0) -> PackedVector2
 	return disk
 
 
-static func draw_marks(canvas: CanvasItem, marks: Array[Dictionary]) -> void:
+static func draw_marks(canvas: CanvasItem, marks: Array[Dictionary], sketch := false) -> void:
 	for mark in marks:
-		_draw_mark(canvas, mark)
+		_draw_mark(canvas, mark, sketch)
 
 
-static func _draw_mark(canvas: CanvasItem, mark: Dictionary) -> void:
+static func _draw_mark(canvas: CanvasItem, mark: Dictionary, sketch: bool) -> void:
+	if sketch:
+		var stamp := Sketch.Stamp.RING if mark.get("neutral", false) else (
+			Sketch.Stamp.BLOT if mark.plain else Sketch.Stamp.ARROW)
+		Sketch.stamp(canvas, mark.center, mark.radius, mark.ink, stamp, mark.angle)
+		return
 	if mark.get("neutral", false):
 		draw_neutral_marker(canvas, mark.center, mark.radius, mark.ink)
 		return
@@ -413,7 +435,7 @@ static func draw_neutral_marker(canvas: CanvasItem, at: Vector2, radius: float, 
 
 
 static func draw_ink_path(canvas: CanvasItem, path: PackedVector2Array, ink: Color, width: float,
-		clips: Array = []) -> void:
+		clips: Array = [], brush := -1) -> void:
 	var segments: Array[PackedVector2Array] = [path]
 	for disk: PackedVector2Array in clips:
 		var outside: Array[PackedVector2Array] = []
@@ -421,7 +443,10 @@ static func draw_ink_path(canvas: CanvasItem, path: PackedVector2Array, ink: Col
 			outside.append_array(Geometry2D.clip_polyline_with_polygon(segment, disk))
 		segments = outside
 	for segment in segments:
-		canvas.draw_polyline(segment, ink, width, true)
+		if brush >= 0:
+			Sketch.ribbon(canvas, segment, ink, width, brush)
+		else:
+			canvas.draw_polyline(segment, ink, width, true)
 
 
 static func _strand_path(a: Vector2, b: Vector2, bend: float, offset: float,
@@ -448,12 +473,13 @@ static func _strand_path(a: Vector2, b: Vector2, bend: float, offset: float,
 
 static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2,
 		kind: String, ink: Color, board: Dictionary, width: float, bend: float,
-		joins: PackedVector2Array, clips: Array) -> void:
+		joins: PackedVector2Array, clips: Array, sketch: bool) -> void:
 	var line_ink := stroke_ink(kind, board, ink)
 	var count := strand_count(kind, board)
 	var use_dots := dotted(kind, board)
+	var brush := Sketch.Brush.PEN if sketch else -1
 	if count == 1 and not use_dots:
-		draw_ink_path(canvas, Path.centerline(a, b, bend), line_ink, width, clips)
+		draw_ink_path(canvas, Path.centerline(a, b, bend), line_ink, width, clips, brush)
 		for end: Vector2 in [a, b]:
 			if not clips.any(func(disk: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(end, disk)):
 				canvas.draw_circle(end, width / 2, line_ink, true, -1, true)
@@ -467,18 +493,24 @@ static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2,
 					var at := path[j]
 					if clips.any(func(disk: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(at, disk)):
 						continue
-					canvas.draw_circle(at, strand_width * 0.5, line_ink, true, -1, true)
+					if sketch:
+						Sketch.stamp(canvas, at, strand_width * 0.68, line_ink)
+					else:
+						canvas.draw_circle(at, strand_width * 0.5, line_ink, true, -1, true)
 			else:
-				draw_ink_path(canvas, path, line_ink, strand_width, clips)
+				draw_ink_path(canvas, path, line_ink, strand_width, clips, brush)
 
 
 static func terminal(canvas: CanvasItem, at: Vector2, kind: String, ink: Color, paper: Color,
-		board: Dictionary) -> void:
+		board: Dictionary, sketch := false) -> void:
 	if kind in [P.W, P.Z]:
 		ink = stroke_ink(kind, board, ink)
 	match P.shape(kind):
 		B.CIRCLE:
-			canvas.draw_circle(at, ELECTRON_RADIUS, ink, true, -1, true)
+			if sketch:
+				Sketch.stamp(canvas, at, ELECTRON_RADIUS, ink)
+			else:
+				canvas.draw_circle(at, ELECTRON_RADIUS, ink, true, -1, true)
 		B.WAVE:
 			_polygon(canvas, at, 4, 14.0, PI * 0.25, ink)
 		P.CURL:

@@ -21,4 +21,7 @@ script = ExtResource("2")
 visible = false
 z_index = -1
 
+[node name="Sketch" type="Node2D" parent="ReplayDiagram"]
+visible = false
+
 [node name="Ink" type="Node2D" parent="ReplayDiagram"]
