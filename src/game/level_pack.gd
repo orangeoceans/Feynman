@@ -18,7 +18,9 @@ const RETIRED_OPENING := ["o-photon", "o-turn", "o-electron", "o-bridge", "o-sol
 	"o-second-dot", "o-p2", "o-loop", "o-loop-rail", "o-p3"]
 const RETIRED_ANTIMATTER := ["a-repair", "a-pair", "a-flip", "a-diagonals", "a-bridge", "a-crossed",
 	"a-electron-pair", "a-p1", "a-p2", "a-p3"]
-const RETIRED_WEAK := ["w-neutral", "w-sideways", "w-neutrino-pairs", "w-p2", "w-radiate-z", "w-p3-z"]
+const RETIRED_WEAK := ["w-neutral", "w-sideways", "w-neutrino-pairs", "w-p2", "w-radiate-z", "w-p3-z",
+	"w-muon", "w-dashed", "w-first-dash", "w-swap", "w-split", "w-charged-rails", "w-p1",
+	"w-photon", "w-radiate", "w-p3"]
 const RETIRED_STRONG := ["s-bridge", "s-fork", "s-four", "s-capacities", "s-rail",
 	"s-p1", "s-p2", "s-mixed", "s-branch", "s-p3"]
 const RETIRED_COLOR := ["c-swap", "c-choose", "c-p1", "c-pass", "c-tag", "c-retag",

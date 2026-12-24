@@ -5,6 +5,12 @@ const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 
 
+static func dashed() -> Dictionary:
+	var board := B.continuation(P.DASH, P.NU_E)
+	board.merge({"id": "w-dashed", "chapter": 2, "species": [P.NU_E], "forces": [], "directed": false})
+	return board
+
+
 static func neighbors() -> Dictionary:
 	var board := B.make([B.WAVE, P.W, P.Z], B.WAVE)
 	board.merge({"id": "w-p2", "chapter": 2, "species": [B.CIRCLE, B.TRIANGLE, P.NU_E],

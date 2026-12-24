@@ -152,36 +152,30 @@ func _diagram_impressions() -> void:
 	game.chamber._next_diagram = INF
 	var nodes: Dictionary = game.draft.nodes
 	var points := {
-		"wave": nodes.upper.at.lerp(nodes.lower.at, 0.5),
-		"muon": nodes.lower.at.lerp(nodes.lowerrp.at, 0.5),
-		"fixed": nodes.upperl.at.lerp(nodes.upper.at, 0.5),
-		"terminal": nodes.upperl.at,
-		"junction": nodes.upper.at,
+		"boson": nodes.a.at.lerp(nodes.w.at, 0.5),
+		"fixed": nodes.e.at.lerp(nodes.a.at, 0.36),
+		"terminal": nodes.e.at,
+		"junction": nodes.a.at,
 	}
 	var outline := points.keys()
 	# Only the outgoing cloud should reach this far beyond the upper rail.
 	points["halo"] = points.fixed + Vector2.UP * 24.0
 	await process_frame
 	await _expect_ink(game, points, [], "opening a board")
-	game.brush = B.WAVE
 	var shift: Vector2 = game.diagram_offset
 	var editing := points.duplicate()
 	for key in editing:
 		editing[key] += shift
-	game._press(nodes.upper.at + shift, game.MOUSE)
-	game._move(nodes.lower.at + shift)
+	game._press(nodes.a.at + shift, game.MOUSE)
+	game._move(nodes.w.at + shift)
 	await _expect_ink(game, editing, [], "preview")
 	game._release(Vector2.ZERO, game.MOUSE)
 	await _expect_ink(game, editing, [], "rejected drop")
-	game._press(nodes.upper.at + shift, game.MOUSE)
-	game._release(nodes.lower.at + shift, game.MOUSE)
-	await _expect_ink(game, editing, ["wave", "junction"], "mouse placement")
+	game._press(nodes.a.at + shift, game.MOUSE)
+	game._release(nodes.w.at + shift, game.MOUSE)
+	await _expect_ink(game, editing, ["boson", "junction"], "mouse placement")
 	game.queue_redraw()
 	await _expect_ink(game, editing, [], "redraw")
-	game.brush = B.SOLID
-	game._press(nodes.lowerrp.at + shift, 2)
-	game._release(nodes.lower.at + shift, 2)
-	await _expect_ink(game, editing, ["muon"], "touch placement")
 	game._submit()
 	await _expect_ink(game, points, [], "replay start")
 	game.replay_elapsed = game._play_time() - 0.01
@@ -190,16 +184,17 @@ func _diagram_impressions() -> void:
 	await _expect_ink(game, points, [], "next step after replay")
 
 	game._start(game.draft.board)
-	game.draft.add("upper", "lower", B.WAVE)
-	game.draft.add("lowerrp", "lower", B.SOLID)
+	game._press(nodes.a.at + shift, 2)
+	game._release(nodes.w.at + shift, 2)
+	await _expect_ink(game, editing, ["boson", "junction"], "touch placement")
 	game._submit()
 	game._submit()
 	await _expect_ink(game, points, outline, "skipping the replay")
 	await _expect_ink(game, points, [], "next step after skipping")
 	game._submit()
-	_expect(game.draft.board.id == "w-first-dash", "advancing opens the next required puzzle immediately")
+	_expect(game.draft.board.id == "w-exchange", "advancing opens the next required puzzle immediately")
 	var cloud := points.keys()
-	points["new terminal"] = game.draft.nodes.nr.at
+	points["new terminal"] = game.draft.nodes.tr.at
 	await _expect_ink(game, points, cloud, "dissolving the outgoing diagram")
 	_expect(game.chamber._diagram_mask.dispersing, "the departing diagram stirs the surrounding air")
 	await _expect_ink(game, points, [], "next step after advancing")
@@ -234,10 +229,9 @@ func _replay_fade() -> void:
 	game.chamber.fog.hide()
 	game.set_process(false)
 	game._open(game.chapter_starts[2])
-	game.draft.add("lowerrp", "lower", B.SOLID)
-	game.draft.add("upper", "lower", B.WAVE)
-	var joint := Vector2i(game.to_global(game.draft.nodes.upper.at))
-	var terminal := Vector2i(game.to_global(game.draft.nodes.upperl.at))
+	game.draft.add("w", "a", P.W)
+	var joint := Vector2i(game.to_global(game.draft.nodes.a.at))
+	var terminal := Vector2i(game.to_global(game.draft.nodes.e.at))
 	var shift := Vector2i(game.diagram_offset)
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -259,7 +253,7 @@ func _replay_fade() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	frame = view.get_texture().get_image()
-	var line := frame.get_pixelv(joint + Vector2i(40, 0)).r8
+	var line := frame.get_pixelv(Vector2i(Vector2(joint).lerp(Vector2(terminal), 0.12))).r8
 	_expect(line > 50 and line < 100 and absi(frame.get_pixelv(joint).r8 - line) <= 1
 		and absi(frame.get_pixelv(terminal).r8 - line) <= 1,
 		"the replay fades a line, its junction and its terminal to the same brightness")

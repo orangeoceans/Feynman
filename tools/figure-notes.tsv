@@ -21,17 +21,22 @@ a-mirror | qed | Reversing the fermion arrows changes the charge flow. The photo
 a-ring | qed | A closed fermion loop can be connected to external charged lines by several internal photons.
 a-weave | qed | In a higher-order correction, virtual photons can connect many points along a fermion line.
 a-triangle | qed | Fermion arrows can circulate around a closed loop. A drawing is one contribution to an amplitude, which can cancel in the full sum.
-w-muon | qed | The electron $e$ and muon $\mu$ have the same electric charge but different masses. Both scatter electromagnetically.
-w-dashed | neutrino | A neutrino is electrically neutral. Here its free propagation is shown in the approximation that its mass is negligible.
-w-first-dash | weak | In a weak process, charged leptons and neutrinos have distinct external states. A neutrino is not a dashed electron.
-w-swap | weak | A weak current can connect charged and neutral members of a lepton family. The gauge interaction conserves total electric charge.
-w-split | charged | Muon decay produces an electron and two neutrinos. One of the outgoing neutral leptons is an antineutrino.
-w-charged-rails | ew | Muons and electrons can scatter elastically. At low energies electromagnetic exchange usually dominates the weak contribution.
-w-p1 | weak | A weak scattering process can change which lepton is observed on each line, while conserving electric charge overall.
-w-photon | ew_gauge | A lepton decay can be accompanied by radiation. Several diagrams can contribute to the same radiative final state.
-w-radiate | ew_gauge | The weak gauge bosons themselves take part in gauge interactions. Radiation is not limited to external charged matter.
+w-first-w | charged | A positively charged W can decay into a positron and an electron neutrino. The positron's fermion arrow points toward the vertex.
+w-exchange | charged | An electron and a neutrino can exchange a W. The charged particle emerges on the other line.
+w-outgoing-neutrino | charged | The charged-current vertex joins one charged lepton and one neutrino to a W. Rotating the drawing leaves the interaction unchanged.
+w-four-ends | charged | The W carries electric charge between the two lepton lines. Each vertex has a charged lepton on one side and a neutrino on the other.
+w-diagonal-neutrino | charged | A neutrino can propagate between two charged-current vertices, with a charged lepton on each external matter leg.
+w-two-paths | charged | A charged lepton and a neutrino can circulate together in a correction to the W propagator.
+w-photon-neutrinos | ew_gauge | Electron--positron annihilation supplies a virtual photon. A charged-lepton and W loop can couple it to a neutrino pair.
+w-double-exchange | ew_gauge | Two virtual W propagators link points around a closed fermion loop. Only the charged portions couple directly to the photons.
+w-charged-after-w | ew_gauge | A neutrino that interacts with a W can turn into a charged lepton, which can then couple to a photon.
+w-radiation-network | ew_gauge | The charged lines exchange a photon. W vertices connect the charged and neutral parts of the diagram.
+w-gauge-rails | ew_gauge | A virtual photon can transfer momentum between two charged W bosons. Each W retains its charge at the photon vertex.
+w-annihilation | ew_gauge | Oppositely charged W bosons can annihilate through a virtual photon. The photon can produce an electron and a positron.
+w-diamond | ew_gauge | A charged W loop can couple to photons at several vertices. The internal photon connects two points of that loop.
+w-loop-links | ew_gauge | The fermion loop changes between charged and neutral lines at W vertices. An internal photon links two charged segments.
+w-nested | ew_gauge | A photon couples to the inner charged loop. Neutral fermion lines connect the inner and outer parts through charged-current vertices.
 w-radiation-choice | ew_gauge | A process with several gauge lines is still built from local terms. Its different emission diagrams contribute to one amplitude.
-w-p3 | ew_gauge | Radiative muon decay has an additional photon in its final state. A single observed final state need not have one unique diagram.
 s-photon-exchange | qed | Quarks carry electric charge as well as color. A virtual photon can transfer momentum between them while preserving their colors.
 s-three-photon-rails | qed | Successive photon exchanges can link several quark lines. The color on each quark line stays the same through both interactions.
 s-quark-annihilation | qed | A quark and its antiquark can annihilate through a virtual photon and produce a pair with a different color.

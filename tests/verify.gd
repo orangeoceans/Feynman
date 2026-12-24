@@ -17,6 +17,7 @@ const FigureNote := preload("res://src/game/figure_note.gd")
 const OldAntimatter := preload("res://tests/retired_antimatter.gd")
 const OldStrongColor := preload("res://tests/retired_strong_color.gd")
 const OldWeak := preload("res://tests/retired_weak.gd")
+const OldWeakPractice := preload("res://tests/retired_weak_practice.gd")
 const OldFlavor := preload("res://tests/retired_flavor.gd")
 const OldOpening := preload("res://tests/retired_opening.gd")
 const OpeningAudit := preload("res://tests/opening_audit.gd")
@@ -224,6 +225,7 @@ func _solution_replay() -> void:
 		boards[board.id] = board
 	boards.merge(OldOpening.all())
 	boards.merge(OldAntimatter.all())
+	boards["w-dashed"] = OldWeak.dashed()
 	var solutions := Moves.solutions()
 	solutions.merge(Moves.retired())
 	_expect(Replay.pace(B.WAVE) == 1.0 and Replay.pace(P.CURL) == 1.0
@@ -694,22 +696,23 @@ func _weak_boson_notation() -> void:
 		"yellow photons and dotted upper-doublet strands encode separate properties")
 
 	var boards := Chapters.all()
-	var index := boards.map(func(board: Dictionary) -> String: return board.id).find("w-swap")
+	var index := boards.map(func(board: Dictionary) -> String: return board.id).find("w-exchange")
 	var game := Game.instantiate()
 	root.add_child(game)
 	game._open(index)
-	_expect(game.draft.add("top", "bottom", P.W) and game.draft.analysis.valid
-		and game.draft.can_reverse(0) and game.draft.replace(0, P.W, true) and game.draft.analysis.valid,
-		"reverse flips a W using the same brush")
+	_expect(game.draft.add("b", "a", P.W) and game.draft.analysis.valid
+		and game.draft.can_reverse(0) and game.draft.replace(0, P.W, true) and not game.draft.analysis.valid
+		and game.draft.replace(0, P.W, true) and game.draft.analysis.valid,
+		"reversing the W flips whether this exchange balances charge")
 	game._process(0.5)
 	var sampled: float = game.boson_phase
 	_expect(sampled > 0.0, "a placed W animates during play")
 	game._submit()
 	game._process(0.05)
 	var track: Replay.Track = game.replay.tracks.filter(func(t: Replay.Track) -> bool: return t.kind == P.W)[0]
-	var expected := Notation.trace_path(game.draft.nodes.bottom.at, game.draft.nodes.top.at,
+	var expected := Notation.trace_path(game.draft.nodes.b.at, game.draft.nodes.a.at,
 		P.W, game.draft.board, 0.0, sampled)
-	if track.from == "top":
+	if track.from == "a":
 		expected.reverse()
 	_expect(game.boson_phase == sampled and track.points == expected,
 		"the replay follows the zigzag at the exact phase shown on the board")
@@ -1332,8 +1335,8 @@ func _playthrough() -> void:
 		_click(Paper.CHECK.get_center(), touch)
 
 	_later_playthrough(game, solutions)
-	_select_level(game, game.chapter_starts[2] + Chapters.IDS[2].find("w-radiate"), true)
-	_expect(game.draft.board.id == "w-radiate", "the Weak radiation board has its own level number")
+	_select_level(game, game.chapter_starts[2] + Chapters.IDS[2].find("w-radiation-network"), true)
+	_expect(game.draft.board.id == "w-radiation-network", "the Weak radiation board has its own level number")
 	_select_level(game, opening_count - 1, false)
 	_expect(game.draft.board.id == "o-nested", "the last opening board has its own level number")
 	_select_level(game, 0, true)
@@ -1357,16 +1360,22 @@ func _playthrough() -> void:
 
 func _later_rules() -> void:
 	var boards := Chapters.all()
-	_expect(boards.size() == 77, "the campaign has 77 boards")
+	_expect(boards.size() == 82, "the campaign has 82 boards")
 	var by_id := {}
 	for board in boards:
 		by_id[board.id] = board
 	_expect(by_id.size() == boards.size(), "campaign IDs are unique")
 	var order: Array = by_id.keys()
-	_expect(order.slice(47, 51) == ["s-quark-loops", "s-color-tree", "s-photon-ring", "c-split"]
-		and order.slice(55, 59) == ["c-weave", "c-switchyard", "c-coupled-rings", "f-lepton-pair"],
+	_expect(order.slice(52, 56) == ["s-quark-loops", "s-color-tree", "s-photon-ring", "c-split"]
+		and order.slice(60, 64) == ["c-weave", "c-switchyard", "c-coupled-rings", "f-lepton-pair"],
 		"both challenge pairs finish their chapters")
-	_expect(order.slice(32, 40) == ["w-z-first", "w-z-gauge-rails", "w-z-neutrino-rails", "w-photon-vertex",
+	_expect(order.slice(22, 37) == ["w-first-w", "w-exchange", "w-outgoing-neutrino", "w-four-ends",
+		"w-diagonal-neutrino", "w-two-paths", "w-photon-neutrinos", "w-double-exchange", "w-charged-after-w",
+		"w-radiation-network", "w-gauge-rails", "w-annihilation", "w-diamond", "w-loop-links", "w-nested"]
+		and boards.slice(22, 37).all(func(board: Dictionary) -> bool:
+			return P.Z not in board.tools and P.Z not in board.forces and not board.get("optional", false)),
+		"all fifteen charged-current sketches precede the Z in sketch order")
+	_expect(order.slice(37, 45) == ["w-z-first", "w-z-gauge-rails", "w-z-neutrino-rails", "w-photon-vertex",
 		"w-z-gauge-loop", "w-z-neutrino-loop", "w-radiation-choice", "w-z-finale"],
 		"the sketches run in order and the retained Z puzzle sits just before the finale")
 	var retired := OldWeak.neighbors()
@@ -1374,6 +1383,11 @@ func _later_rules() -> void:
 	var draft_id := "draft-" + "w-p2".sha256_text().left(16)
 	_expect(migrated.has("order") and migrated.order.has(draft_id) and migrated.levels[draft_id].fixed == retired.fixed,
 		"an earlier Z puzzle edited by the player imports as a custom draft")
+	retired = OldWeak.dashed()
+	migrated = Pack.decode(Pack.encode([retired]), boards)
+	draft_id = "draft-" + retired.id.sha256_text().left(16)
+	_expect(migrated.has("order") and migrated.order.has(draft_id) and migrated.levels[draft_id].fixed == retired.fixed,
+		"a replaced pre-Z puzzle edited by the player imports as a custom draft")
 	var vertex: Dictionary = by_id["w-photon-vertex"]
 	_expect(vertex.tools == [B.WAVE, P.W, P.Z] and vertex.fixed == [["j", "p", B.WAVE]],
 		"the photon vertex starts with one fixed photon and the three brushes in the sketch")
@@ -1434,8 +1448,8 @@ func _later_rules() -> void:
 		"the lower photon no longer solves pair production on its own")
 	_expect(production.add("brp", "b", B.SOLID) and production.analysis.valid,
 		"completing the reversed-flow matter leg solves pair production")
-	_expect(by_id["w-muon"].nodes.lowerl.kind == B.TRIANGLE and by_id["w-muon"].tools == [B.WAVE, B.SOLID],
-		"the muon is introduced by completing its rail as well as the bridge")
+	_expect(by_id["w-nested"].fixed.size() == 1 and by_id["w-nested"].fixed[0][2] == P.W,
+		"the last pre-Z puzzle leaves only an outer W arc printed on the board")
 
 	var pilot_board: Dictionary = OldFlavor.all()["f-pilot"]
 	var pilot := Diagram.new(pilot_board)
@@ -1634,6 +1648,7 @@ func _practice_levels() -> void:
 		boards[board.id] = board
 	boards.merge(OldOpening.all())
 	boards.merge(OldAntimatter.all())
+	boards.merge(OldWeakPractice.all())
 	boards["w-p2"] = OldWeak.neighbors()
 	var alternates := Moves.practice_alternatives()
 	for id: String in alternates:
@@ -1665,16 +1680,16 @@ func _practice_levels() -> void:
 		"the missing down quark is not a second-generation strange quark")
 	var pack := Pack.decode(Pack.encode(Chapters.all()), Chapters.all())
 	_expect(pack.has("levels") and pack.levels.size() == Chapters.all().size()
-		and pack.levels["w-p1"].tools.has(P.W), "all practice boards round-trip through the editor")
+		and pack.levels["w-exchange"].tools.has(P.W), "all shipped boards round-trip through the editor")
 
 	var game = Game.instantiate()
 	root.add_child(game)
-	var ids: Array = game.boards.map(func(b: Dictionary): return b.id)
-	var resume: int = ids.find("w-first-dash")
-	for i in resume:
-		game.completed[i] = not game.boards[i].get("practice", false)
-	_expect(game._unlocked(resume) and game._unlocked(ids.find("w-dashed")),
-		"the next required puzzle and the preceding optional practice are both available")
+	var first: int = game.chapter_starts[2]
+	game._open(first)
+	game.boards[first + 1].optional = true
+	game.completed[first] = true
+	_expect(game._next_required() == first + 2 and game._unlocked(first + 1) and game._unlocked(first + 2),
+		"an editor-authored optional board is available and can be skipped")
 	game.free()
 
 
@@ -1712,10 +1727,6 @@ func _review_changes() -> void:
 		and tag.analysis.valid, "backward color inference requires a tag and an emission")
 	_expect(tag.stroke_kind(1) == B.SOLID and tag.stroke_kind(1, true) == "qr",
 		"the replay reveals the inferred red parent without printing the answer on the starting diagram")
-	var radiation := Diagram.new(boards["w-radiate"])
-	_expect(radiation.add("prp", "c", B.WAVE) and not radiation.analysis.valid and radiation.add("c", "b", P.W)
-		and radiation.analysis.valid, "radiating from W now needs a second segment")
-
 	for other_side: bool in [false, true]:
 		for kind: String in [B.WAVE, P.Z]:
 			var neighbors := Diagram.new(comparison_board)
@@ -1921,9 +1932,7 @@ func _progression_contrasts() -> void:
 	for spec: Array in [
 		["o-electron", "j", "r", B.SOLID],
 		["o-solid", "left", "right", B.SOLID],
-		["w-dashed", "lp", "rp", P.DASH],
-		["w-first-dash", "nrp", "b", P.DASH],
-		["w-swap", "top", "bottom", P.W],
+		["w-outgoing-neutrino", "a", "n", P.DASH],
 		["w-z-neutrino-rails", "top", "bottom", P.Z],
 		["f-strands", "lp", "rp", P.CHARM],
 		["f-dots", "lp", "rp", P.STRANGE],

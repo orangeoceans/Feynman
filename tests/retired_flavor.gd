@@ -2,7 +2,8 @@ extends RefCounted
 ## Old flavor boards keep their rules and save migration covered.
 
 const Chapters := preload("res://src/game/chapters.gd")
-const Practice := preload("res://src/game/practice_levels.gd")
+const Practice := preload("res://tests/retired_weak_practice.gd")
+const OldAntimatter := preload("res://tests/retired_antimatter.gd")
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const F := B.WAVE
@@ -31,8 +32,8 @@ static func all() -> Dictionary:
 
 
 static func flavor() -> Array[Dictionary]:
-	var strands := Chapters._strand([P.UP, P.CHARM], P.CHARM, [P.UP, P.CHARM], true)
-	var flavors := Chapters._strand([P.CHARM, P.STRANGE], P.STRANGE, [P.CHARM, P.STRANGE], true)
+	var strands := OldAntimatter._strand([P.UP, P.CHARM], P.CHARM, [P.UP, P.CHARM], true)
+	var flavors := OldAntimatter._strand([P.CHARM, P.STRANGE], P.STRANGE, [P.CHARM, P.STRANGE], true)
 	strands.bundles = true
 	flavors.bundles = true
 	return [strands, flavors]

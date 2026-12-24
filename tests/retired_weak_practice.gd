@@ -1,5 +1,5 @@
 extends RefCounted
-## Reinforcement boards from the Practice Puzzles design page.
+## Archived alternate-solution fixtures for the original weak practice boards.
 
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
@@ -11,7 +11,6 @@ const N := P.NU_E
 const V := P.NU_M
 const D := P.DASH
 const W := P.W
-const Z := P.Z
 
 
 static func all() -> Dictionary:

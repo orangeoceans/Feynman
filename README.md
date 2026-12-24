@@ -1,6 +1,6 @@
 # A Videogame Introduction to the Standard Model of Particle Physics
 
-A drawing puzzle with 77 playable boards, including 13 in the arrowless opening and nine in Antiparticles and Crossing. Later chapters cover Antiparticles and Crossing, Weak and Mixed Forces, Strong Force, Gluons, Flavor, and Mixed Interactions.
+A drawing puzzle with 82 playable boards, including 13 in the arrowless opening, nine in Antiparticles and Crossing, and 15 weak puzzles before the first Z boson. Later chapters cover Strong Force, Gluons, Flavor, and Mixed Interactions.
 
 ## Play
 

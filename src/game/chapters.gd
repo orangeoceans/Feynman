@@ -8,13 +8,11 @@ const Antimatter := preload("res://src/game/antimatter_levels.gd")
 const Strong := preload("res://src/game/strong_levels.gd")
 const Mixed := preload("res://src/game/mixed_levels.gd")
 const Flavor := preload("res://src/game/flavor_levels.gd")
-const Practice := preload("res://src/game/practice_levels.gd")
+const Weak := preload("res://src/game/weak_levels.gd")
 const E := B.CIRCLE
-const M := B.TRIANGLE
 const S := B.SOLID
 const F := B.WAVE
 const N := P.NU_E
-const V := P.NU_M
 const D := P.DASH
 const W := P.W
 const Z := P.Z
@@ -26,8 +24,10 @@ const IDS := [
 		"o-arc", "o-nested"],
 	["a-arrow", "a-opposite-pair", "a-exchange", "a-three-rails", "a-fold", "a-mirror",
 		"a-ring", "a-weave", "a-triangle"],
-	["w-muon", "w-dashed", "w-first-dash", "w-swap", "w-split", "w-charged-rails",
-		"w-p1", "w-photon", "w-radiate", "w-p3", "w-z-first", "w-z-gauge-rails", "w-z-neutrino-rails",
+	["w-first-w", "w-exchange", "w-outgoing-neutrino", "w-four-ends", "w-diagonal-neutrino",
+		"w-two-paths", "w-photon-neutrinos", "w-double-exchange", "w-charged-after-w", "w-radiation-network",
+		"w-gauge-rails", "w-annihilation", "w-diamond", "w-loop-links", "w-nested",
+		"w-z-first", "w-z-gauge-rails", "w-z-neutrino-rails",
 		"w-photon-vertex", "w-z-gauge-loop", "w-z-neutrino-loop", "w-radiation-choice", "w-z-finale"],
 	["s-photon-exchange", "s-three-photon-rails", "s-quark-annihilation", "s-color-transfer",
 		"s-color-cascade", "s-quark-radiation", "s-color-relay", "s-quark-loops", "s-color-tree", "s-photon-ring"],
@@ -38,53 +38,20 @@ const IDS := [
 	["m-charged-current", "m-radiative-pair", "m-color-before-flavor", "m-crossed-currents", "m-color-ring",
 		"m-color-fork", "m-four-gluon-relay", "m-neutral-box", "m-open-construction", "m-all-currents"],
 ]
-const OPTIONAL := [
-	"w-dashed",
-]
 
 
 static func all() -> Array[Dictionary]:
 	var boards: Array[Dictionary] = []
-	var chapters := [Opening.all(), Antimatter.all(), weak(), Strong.strong(), Strong.gluons(), Flavor.all(), Mixed.all()]
-	var practice := Practice.all()
+	var weak := Weak.all()
+	weak.append_array(_z_levels())
+	var chapters := [Opening.all(), Antimatter.all(), weak, Strong.strong(), Strong.gluons(), Flavor.all(), Mixed.all()]
 	for i in chapters.size():
-		var core := 0
-		for id: String in IDS[i]:
-			var board: Dictionary
-			if practice.has(id):
-				board = practice[id]
-				board.practice = true
-			else:
-				board = chapters[i][core]
-				core += 1
-			board.id = id
+		for j in chapters[i].size():
+			var board: Dictionary = chapters[i][j]
+			board.id = IDS[i][j]
 			board.chapter = i
-			if id in OPTIONAL:
-				board.optional = true
 			boards.append(board)
 	return boards
-
-
-static func weak() -> Array[Dictionary]:
-	var muon := _board([F, S], [E, M], [F])
-	_rail(muon, "upper", 238, E)
-	_joints(muon, {"lower": [560, 460]})
-	_end(muon, "lowerl", 164, 460, M, "lower")
-	_end(muon, "lowerr", 956, 460, M, "", false)
-
-	var dashed := _strand([S, D], N, [E, N])
-	var first_dash := _decay("", true)
-	first_dash.tools = [S, D]
-	var split := _decay()
-
-	var swap := _board([F, S, W], [E, M, N, V], [F, W])
-	_rail(swap, "top", 238, V, M)
-	_rail(swap, "bottom", 460, E, N)
-
-	var charged := B.bridge(M, E)
-	var levels: Array[Dictionary] = [muon, dashed, first_dash, swap, split, charged, _decay("e"), _decay("w")]
-	levels.append_array(_z_levels())
-	return levels
 
 
 static func _z_levels() -> Array[Dictionary]:
@@ -166,15 +133,6 @@ static func _z_finale() -> Dictionary:
 	return board
 
 
-static func _strand(tools: Array, kind: String, species: Array, directed := false) -> Dictionary:
-	var board := B.continuation(tools[0], kind)
-	board.merge({"tools": tools, "species": species, "forces": [], "directed": directed}, true)
-	if directed:
-		board.nodes.l.outgoing = true
-		board.nodes.r.outgoing = false
-	return board
-
-
 static func _board(tools: Array, species: Array, forces: Array, directed := false) -> Dictionary:
 	var board := B.make(tools, tools[0])
 	board.merge({"species": species, "forces": forces, "directed": directed})
@@ -205,27 +163,6 @@ static func _rail(board: Dictionary, id: String, y: float, incoming: String, out
 	_joints(board, {id: [560, y]})
 	_end(board, id + "l", 164, y, incoming, id, true)
 	_end(board, id + "r", 956, y, outgoing if not outgoing.is_empty() else incoming, id, false)
-
-
-static func _decay(radiation := "", charged_ready := false) -> Dictionary:
-	var board := _board([S, D, F, W] if radiation else [S, D, W], [E, M, N, V], [F, W])
-	_joints(board, {"a": [405, 286], "b": [694 if radiation == "w" else 635, 389]})
-	_end(board, "ml", 164, 286, M, "a")
-	_end(board, "mr", 956, 198, V, "a", false)
-	if radiation == "w":
-		_joints(board, {"c": [552, 348]})
-		_edge(board, "a", "c", W)
-	else:
-		_edge(board, "a", "b", W)
-	_end(board, "nr", 956, 348, N, "b" if radiation else "", false)
-	if radiation == "e":
-		_joints(board, {"c": [801, 430]})
-		_edge(board, "b", "c", E)
-	_end(board, "er", 956, 470, E, "c" if radiation == "e" else ("b" if radiation or charged_ready else ""), false)
-	if radiation:
-		_end(board, "pr", 956, 541, F)
-		board.brush = F
-	return board
 
 
 static func _radiation_choice() -> Dictionary:
