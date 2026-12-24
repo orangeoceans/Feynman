@@ -14,9 +14,13 @@ static func inspect(board: Dictionary) -> Dictionary:
 			B.JUNCTION: remaining[id] = Vector2i(2, 1)
 			B.TERMINAL: remaining[id] = Vector2i(0, 1) if node.kind == B.WAVE else Vector2i(1, 0)
 			B.PORT:
-				var at: int = board.fixed.find_custom(func(e: Array) -> bool: return id == e[0] or id == e[1])
-				assert(at >= 0, "The shipped opening only uses ports with a fixed line.")
-				remaining[id] = Vector2i(0, 2) if board.fixed[at][2] == B.WAVE else Vector2i(2, 0)
+				var kind := ""
+				for edge: Array in board.fixed:
+					if id == edge[0] or id == edge[1]:
+						kind = edge[2]
+						break
+				assert(not kind.is_empty(), "The shipped opening only uses ports with a fixed line.")
+				remaining[id] = Vector2i(0, 2) if kind == B.WAVE else Vector2i(2, 0)
 	for edge: Array in board.fixed:
 		var slot := int(edge[2] == B.WAVE)
 		remaining[edge[0]][slot] -= 1

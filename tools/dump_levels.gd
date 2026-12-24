@@ -19,7 +19,7 @@ func _initialize() -> void:
 		return
 	var field := Paper.FIELD
 	var data: Dictionary = JSON.parse_string(Pack.encode(Chapters.all()))
-	data.merge({"kinds": Pack.KINDS, "roles": Pack.ROLES, "flags": Pack.FLAGS,
+	data.merge({"kinds": Pack.kinds(), "roles": Pack.ROLES, "flags": Pack.FLAGS,
 		"maxLevels": Pack.MAX_LEVELS, "maxSize": Pack.MAX_SIZE,
 		"field": [field.position.x, field.position.y, field.end.x, field.end.y]})
 	file.store_string(JSON.stringify(data))

@@ -437,7 +437,7 @@ func _opening_replay() -> void:
 
 func _weave_replay() -> void:
 	var boards := Chapters.all()
-	var index := boards.find_custom(func(board: Dictionary) -> bool: return board.id == "a-weave")
+	var index := boards.map(func(board: Dictionary) -> String: return board.id).find("a-weave")
 	var weave := Diagram.new(boards[index])
 	for move: Array in Moves.solutions()["a-weave"]:
 		weave.add(move[0], move[1], B.SOLID)
@@ -689,7 +689,7 @@ func _weak_boson_notation() -> void:
 		"yellow photons and dotted upper-doublet strands encode separate properties")
 
 	var boards := Chapters.all()
-	var index := boards.find_custom(func(board: Dictionary) -> bool: return board.id == "w-swap")
+	var index := boards.map(func(board: Dictionary) -> String: return board.id).find("w-swap")
 	var game := Game.instantiate()
 	root.add_child(game)
 	game._open(index)
@@ -708,7 +708,7 @@ func _weak_boson_notation() -> void:
 		expected.reverse()
 	_expect(game.boson_phase == sampled and track.points == expected,
 		"the replay follows the zigzag at the exact phase shown on the board")
-	game._open(boards.find_custom(func(board: Dictionary) -> bool: return board.id == "s-quark-loops"))
+	game._open(boards.map(func(board: Dictionary) -> String: return board.id).find("s-quark-loops"))
 	game._process(0.5)
 	sampled = game.boson_phase
 	_expect(sampled > 0.0, "a colored gluon scrolls during play")
@@ -1001,6 +1001,20 @@ func _quark_ink() -> void:
 			"the %s color-charge tag overrides the family tint" % hue)
 
 
+func _same_level_record(expected: Dictionary, actual: Dictionary) -> bool:
+	var restored := actual.duplicate(true)
+	# Godot 4.3 rounds JSON numbers at a precision far below a board pixel.
+	for key: String in ["fixed", "bends"]:
+		var source: Array = expected.get(key, [])
+		var parsed: Array = restored.get(key, [])
+		if source.size() != parsed.size():
+			return false
+		for i in source.size():
+			if source[i].size() == 4 and parsed[i].size() == 4 and absf(parsed[i][3] - source[i][3]) < 1e-9:
+				parsed[i][3] = source[i][3]
+	return restored == expected
+
+
 func _level_editor() -> void:
 	var boards := Chapters.all()
 	var encoded := Pack.encode(boards)
@@ -1009,7 +1023,7 @@ func _level_editor() -> void:
 	if not decoded.has("levels"):
 		return
 	for board: Dictionary in boards:
-		_expect(decoded.levels[board.id] == board, "round trip preserves " + board.id)
+		_expect(_same_level_record(board, decoded.levels[board.id]), "round trip preserves " + board.id)
 	var older: Dictionary = OldOpening.all()["o-loop"]
 	var later: Dictionary = boards.back().duplicate(true)
 	var migrated := Pack.decode(Pack.encode([older, later], "", ["o-loop", later.id]), boards)
@@ -1042,6 +1056,10 @@ func _level_editor() -> void:
 	editor.save_path = "user://test-editor-drafts.json"
 	editor.open_level(photon)
 	_expect(editor.picker.item_count == boards.size(), "every level is available without unlocking")
+	var colored_charm: int = editor.particle_kinds.find("charm:g")
+	_expect(colored_charm >= 0 and editor.kinds.item_count == editor.particle_kinds.size()
+		and editor.kinds.get_item_text(colored_charm) == "charm:g".capitalize(),
+		"the particle dropdown includes the mixed flavor and color kinds")
 	editor._press(Vector2(555, 494))
 	editor._move(Vector2(595, 480))
 	editor._release()

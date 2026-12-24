@@ -43,6 +43,7 @@ var picker: OptionButton
 var targets: OptionButton
 var roles: OptionButton
 var kinds: OptionButton
+var particle_kinds := Pack.kinds()
 var outgoing: Button
 var four: Button
 var reverse: Button
@@ -97,7 +98,7 @@ func _ready() -> void:
 	row.add_child(info)
 	roles = _options(row, "Point type", Pack.ROLES)
 	roles.item_selected.connect(_change_role)
-	kinds = _options(row, "Particle", Pack.KINDS)
+	kinds = _options(row, "Particle", particle_kinds)
 	kinds.item_selected.connect(_change_kind)
 	targets = _options(row, "Find a point or stroke by name", [])
 	targets.custom_minimum_size.x = 178
@@ -192,7 +193,7 @@ func open_level(value: int) -> void:
 	index = value
 	picker.select(index)
 	board = _level(order[index]).duplicate(true)
-	tool_kind = Pack.KINDS.find(board.brush)
+	tool_kind = particle_kinds.find(board.brush)
 	mode = ADD if board.nodes.is_empty() else SELECT
 	_select("", -1)
 	message.text = "Draft saved on this device." if edits.has(board.id) else "Original level"
@@ -320,9 +321,9 @@ func _refresh() -> void:
 	elif mode == ADD:
 		kinds.select(terminal_kind)
 	elif edge >= 0:
-		kinds.select(Pack.KINDS.find(board.fixed[edge][2]))
+		kinds.select(particle_kinds.find(board.fixed[edge][2]))
 	elif node.get("role") == "terminal":
-		kinds.select(Pack.KINDS.find(node.kind))
+		kinds.select(particle_kinds.find(node.kind))
 	kinds.visible = (mode == CONNECT or (mode == ADD and add_role == Pack.ROLES.find("terminal"))
 		or (mode == SELECT and (edge >= 0 or node.get("role") == "terminal")))
 	targets.visible = mode != ADD and (mode == CONNECT or (node.is_empty() and edge < 0))
@@ -379,7 +380,7 @@ func _press(at: Vector2) -> void:
 			i += 1
 		var role: String = Pack.ROLES[add_role]
 		board.nodes["n%d" % i] = {"at": at, "role": role,
-			"kind": Pack.KINDS[terminal_kind] if role == "terminal" else ""}
+			"kind": particle_kinds[terminal_kind] if role == "terminal" else ""}
 		selected = "n%d" % i
 		mode = SELECT
 		_record(before)
@@ -394,7 +395,7 @@ func _press(at: Vector2) -> void:
 			_clear_preview()
 			canvas.preview_from = node
 			canvas.preview_to = board.nodes[node].at
-			canvas.preview_kind = Pack.KINDS[tool_kind]
+			canvas.preview_kind = particle_kinds[tool_kind]
 	elif mode == SELECT:
 		var nearby := -1
 		if node.is_empty():
@@ -416,7 +417,7 @@ func _connect_node(node: String) -> void:
 	if selected.is_empty() or selected == node:
 		_select(node if selected.is_empty() else "", -1)
 		return
-	var kind: String = Pack.KINDS[tool_kind]
+	var kind: String = particle_kinds[tool_kind]
 	for stroke: Array in board.fixed:
 		if selected in [stroke[0], stroke[1]] and node in [stroke[0], stroke[1]] and (
 				not board.get("parallel_lines", false) or P.matter(stroke[2]) == P.matter(kind)):
@@ -444,7 +445,7 @@ func _move(at: Vector2) -> void:
 		canvas.preview_from = draw_from
 		canvas.snap = target if target != draw_from else ""
 		canvas.preview_to = at if canvas.snap.is_empty() else board.nodes[canvas.snap].at
-		canvas.preview_kind = Pack.KINDS[tool_kind]
+		canvas.preview_kind = particle_kinds[tool_kind]
 		canvas.queue_redraw()
 	elif not drag_before.is_empty() and board.nodes.has(selected):
 		board.nodes[selected].at = (at + grip).clamp(Paper.FIELD.position, Paper.FIELD.end)
@@ -510,7 +511,7 @@ func _change_role(value: int) -> void:
 	var before := board.duplicate(true)
 	var node: Dictionary = board.nodes[selected]
 	node.role = Pack.ROLES[value]
-	node.kind = (Pack.KINDS[terminal_kind] if node.kind.is_empty() else node.kind) if node.role == "terminal" else ""
+	node.kind = (particle_kinds[terminal_kind] if node.kind.is_empty() else node.kind) if node.role == "terminal" else ""
 	if node.role != "terminal":
 		node.erase("outgoing")
 	if node.role != "junction":
@@ -528,9 +529,9 @@ func _change_kind(value: int) -> void:
 		return
 	var before := board.duplicate(true)
 	if edge >= 0:
-		board.fixed[edge][2] = Pack.KINDS[value]
+		board.fixed[edge][2] = particle_kinds[value]
 	elif not selected.is_empty() and board.nodes[selected].role == "terminal":
-		board.nodes[selected].kind = Pack.KINDS[value]
+		board.nodes[selected].kind = particle_kinds[value]
 	_record(before)
 
 

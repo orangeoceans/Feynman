@@ -8,9 +8,9 @@ const FORMAT := "feynman-levels"
 const VERSION := 1
 const MAX_SIZE := 1048576
 const MAX_LEVELS := 128
-const KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "curl", "nu_e", "nu_m",
+const BASE_KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "curl", "nu_e", "nu_m",
 	"quark", "charm", "strange", "up", "down", "top", "bottom", "qr", "qg", "qb", "rg", "gr", "rb", "br", "gb", "bg",
-	"tau", "nu_t"] + P.FLAVORED_COLORS
+	"tau", "nu_t"]
 const ROLES := ["junction", "terminal", "port"]
 const FLAGS := ["directed", "reject_mismatch", "color", "bundles", "hold_incomplete",
 	"free_four_way", "optional", "parallel_lines", "w_charge"]
@@ -24,6 +24,12 @@ const RETIRED_STRONG := ["s-bridge", "s-fork", "s-four", "s-capacities", "s-rail
 const RETIRED_COLOR := ["c-swap", "c-choose", "c-p1", "c-pass", "c-tag", "c-retag",
 	"c-p2", "c-fork-example", "c-fork", "c-backward", "c-p3"]
 const RETIRED_FLAVOR := ["f-strands", "f-dots", "f-pilot", "f-p1", "f-p2", "f-p3", "f-bottom"]
+
+
+static func kinds() -> Array:
+	var particles := BASE_KINDS.duplicate()
+	particles.append_array(P.FLAVORED_COLORS)
+	return particles
 
 
 static func encode(levels: Array, indent := "", order: Variant = null) -> String:
@@ -130,12 +136,13 @@ static func _migrate_retired(pack: Dictionary, index: Dictionary) -> void:
 		for id: String in replacements:
 			draft_chapters[replacements[id]] = retired[id]
 		for id: String in replacements:
-			var boundary: int = order.find_custom(func(key: String) -> bool:
-				return index.get(key, draft_chapters.get(key, -1)) > retired[id])
-			if boundary == -1:
-				order.append(replacements[id])
-			else:
-				order.insert(boundary, replacements[id])
+			var boundary: int = order.size()
+			for i in order.size():
+				var key: String = order[i]
+				if index.get(key, draft_chapters.get(key, -1)) > retired[id]:
+					boundary = i
+					break
+			order.insert(boundary, replacements[id])
 		pack.order = order
 	elif order is Array and order.any(func(id: Variant) -> bool: return retired.has(id)):
 		var kept := ["o-solid-continuation", "o-wave-continuation", "a-arrow"]
@@ -173,7 +180,7 @@ static func _validate(board: Dictionary) -> String:
 			return "Invalid node ID or record."
 		if not node.get("role") in ROLES:
 			return "Unknown role on node %s." % id
-		if not (node.get("kind") in KINDS if node.role == "terminal" else node.get("kind") == ""):
+		if not (_known_kind(node.get("kind")) if node.role == "terminal" else node.get("kind") == ""):
 			return "Invalid particle on node %s." % id
 		if not _position(node.get("at")):
 			return "Node %s is outside the board." % id
@@ -233,7 +240,7 @@ static func _number(value: Variant) -> bool:
 
 static func _stroke(nodes: Dictionary, edge: Variant) -> bool:
 	return (edge is Array and edge.size() in [3, 4] and _pair(nodes, edge[0], edge[1])
-		and edge[2] in KINDS and (edge.size() == 3 or (_number(edge[3]) and absf(edge[3]) <= 500.0)))
+		and _known_kind(edge[2]) and (edge.size() == 3 or (_number(edge[3]) and absf(edge[3]) <= 500.0)))
 
 
 static func _position(at: Variant) -> bool:
@@ -245,12 +252,16 @@ static func _pair(nodes: Dictionary, a: Variant, b: Variant) -> bool:
 	return a is String and b is String and a != b and nodes.has(a) and nodes.has(b)
 
 
+static func _known_kind(value: Variant) -> bool:
+	return value in BASE_KINDS or value in P.FLAVORED_COLORS
+
+
 static func _kinds(values: Variant) -> bool:
 	if not values is Array:
 		return false
 	var seen := {}
 	for kind in values:
-		if not kind in KINDS or seen.has(kind):
+		if not _known_kind(kind) or seen.has(kind):
 			return false
 		seen[kind] = true
 	return true

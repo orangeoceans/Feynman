@@ -197,7 +197,11 @@ func add(from: String, to: String, brush: String, at := Vector2.ZERO) -> bool:
 
 func tag_stroke() -> int:
 	var tag: Array = board.get("tag", [])
-	return -1 if tag.is_empty() else strokes.find_custom(func(edge: Array) -> bool: return edge[0] == tag[0])
+	if not tag.is_empty():
+		for i in strokes.size():
+			if strokes[i][0] == tag[0]:
+				return i
+	return -1
 
 
 func set_tag(brush: String) -> bool:
