@@ -3,7 +3,7 @@ extends Control
 signal stanza_shown(label: Label, clip: Rect2)
 
 const Paper := preload("res://src/game/paper.gd")
-const Type := preload("res://src/game/document_type.gd")
+const Handwriting := preload("res://assets/fonts/feynman-handwriting.ttf")
 const WIDTH := 440
 const SOURCE := "res://assets/poem/feynman.txt"
 const TEXT_AREA := Rect2(50, 55, 390, 669)
@@ -65,8 +65,8 @@ func reveal(count: int, animate := true) -> void:
 		stanza.text = sections[i]
 		stanza.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		stanza.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stanza.add_theme_font_override("font", Type.italic)
-		stanza.add_theme_font_size_override("font_size", 20)
+		stanza.add_theme_font_override("font", Handwriting)
+		stanza.add_theme_font_size_override("font_size", 19)
 		stanza.add_theme_color_override("font_color", Paper.INK)
 		stanza.add_theme_constant_override("line_spacing", 4)
 		poetry.add_child(stanza)

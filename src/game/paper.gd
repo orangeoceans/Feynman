@@ -291,13 +291,9 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 			if not settled and not tag.is_empty() and id == tag[0]:
 				_tag_badge(canvas, at, draft.can_attach(id))
 			if kind.is_empty():
-				canvas.draw_circle(at, 7.5, INK, false, 2.3, true)
 				var outward := center.direction_to(at) if at != center else Vector2.RIGHT
-				var side := outward.orthogonal() * 5.3
-				var base := at + outward * 20.5
-				canvas.draw_colored_polygon(PackedVector2Array([
-					at + outward * 7.0, base - side, base + side,
-				]), INK)
+				Sketch.stamp(canvas, at, 8.75, INK, Sketch.Stamp.OPEN_RING)
+				Sketch.stamp(canvas, at + outward * 15.0, 7.0, INK, Sketch.Stamp.POINTER, outward.angle() + PI)
 			else:
 				Notation.terminal(canvas, at, kind, INK, PAPER, draft.board, sketch)
 			if id in [source, snap, hover]:

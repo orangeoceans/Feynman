@@ -1,4 +1,4 @@
-"""Rasterize ink profiles traced from the opening, W, and split-gluon sketches."""
+"""Rasterize the stroke and marker traces from the handwriting sample sheet."""
 
 from pathlib import Path
 
@@ -8,46 +8,65 @@ from PIL import Image, ImageDraw
 SIZE = 256
 SCALE = 4
 ROW = 36
-STAMP = 64
+STAMP = 56
+STAMP_Y = 144
 OUTPUT = Path(__file__).resolve().parents[1] / "assets" / "ink" / "sketch.png"
 
 # Each knot gives the two edges of the pen stroke, relative to its center.
 # Normalize the traces so the game can lay them along any line and tint the ink.
 PROFILES = [
-    # The slightly rising black stubs in the opening and split-gluon sketches.
-    [(0, -5, 5), (11, -6, 4), (24, -7, 4), (39, -8, 5), (58, -6, 7),
-     (76, -4, 9), (100, -3, 9), (116, -2, 8), (132, -5, 7), (146, -8, 4),
-     (163, -9, 2), (178, -8, 4), (191, -5, 7), (212, -4, 7), (234, -7, 5), (255, -5, 5)],
-    # The pressure changes around the hand-drawn photon crests.
-    [(0, -5, 5), (13, -5, 7), (34, -4, 8), (48, -8, 7), (64, -9, 4),
-     (81, -7, 4), (98, -5, 7), (114, -5, 9), (125, -6, 9), (144, -10, 5),
-     (163, -9, 3), (192, -4, 7), (208, -3, 9), (223, -5, 9), (236, -7, 6), (255, -5, 5)],
-    # The broad marker and sharper corners of the purple W and Z sketch.
-    [(0, -6, 6), (17, -5, 6), (33, -8, 6), (52, -9, 5), (67, -7, 7),
-     (84, -5, 9), (112, -4, 7), (128, -5, 5), (144, -8, 3), (162, -9, 5),
-     (181, -7, 7), (203, -7, 9), (221, -4, 8), (243, -5, 7), (255, -6, 6)],
+    # Second solid sample, with the rising baseline removed.
+    [(0, -4, 4), (12, -6, 5), (29, -8, 4), (43, -7, 3), (57, -6, 4),
+     (70, -5, 6), (92, -4, 6), (119, -5, 5), (139, -6, 3), (160, -8, 4),
+     (181, -7, 5), (197, -5, 6), (217, -6, 4), (237, -7, 4), (255, -5, 5)],
+    # The pressure rises on the second wavy sample's longer downstrokes.
+    [(0, -4, 4), (10, -5, 5), (29, -4, 7), (43, -4, 3), (57, -7, 5),
+     (75, -7, 8), (93, -5, 6), (108, -8, 5), (132, -6, 8), (154, -7, 4),
+     (173, -8, 7), (191, -4, 7), (211, -7, 8), (232, -4, 4), (255, -3, 3)],
+    # The midpoint and descending teeth of the second zigzag sample.
+    [(0, -5, 5), (19, -6, 5), (33, -5, 6), (52, -5, 6), (79, -6, 6),
+     (98, -8, 6), (107, -4, 4), (125, -5, 6), (139, -7, 5), (159, -5, 4),
+     (178, -6, 7), (201, -7, 7), (222, -6, 6), (240, -5, 7), (255, -6, 5)],
     # A broad slash stays inked all the way to the gluon's shared seam.
-    [(0, -18, 18), (18, -18, 18), (43, -16, 17), (71, -14, 17),
-     (104, -16, 18), (139, -17, 15), (177, -17, 14), (208, -15, 17), (255, -13, 14)],
+    [(0, -18, 18), (20, -17, 17), (46, -15, 17), (76, -15, 18),
+     (111, -15, 17), (146, -16, 17), (181, -17, 16), (216, -15, 14), (255, -11, 12)],
 ]
 
-# One filled pen dot from the junction sketches, with variations at its rim.
-DOT = [(30, 2), (44, 5), (54, 12), (59, 21), (62, 34), (58, 47), (48, 57),
-       (36, 61), (23, 59), (13, 55), (6, 47), (2, 36), (4, 23), (10, 13), (18, 7)]
+# Marker silhouettes in a common 64-unit coordinate space.
+DOT = [(27, 3), (39, 3), (48, 7), (54, 15), (59, 25), (60, 35), (57, 46),
+       (51, 54), (42, 60), (32, 61), (22, 58), (13, 52), (6, 43), (3, 32),
+       (5, 22), (10, 14), (19, 7)]
+SQUARE = [(6, 8), (10, 6), (48, 3), (57, 4), (58, 10), (59, 39), (61, 52),
+          (58, 57), (51, 60), (16, 61), (8, 63), (5, 58), (4, 47), (5, 21)]
+TRIANGLE = [(28, 4), (32, 2), (36, 5), (42, 14), (47, 25), (54, 35),
+            (61, 48), (60, 53), (54, 55), (42, 55), (24, 58), (10, 60),
+            (4, 58), (3, 54), (9, 41), (16, 28), (21, 16)]
+DASH = [(2, 34), (5, 30), (14, 27), (33, 24), (51, 23), (60, 25), (63, 28),
+        (58, 33), (49, 36), (27, 39), (10, 40), (4, 38)]
+POINTER = [(4, 10), (8, 8), (21, 14), (33, 20), (58, 28), (63, 32),
+           (59, 36), (35, 45), (10, 55), (4, 55), (3, 50), (4, 37)]
+RING = [(34, 2), (44, 3), (54, 9), (60, 19), (62, 31), (60, 43), (55, 52),
+        (46, 59), (34, 62), (23, 60), (14, 55), (7, 48), (3, 37), (3, 26), (7, 16), (17, 7)]
+RING_HOLE = [(31, 13), (40, 14), (47, 18), (51, 26), (52, 34), (49, 42),
+             (43, 48), (33, 50), (23, 48), (16, 42), (13, 33), (15, 24), (21, 17)]
+STAMPS = [DOT, DOT, RING, SQUARE, TRIANGLE, DASH, RING, POINTER]
 
 
 def stamp(draw, index):
-    x, y = index * STAMP, 160
-    draw.polygon([((u + x) * SCALE, (v + y) * SCALE) for u, v in DOT], fill=255)
+    x, y = index % 4 * STAMP, STAMP_Y + index // 4 * STAMP
+
+    def draw_shape(points, fill=255):
+        draw.polygon([((x + u * STAMP / 64) * SCALE, (y + v * STAMP / 64) * SCALE)
+                      for u, v in points], fill=fill)
+
+    draw_shape(STAMPS[index])
     if index == 1:
-        # Stretch the handwritten point into the existing arrow badge cutout.
-        draw.polygon([((u + x) * SCALE, (v + y) * SCALE)
-                      for u, v in [(15, 17), (55, 32), (14, 47)]], fill=0)
-    elif index == 2:
-        draw.ellipse(((x + 15) * SCALE, (y + 15) * SCALE,
-                      (x + 49) * SCALE, (y + 49) * SCALE), fill=0)
-        draw.ellipse(((x + 24) * SCALE, (y + 24) * SCALE,
-                      (x + 40) * SCALE, (y + 40) * SCALE), fill=255)
+        draw_shape([(12 + u * 0.70, 9 + v * 0.73) for u, v in POINTER], fill=0)
+    elif index in [2, 6]:
+        draw_shape(RING_HOLE, fill=0)
+    # Neutral badges have a central dot. Empty-terminal rings use the same pen ring without it.
+    if index == 2:
+        draw_shape([(22.5 + u * 0.30, 22.5 + v * 0.30) for u, v in DOT])
 
 
 def main():
@@ -58,7 +77,7 @@ def main():
         sides = [[(knot[0] * SCALE, (center + knot[side]) * SCALE)
                   for knot in profile] for side in [1, 2]]
         draw.polygon(sides[0] + sides[1][::-1], fill=255)
-    for index in range(3):
+    for index in range(len(STAMPS)):
         stamp(draw, index)
     texture = Image.new("RGBA", (SIZE, SIZE), "white")
     texture.putalpha(alpha.resize(texture.size, Image.Resampling.LANCZOS))

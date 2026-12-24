@@ -207,8 +207,8 @@ static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
 			var tooth := height if i % 2 == 0 else -height
 			if sketch:
 				# Vary the corners by position so a scrolling W keeps its rhythm across a repeat.
-				x += sin(x * 0.081) * minf(period * 0.07, minf(x, length - x) * 0.4)
-				tooth *= 1.0 + 0.20 * sin(x * 0.061 + 0.4)
+				x += sin(x * 0.081) * minf(period * 0.12, minf(x, length - x) * 0.4)
+				tooth *= 1.0 + 0.24 * sin(x * 0.061 + 0.4)
 			var taper := minf(1.0, minf(x, length - x) / 9.0)
 			path.append(a + axis * x + normal * tooth * taper)
 		path.append(b)
@@ -220,8 +220,8 @@ static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
 			var shape := sin(wave)
 			if sketch:
 				var x := t * length
-				wave += sin(PI * t) * (0.29 * sin(x * 0.065) + 0.10 * sin(x * 0.141))
-				shape = (sin(wave) + 0.16 * sin(wave * 2.0)) * (1.0 + 0.18 * sin(x * 0.091 + 0.6))
+				wave += sin(PI * t) * (0.37 * sin(x * 0.065) + 0.13 * sin(x * 0.141))
+				shape = (sin(wave) + 0.10 * sin(wave * 2.0)) * (1.0 + 0.21 * sin(x * 0.091 + 0.6))
 			path.append(a.lerp(b, t) + normal * shape * height)
 	path[-1] = b
 	return path
@@ -494,7 +494,8 @@ static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2,
 					if clips.any(func(disk: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(at, disk)):
 						continue
 					if sketch:
-						Sketch.stamp(canvas, at, strand_width * 0.68, line_ink)
+						var tangent := path[maxi(j - 1, 0)].direction_to(path[mini(j + 1, path.size() - 1)])
+						Sketch.stamp(canvas, at, strand_width * 0.85, line_ink, Sketch.Stamp.DASH, tangent.angle())
 					else:
 						canvas.draw_circle(at, strand_width * 0.5, line_ink, true, -1, true)
 			else:
@@ -512,16 +513,26 @@ static func terminal(canvas: CanvasItem, at: Vector2, kind: String, ink: Color, 
 			else:
 				canvas.draw_circle(at, ELECTRON_RADIUS, ink, true, -1, true)
 		B.WAVE:
-			_polygon(canvas, at, 4, 14.0, PI * 0.25, ink)
+			if sketch:
+				Sketch.stamp(canvas, at, 11.0, ink, Sketch.Stamp.SQUARE)
+			else:
+				_polygon(canvas, at, 4, 14.0, PI * 0.25, ink)
 		P.CURL:
-			_polygon(canvas, at, 4, 13.0, 0.0, ink)
+			if sketch:
+				Sketch.stamp(canvas, at, 10.0, ink, Sketch.Stamp.SQUARE, PI * 0.25)
+			else:
+				_polygon(canvas, at, 4, 13.0, 0.0, ink)
 			if kind in P.COLOR_CURLS:
 				for i in 2:
 					var hue := kind[i]
 					var tint := Color(P.COLORS[hue].lerp(paper, 0.4), ink.a)
 					_color_mark(canvas, at + Vector2(8 * i - 4, 0), hue, 2.75, tint)
 		P.QUARK:
-			_polygon(canvas, at, 3, QUARK_RADIUS, -PI * 0.5, stroke_ink(kind, board, ink))
+			var quark_ink := stroke_ink(kind, board, ink)
+			if sketch:
+				Sketch.stamp(canvas, at - Vector2(0, 4), QUARK_RADIUS * 0.83, quark_ink, Sketch.Stamp.TRIANGLE)
+			else:
+				_polygon(canvas, at, 3, QUARK_RADIUS, -PI * 0.5, quark_ink)
 			var hue := P.quark_color(kind)
 			if not hue.is_empty():
 				_color_mark(canvas, at, hue, 4.5, Color(paper, ink.a))

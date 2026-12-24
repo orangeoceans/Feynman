@@ -1982,6 +1982,14 @@ func _poem_progress() -> void:
 	root.add_child(game)
 	_expect(game.poem.revealed == 1 and game.poem.poetry.get_child(0).text == game.poem.sections[0],
 		"the first level reveals the first stanza with its line breaks")
+	var handwriting: Font = game.poem.poetry.get_child(0).get_theme_font("font")
+	_expect(handwriting == preload("res://assets/fonts/feynman-handwriting.ttf")
+		and Array(game.poem.sections).all(func(stanza: String) -> bool:
+			for i in stanza.length():
+				if stanza[i] != "\n" and not handwriting.has_char(stanza.unicode_at(i)):
+					return false
+			return true),
+		"the sidebar uses the handwriting font and it covers the entire poem")
 	game._open(2)
 	_expect(game.poem.revealed == 2, "opening a different board reveals one stanza")
 	_expect(game.poem.instant or game.poem.poetry.get_child(1).modulate.a == 0.0,

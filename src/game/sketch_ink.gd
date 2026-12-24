@@ -4,11 +4,11 @@ extends RefCounted
 const ATLAS := preload("res://assets/ink/sketch.png")
 const SIZE := 256.0
 const ROW := 36.0
-const STAMP_SIZE := 64.0
-const STAMP_Y := 160.0
+const STAMP_SIZE := 56.0
+const STAMP_Y := 144.0
 
 enum Brush { PEN, WAVE, ZIGZAG, STRIPE }
-enum Stamp { BLOT, ARROW, RING }
+enum Stamp { BLOT, ARROW, RING, SQUARE, TRIANGLE, DASH, OPEN_RING, POINTER }
 
 
 static func ribbon(canvas: CanvasItem, path: PackedVector2Array, tint: Color,
@@ -63,7 +63,7 @@ static func stamp(canvas: CanvasItem, center: Vector2, radius: float, tint: Colo
 	var corners := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
 	var uvs := PackedVector2Array()
 	var points := PackedVector2Array()
-	var origin := Vector2(kind * STAMP_SIZE, STAMP_Y)
+	var origin := Vector2(kind % 4 * STAMP_SIZE, STAMP_Y + (kind >> 2) * STAMP_SIZE)
 	for corner: Vector2 in corners:
 		points.append(center + ((corner * 2.0 - Vector2.ONE) * radius).rotated(angle))
 		uvs.append((origin + corner * (STAMP_SIZE - 1.0) + Vector2(0.5, 0.5)) / SIZE)
