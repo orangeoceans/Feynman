@@ -6,6 +6,7 @@ const Diagram := preload("res://src/game/diagram.gd")
 const Chamber := preload("res://src/game/cloud_chamber.gd")
 const Paper := preload("res://src/game/paper.gd")
 const LevelEditor := preload("res://src/game/level_editor.gd")
+const LevelPicker := preload("res://src/game/level_picker.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const Notation := preload("res://src/game/notation.gd")
 const P := preload("res://src/game/particles.gd")
@@ -64,6 +65,7 @@ var pieces: Array = []
 var unfinished: Array[String] = []
 var conflict := {}
 var editor: LevelEditor
+var level_picker: LevelPicker
 var campaign := {}
 var playtesting := false
 
@@ -326,6 +328,11 @@ func _status() -> String:
 
 
 func _input(event: InputEvent) -> void:
+	if level_picker != null and level_picker.visible:
+		if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
+			level_picker.hide()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.keycode == KEY_F2 and event.pressed and not event.echo:
 		if is_instance_valid(editor) and editor.visible:
 			_close_editor()
@@ -365,11 +372,26 @@ func _input(event: InputEvent) -> void:
 		_move(to_local(event.position))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_L:
+				if not playtesting and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed):
+					_open_level_picker()
+					get_viewport().set_input_as_handled()
 			KEY_M: $Music.stream_paused = not $Music.stream_paused
 			KEY_Z: _undo()
 			KEY_R: _reset()
 			KEY_SPACE, KEY_ENTER: _submit()
 			KEY_ESCAPE: _cancel()
+
+
+func _open_level_picker() -> void:
+	_cancel()
+	if level_picker == null:
+		level_picker = LevelPicker.new()
+		level_picker.level_selected.connect(func(index: int):
+			if index != level:
+				_open(index))
+		add_child(level_picker)
+	level_picker.open_levels(boards, level)
 
 
 func _notification(what: int) -> void:

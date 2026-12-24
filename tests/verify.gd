@@ -63,6 +63,7 @@ func _run() -> void:
 	_poem_progress()
 	_campaign_session()
 	_debug_controls()
+	_level_picker()
 	_level_bar()
 	_level_editor()
 	await _playthrough()
@@ -1996,6 +1997,41 @@ func _debug_controls() -> void:
 	game._open(game.boards.size() - 1)
 	_click(Paper.DEBUG_SKIP.get_center(), true)
 	_expect(game.level == game.boards.size() - 1, "debug skip stops at the last board")
+	game.free()
+
+
+func _level_picker() -> void:
+	var game := Game.instantiate()
+	root.add_child(game)
+	game.draft.add("lp", "rp", B.SOLID)
+	var jump: int = game.boards.size() - 1
+	_expect(not game._unlocked(jump), "the debug picker test destination starts locked")
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_L
+	root.push_input(key, true)
+	var picker = game.level_picker
+	_expect(picker != null and picker.visible
+		and picker.levels.get_root().get_child_count() == game.chapter_starts.size() - 1,
+		"L opens a level picker grouped by chapter")
+	key.keycode = KEY_R
+	root.push_input(key, true)
+	key.keycode = KEY_ESCAPE
+	root.push_input(key, true)
+	_expect(not picker.visible and game.level == 0 and game.draft.strokes.size() == 1,
+		"Escape closes the picker without editing the board beneath it")
+
+	key.keycode = KEY_L
+	root.push_input(key, true)
+	picker.search.text = "Mixed interactions"
+	picker.search.text_changed.emit(picker.search.text)
+	_expect(picker.levels.get_root().get_child_count() == 1, "the picker filters by chapter")
+	picker.search.text = str(jump + 1)
+	picker.search.text_changed.emit(picker.search.text)
+	key.keycode = KEY_ENTER
+	root.push_input(key, true)
+	_expect(not picker.visible and game.level == jump and game.completed.count(true) == 0
+		and not game.debug_tools, "Enter jumps directly to the selected locked level without clearing earlier levels")
 	game.free()
 
 

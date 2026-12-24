@@ -62,6 +62,8 @@ Open `http://localhost:3000` on the machine running the server. To play from a p
 
 Add `?debug=1` to the web URL or launch Godot with `godot --path . -- --debug` to show the level count and Skip button and enable all level numbers. Add `&level=26` to that URL or `--level=26` to those Godot arguments to open a specific board.
 
+Press **L** during play to open the debug level picker. Search by level number, puzzle name, or chapter and press **Enter** to jump to the selected board. Press **Esc** to close the picker.
+
 ## Develop
 
 - `opening_levels.gd`, `antimatter_levels.gd`, `strong_levels.gd`, and `chapters.gd` define the puzzles, including fixed edges and brushes.
