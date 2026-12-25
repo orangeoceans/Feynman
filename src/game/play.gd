@@ -226,7 +226,6 @@ func _animate_ink(dt: float) -> void:
 	if frame == _ink_frame:
 		return
 	_ink_frame = frame
-	poem.set_ink_frame(frame)
 	if not solved:
 		queue_redraw()
 

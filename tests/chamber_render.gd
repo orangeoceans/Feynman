@@ -293,8 +293,8 @@ func _sketch_frames() -> void:
 	var second := await _ink_pixels(view)
 	game._animate_ink(game.INK_FRAME_TIME)
 	var repeated := await _ink_pixels(view)
-	_expect(first[0] != second[0] and first[1] != second[1] and first == repeated,
-		"the poem and diagram alternate between two repeatable frames")
+	_expect(first[0] != second[0] and first[1] == second[1] and first == repeated,
+		"the diagram alternates between two repeatable frames while the poem stays steady")
 
 	game._animate_ink(game.INK_FRAME_TIME)
 	game.chamber.still = true
@@ -307,8 +307,7 @@ func _sketch_frames() -> void:
 	var clean := await _ink_pixels(view)
 	game._animate_ink(game.INK_FRAME_TIME)
 	var next := await _ink_pixels(view)
-	_expect(clean[0] == next[0] and clean[1] != next[1],
-		"ink continues to wiggle in the poem while the solved diagram stays clean")
+	_expect(clean == next, "the solved diagram and the poem stay steady")
 	view.queue_free()
 
 
