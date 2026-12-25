@@ -13,13 +13,21 @@ STAMP = 56
 STAMP_Y = 144
 OUTPUT = Path(__file__).resolve().parents[1] / "assets" / "ink" / "sketch.png"
 
-# Each knot gives the two edges of the pen stroke, relative to its center.
-# Normalize the traces so the game can lay them along any line and tint the ink.
-PROFILES = [
-    # Second solid sample, with the rising baseline removed.
+# Pen edges traced from two different solid strokes, with each baseline aligned.
+# The straight brush swaps samples instead of warping a single profile.
+STRAIGHT_FRAMES = [
+    # Second solid sample.
     [(0, -4, 4), (12, -6, 5), (29, -8, 4), (43, -7, 3), (57, -6, 4),
      (70, -5, 6), (92, -4, 6), (119, -5, 5), (139, -6, 3), (160, -8, 4),
      (181, -7, 5), (197, -5, 6), (217, -6, 4), (237, -7, 4), (255, -5, 5)],
+    # Fourth solid sample.
+    [(0, -4, 4), (9, -5, 4), (24, -6, 6), (40, -5, 6), (55, -5, 5),
+     (77, -4, 6), (96, -5, 6), (118, -6, 7), (139, -6, 5), (158, -7, 5),
+     (180, -6, 6), (197, -6, 5), (216, -5, 5), (237, -5, 6), (255, -5, 5)],
+]
+
+# Each knot gives the two edges of the pen stroke, relative to its center.
+PROFILES = [
     # The pressure rises on the second wavy sample's longer downstrokes.
     [(0, -4, 4), (10, -5, 5), (29, -4, 7), (43, -4, 3), (57, -7, 5),
      (75, -7, 8), (93, -5, 6), (108, -8, 5), (132, -6, 8), (154, -7, 4),
@@ -81,7 +89,7 @@ def main():
     alpha = Image.new("L", (size[0] * SCALE, size[1] * SCALE))
     draw = ImageDraw.Draw(alpha)
     for frame in range(2):
-        for row, profile in enumerate(PROFILES):
+        for row, profile in enumerate((STRAIGHT_FRAMES[frame], *PROFILES)):
             center = ROW * row + ROW / 2
             sides = []
             for side in [1, 2]:
@@ -89,7 +97,8 @@ def main():
                 for knot in profile:
                     x = knot[0]
                     taper = sin(pi * x / (SIZE - 1))
-                    drift = frame * taper * (2.5 * sin(x * 0.072 + row) + 0.8 * sin(x * 0.15 + side))
+                    drift = (taper * (2.5 * sin(x * 0.072 + row) + 0.8 * sin(x * 0.15 + side))
+                             if frame and row else 0.0)
                     y = min(ROW / 2, max(-ROW / 2, knot[side] + drift))
                     outline.append(((frame * SIZE + x) * SCALE, (center + y) * SCALE))
                 sides.append(outline)
