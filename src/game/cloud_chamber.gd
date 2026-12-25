@@ -256,9 +256,9 @@ func restore_diagram(draft: Diagram) -> void:
 		_diagram_mask.imprint(draft, replay_condensation_strength)
 
 
-func dissolve_diagram(draft: Diagram) -> void:
+func dissolve_diagram(draft: Diagram, offset := Vector2.ZERO, settled := true) -> void:
 	if not still:
-		_diagram_mask.imprint(draft, advance_condensation_strength, true)
+		_diagram_mask.imprint(draft, advance_condensation_strength, true, offset, settled)
 
 
 func clear_diagram() -> void:

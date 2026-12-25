@@ -65,7 +65,7 @@ func _run() -> void:
 	_campaign_session()
 	_debug_controls()
 	_level_picker()
-	_level_bar()
+	_puzzle_book()
 	_level_editor()
 	await _playthrough()
 	print("%d/%d checks passed" % [checks - failures, checks])
@@ -1235,6 +1235,10 @@ func _rules_and_undo() -> void:
 	sideways.undo()
 	_expect(not sideways.nodes.has("@0") and sideways.nodes.has("left"), "undo removes only the player's junction")
 	_expect(not sideways.undo() and sideways.edges == boards["o-second-dot"].fixed, "undo leaves the fixed pair intact")
+	_expect(sideways.redo() and sideways.nodes.has("@0") and sideways.redo() and sideways.redo()
+		and sideways.analysis.valid, "redo restores a placed junction and its subsequent edges")
+	_expect(sideways.undo() and sideways.remove(0) and not sideways.can_redo(),
+		"a successful edit after undo discards the redo branch")
 
 	var mixed := B.bridge(B.CIRCLE, B.CIRCLE)
 	mixed.nodes.upperr.kind = B.TRIANGLE
@@ -1341,7 +1345,7 @@ func _playthrough() -> void:
 	_expect(game.draft.board.id == "o-nested", "the last opening board has its own level number")
 	_select_level(game, 0, true)
 	_expect(game.level == 0 and game.solved and game.draft.analysis.valid and game.draft.strokes.size() == 1,
-		"completed boards retain the solution when reopened through the level bar")
+		"completed boards retain the solution when reopened through the puzzle book")
 	_click(Paper.RESET.get_center(), true)
 	_expect(not game.solved and game.draft.strokes.is_empty() and game._unlocked(1),
 		"Reset removes the solution while preserving the next board's unlock")
@@ -2088,56 +2092,43 @@ func _level_picker() -> void:
 	game.free()
 
 
-func _level_bar() -> void:
-	var targets := [Paper.PREVIOUS_LEVELS]
-	for slot in Paper.LEVELS_PER_PAGE:
-		targets.append(Paper.step_rect(slot))
-	targets.append(Paper.NEXT_LEVELS)
-	var previous := Paper.DEBUG_SKIP
-	for rect: Rect2 in targets:
+func _puzzle_book() -> void:
+	var previous := Paper.RESET
+	for rect: Rect2 in [Paper.UNDO, Paper.REDO, Paper.DEBUG_SKIP, Paper.EDITOR, Paper.BOOK]:
 		_expect(rect.size.x >= 56 and rect.size.y >= 56 and rect.position.x >= previous.end.x
-			and rect.end.y <= Paper.FIELD.position.y, "level bar targets are large and separate")
+			and rect.end.y <= Paper.FIELD.position.y, "toolbar targets are large and separate")
 		previous = rect
-	_expect(previous.end.x <= Paper.EDITOR.position.x, "the level bar ends before the editor")
 
 	var game := Game.instantiate()
 	root.add_child(game)
 	_expect(game._startup_level(PackedStringArray(["level=50"])) == 0, "level links cannot bypass normal progression")
 	_drag(_point(game, "lp"), _point(game, "rp"), false)
-	_click(Paper.PREVIOUS_LEVELS.get_center(), false)
-	_expect(game.level_page_start == 0, "the first page cannot scroll back")
-	_click(Paper.NEXT_LEVELS.end - Vector2(2, 2), true)
-	_click(Paper.step_rect(0).get_center(), false)
-	_expect(game.level_page_start == Paper.LEVELS_PER_PAGE and game.level == 0
-		and game.draft.strokes.size() == 1 and game.poem.revealed == 1,
-		"paging and tapping a locked number preserve the current puzzle, drawing and poem")
-	_click(Paper.PREVIOUS_LEVELS.position + Vector2(2, 2), false)
-	_expect(game.level_page_start == 0 and game.draft.strokes.size() == 1, "paging back keeps the drawing")
-	_click(Paper.NEXT_LEVELS.get_center(), true)
+	_click(Paper.UNDO.get_center(), false)
+	_expect(game.draft.strokes.is_empty() and game.draft.can_redo(), "Undo restores the starting diagram")
+	_click(Paper.REDO.get_center(), true)
+	_expect(game.draft.strokes.size() == 1 and not game.draft.can_redo(), "Redo restores the drawing on touch")
+	_click(Paper.ERASE.get_center(), true)
+	_click(Vector2(560, 350), true)
+	_expect(game.erasing and game.draft.strokes.is_empty(), "the eraser removes a player stroke")
+	_click(Paper.UNDO.get_center(), false)
+	_expect(game.draft.strokes.size() == 1, "erasing is reversible")
+	_click(Paper.BOOK.get_center(), true)
+	var book = game.puzzle_book
+	_expect(book != null and book.visible and book.rows.get_child(1).disabled,
+		"the book shows the current chapter and disables a locked level")
+	book.rows.get_child(1).pressed.emit()
+	_expect(book.visible and game.level == 0 and game.draft.strokes.size() == 1 and game.poem.revealed == 1,
+		"a locked book entry leaves the board, drawing, and poem alone")
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
 	escape.pressed = true
 	root.push_input(escape, true)
-	_expect(game.level_page_start == 0 and game.draft.strokes.size() == 1,
-		"Escape returns to the current level's page without clearing the drawing")
-	_click(Paper.NEXT_LEVELS.get_center(), false)
-	_click(Paper.step_rect(game.chapter_starts[1] % Paper.LEVELS_PER_PAGE).position + Vector2(2, 2), true)
-	_expect(game.level == game.chapter_starts[1], "tapping the corner of a level selects it")
+	_expect(not book.visible and game.draft.strokes.size() == 1, "Escape closes the book without clearing the drawing")
 	for chapter in [1, 2, 3, 4, 5, 6, 0]:
 		var index: int = game.chapter_starts[chapter]
-		while game.boards[index].get("optional", false):
-			index += 1
 		_select_level(game, index, chapter % 2 == 0)
 		_expect(game.level == index and not game.completed.has(true),
-			"the first required puzzle in chapter %d is available on a fresh launch" % (chapter + 1))
-		if chapter == 6:
-			var last_board: int = game.boards.size() - 1
-			var last_page := last_board - last_board % Paper.LEVELS_PER_PAGE
-			for _page in range(game.level_page_start, last_page, Paper.LEVELS_PER_PAGE):
-				_click(Paper.NEXT_LEVELS.get_center(), true)
-			_click(Paper.NEXT_LEVELS.get_center(), true)
-			_expect(game.level_page_start == last_page,
-				"the last page cannot scroll forward")
+			"the first puzzle in chapter %d is available on a fresh launch" % (chapter + 1))
 	_click(Paper.DEBUG_SKIP.get_center(), true)
 	_expect(game.level == 0, "normal play has no debug hit target")
 	var color: int = game.chapter_starts[4]
@@ -2146,22 +2137,26 @@ func _level_bar() -> void:
 	_expect(game.level == color, "later puzzles still require the previous puzzle in their own chapter")
 	_draw_moves(game, Moves.solutions()["c-split"], true)
 	_click(Paper.CHECK.get_center(), true)
+	_expect(game.book_solutions.get(color) == game.draft, "the book receives the accepted drawing")
+	_click(Paper.RESET.get_center(), false)
+	_expect(not game.solved and game.draft.strokes.is_empty() and game.book_solutions.has(color),
+		"reset clears the board while keeping its last accepted drawing in the book")
 	_select_level(game, 0, false)
 	_select_level(game, color + 1, true)
 	_expect(game.level == color + 1 and game.completed[color] and not game.completed[0],
-		"the newly unlocked number remains available after changing levels")
+		"the newly unlocked level is available from the book")
 	game.free()
 
 
 func _select_level(game, index: int, touch: bool) -> void:
-	var slot := index % Paper.LEVELS_PER_PAGE
-	var first := index - slot
-	var distance: int = first - game.level_page_start
-	var arrow := Paper.NEXT_LEVELS if distance > 0 else Paper.PREVIOUS_LEVELS
-	for offset in range(0, absi(distance), Paper.LEVELS_PER_PAGE):
-		_click(arrow.get_center(), touch)
-	_expect(game.level_page_start == first, "paging reaches level %d" % (index + 1))
-	_click(Paper.step_rect(slot).get_center(), touch)
+	_click(Paper.BOOK.get_center(), touch)
+	var book = game.puzzle_book
+	_expect(book != null and book.visible, "the book opens to select level %d" % (index + 1))
+	var chapter: int = game.boards[index].chapter
+	book._show_chapter(chapter)
+	book.rows.get_child(index - game.chapter_starts[chapter]).pressed.emit()
+	if book.visible:
+		book.hide()
 
 
 func _later_playthrough(game, solutions: Dictionary) -> void:
@@ -2171,8 +2166,6 @@ func _later_playthrough(game, solutions: Dictionary) -> void:
 				"the campaign skips optional rehearsal without locking it")
 			_select_level(game, number, true)
 		_expect(game.level == number, "campaign advances to board %d" % (number + 1))
-		_expect(number >= game.level_page_start and number < game.level_page_start + Paper.LEVELS_PER_PAGE,
-			"the current number stays visible on level %d" % (number + 1))
 		if game.level != number:
 			return
 		var moves: Array = solutions[game.draft.board.id]
@@ -2239,7 +2232,7 @@ func _drag(from: Vector2, to: Vector2, touch: bool) -> void:
 
 func _button(at: Vector2, pressed: bool, touch: bool) -> void:
 	var game := root.get_node("Feynman")
-	at = game.to_global(at + game.diagram_offset if Paper.FIELD.has_point(at) else at)
+	at = game.to_global(at + game.diagram_offset if Paper.FIELD.has_point(at) or Paper.PALETTE_ROW.has_point(at) else at)
 	if touch:
 		var event := InputEventScreenTouch.new()
 		event.index = 2

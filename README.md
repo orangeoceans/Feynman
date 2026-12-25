@@ -12,7 +12,7 @@ godot --path .
 
 Drag from a loose tip or ring and release near the target, or tap the start and end in order. A loose tip continues a line. An unattached terminal has a neutral marker that takes on the shape of the connected line. Each junction in the opening needs two electron legs and one photon leg. A new stroke bends when it would nearly overlap another line. On boards that allow new junctions, aim into empty space to preview the ring before placing it. A crossing preview appears at half opacity and flashes red if you try to place it. Lines can meet at a shared point. Charged fermion and W arrows follow the stroke from start to end.
 
-Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. Tap the marked terminal to open its color swatches, even after choosing a color. Reset restores the current puzzle to its starting layout.
+Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. The palette eraser removes one drawn line at a time. The trash can restores the current puzzle to its starting layout, and the two curved arrows undo or redo individual edits. Tap the marked terminal to open its color swatches, even after choosing a color.
 
 Quarks end in filled triangles and leptons in filled circles. The strand count shows the generation. Neutrinos and up-type quarks use dotted strands. Charged leptons and down-type quarks use solid strands. Neutrinos have white arrow badges and can be drawn in either direction. On puzzles with directed rules, a valid diagram shows the inferred neutrino flow.
 
@@ -22,7 +22,7 @@ For puzzle validation, a W can pair any charged lepton with any neutrino, or any
 
 Each board floats over a blue-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. The poem on the left reveals a stanza each time you visit a new board. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft.
 
-A fresh launch starts at puzzle 1. Use the arrows at the top to browse eight levels at a time without disturbing your drawing. Tap a white number to open that puzzle. The current level has a white circle around it. Dim numbers are locked. Each chapter’s first required puzzle is available from the start. Weak begins at Level 23, Strong at 41, Gluons at 51, Flavor at 59, and Mixed Interactions at 68.
+A fresh launch starts at level 1.1. The header number shows the chapter and its current puzzle. Open the book to switch chapters and revisit unlocked puzzles. Each row shows the starting board and, when you have cleared it, your last accepted solution. Reset clears the current board and keeps its last accepted drawing in the book. Each chapter’s first required puzzle is available from the start.
 
 The cloud pattern keeps changing as a swirl settles. When a line snaps into place, a wisp of condensation lifts off the new stroke. The whole diagram leaves an impression when it returns to full brightness after a replay. Advance to the next puzzle and the old diagram dissolves into a much denser cloud. You can start drawing immediately as it drifts away.
 
@@ -30,13 +30,13 @@ Particle streaks can travel in any direction from the ends of the diagram. Elect
 
 The diagram stays centered while you draw. After a correct check, it slides up and fades as the LaTeX source starts typing underneath. The replay follows your lines. When it ends, the diagram returns to full brightness and the typeset caption and equation appear together. Tap the checkmark during the replay to jump to that view. The arrow at the bottom right advances to the next puzzle.
 
-A small ring below a number marks optional practice. Completed puzzles have a checkmark. Tap a completed puzzle’s number to review your solution and caption during the session. Add `?captions=0` on the web or `-- --no-captions` in Godot to hide the notes, or `?hints=1` / `-- --hints` to show control hints instead. Use `?typeout=0` or `-- --no-typeout` to skip typing and show only the finished caption after the replay.
+Choose a completed puzzle in the book to review its saved solution and caption during the session. Add `?captions=0` on the web or `-- --no-captions` in Godot to hide the notes, or `?hints=1` / `-- --hints` to show control hints instead. Use `?typeout=0` or `-- --no-typeout` to skip typing and show only the finished caption after the replay.
 
 The browser’s reduced-motion preference, `?motion=0`, or `-- --no-motion` keeps the mist still, turns off particle tracks and pointer disturbances, and skips the slide and text animations. The solution replay still works and reveals the finished caption when it ends.
 
 The background track, *Plutonium Jazz*, loops across puzzles. Press **M** during play to pause or resume the music. In a browser, audio may start after the first click, tap, or keypress.
 
-Keyboard shortcuts are **Z** to undo while drawing, **Enter** or **Space** to activate Check or the bottom arrow, **R** to reset the current board, and **Esc** to cancel a gesture and return the level bar to the current puzzle.
+Keyboard shortcuts are **Z** for undo, **Y** or **Shift+Z** for redo, **Enter** or **Space** for Check or Next, **R** to reset, and **Esc** to close the book or cancel a gesture.
 
 ## Edit a level
 

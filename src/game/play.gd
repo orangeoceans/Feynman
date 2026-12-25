@@ -7,6 +7,7 @@ const Chamber := preload("res://src/game/cloud_chamber.gd")
 const Paper := preload("res://src/game/paper.gd")
 const LevelEditor := preload("res://src/game/level_editor.gd")
 const LevelPicker := preload("res://src/game/level_picker.gd")
+const PuzzleBook := preload("res://src/game/puzzle_book.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const Notation := preload("res://src/game/notation.gd")
 const P := preload("res://src/game/particles.gd")
@@ -21,11 +22,13 @@ const COMPARE_TIME := 1.05
 const CROSSING_FLASH := 0.28
 const INK_POLISH := 0.13
 const INK_FRAME_TIME := 0.18
+const BOOK_FADE := 0.46
 
 var boards := Chapters.all()
 var completed: Array = []
 var chapter_starts: Array[int] = []
 var solutions := {}
+var book_solutions := {}
 var debug_tools := false
 var show_hints := false
 var show_notes := true
@@ -40,9 +43,9 @@ var _options := _launch_options()
 var poem: PoemSidebar
 var poem_levels := {}
 var level := 0
-var level_page_start := 0
 var draft: Diagram
 var brush := ""
+var erasing := false
 var solved := false
 var replay: Replay
 var replay_elapsed := 0.0
@@ -71,6 +74,9 @@ var unfinished: Array[String] = []
 var conflict := {}
 var editor: LevelEditor
 var level_picker: LevelPicker
+var puzzle_book: PuzzleBook
+var _book_transition: Tween
+var _book_ink := 0.0
 var campaign := {}
 var playtesting := false
 
@@ -171,6 +177,7 @@ func _start(board: Dictionary, solution: Diagram = null) -> void:
 	draft = solution if solution != null else Diagram.new(board)
 	_last_emitter = ""
 	brush = draft.board.brush
+	erasing = false
 	boson_phase = 0.0
 	solved = solution != null
 	figure = FigureNote.new(board.id) if solved and show_notes else null
@@ -199,7 +206,7 @@ func _emit_diagram_track() -> void:
 
 
 func _process(dt: float) -> void:
-	if is_instance_valid(editor) and editor.visible:
+	if (is_instance_valid(editor) and editor.visible) or (puzzle_book != null and puzzle_book.visible):
 		return
 	_animate_ink(dt)
 	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
@@ -238,13 +245,33 @@ func _draw_replay_sketch() -> void:
 	Paper.diagram(_replay_sketch, _replay_board, "", "", Vector2.ZERO, "", "", false, false, -1, boson_phase, _ink_frame)
 
 
+func _present_ink(board: Diagram, polish: float, opacity: float) -> void:
+	_replay_group.position = diagram_offset
+	if _replay_board != board:
+		_replay_board = board
+		_replay_ink.queue_redraw()
+		_replay_sketch.queue_redraw()
+	_replay_group.self_modulate.a = opacity
+	_replay_ink.modulate.a = polish
+	_replay_sketch.modulate.a = 1.0 - polish
+	_replay_sketch.visible = polish < 1.0
+
+
 func _draw() -> void:
 	var playing := is_instance_valid(draft) and not (is_instance_valid(editor) and editor.visible)
-	_replay_group.visible = playing and replay != null
+	var reading := puzzle_book != null and puzzle_book.visible
+	_replay_group.visible = playing and (_book_ink > 0.0 if reading else replay != null)
 	if not playing:
 		return
 	var text := chamber.lettering
 	text.begin_draw()
+	if reading:
+		if _book_ink > 0.0:
+			var polish := float(solved)
+			if replay != null:
+				polish = smoothstep(0.0, INK_POLISH, replay.story_at(replay_elapsed))
+			_present_ink(draft, polish, _book_ink)
+		return
 	var labels := text if show_hints else null
 	var drawing := not source.is_empty()
 	var shown_brush: String = brush if selected_stroke < 0 else draft.strokes[selected_stroke][2]
@@ -258,24 +285,15 @@ func _draw() -> void:
 			Paper.blocked_drop(self, pointer)
 	else:
 		# Composite the opaque diagram first. Fade it once behind the moving highlights.
-		_replay_group.position = diagram_offset
 		var comparing := not comparison.is_empty() and replay_elapsed >= replay.play_time
 		var board: Diagram = comparison.draft if comparing else draft
-		if _replay_board != board:
-			_replay_board = board
-			_replay_ink.queue_redraw()
-			_replay_sketch.queue_redraw()
 		var story_time := replay.story_at(replay_elapsed)
 		# Polish the drawing during the existing lead-in, before the particles move.
 		var polish := 1.0 if chamber.still else smoothstep(0.0, INK_POLISH, story_time)
-		_replay_ink.modulate.a = polish
-		_replay_sketch.modulate.a = 1.0 - polish
-		_replay_sketch.visible = polish < 1.0
+		_present_ink(board, polish, 0.24 if comparing else replay.opacity(story_time))
 		if comparing:
-			_replay_group.self_modulate.a = 0.24
 			shown_brush = Paper.companion(self, board, comparison.edge, replay_elapsed - replay.play_time, boson_phase)
 		else:
-			_replay_group.self_modulate.a = replay.opacity(story_time)
 			replay.draw(self, story_time)
 	if crossing_time > 0.0:
 		var alpha := smoothstep(0.0, CROSSING_FLASH * 0.75, crossing_time)
@@ -301,26 +319,30 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if show_hints:
 		Paper.messages(text, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
-	else:
-		if figure != null and (replay == null or typeout):
-			var progress := replay_elapsed / _play_time() if replay != null else 1.0
-			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)
-		if solved:
-			Paper.solved_mark(self)
-	Paper.controls(self, draft.board, shown_brush, not draft.strokes.is_empty(), solved,
-		_checkable(), flash, _can_advance(), rejected, labels)
-	if not playtesting:
-		Paper.level_bar(text, level_page_start, level, boards, completed, _unlocked)
-	if debug_tools and not playtesting:
-		Paper.debug_caption(text, level + 1, boards.size())
-	elif show_notes and not debug_tools:
-		Paper.chapter_name(text, draft.board.chapter)
-	Paper.editor_button(self, level + 1 if playtesting else 0, text if show_hints or debug_tools else null)
+	elif figure != null:
+		if replay == null:
+			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)
+		elif typeout:
+			var reveal_at := replay.playback_at(Replay.LEAD)
+			if replay_elapsed >= reveal_at:
+				var progress := inverse_lerp(reveal_at, _play_time(), replay_elapsed)
+				figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)
+	draw_set_transform(diagram_offset)
+	Paper.controls(self, draft.board, shown_brush, erasing, solved, _checkable(), flash, _can_advance(), rejected)
+	draw_set_transform(Vector2.ZERO)
+	var chapter: int = draft.board.chapter
+	var number := level + 1 if playtesting else level - chapter_starts[chapter] + 1
+	Paper.toolbar(text, chapter, number, solved or draft.can_undo() or draft.can_redo(),
+		not solved and draft.can_undo(), not solved and draft.can_redo(), not playtesting,
+		level + 1 if debug_tools and not playtesting else 0, boards.size())
+	Paper.editor_button(self, 0, text if show_hints else null)
 
 
 func _status() -> String:
 	if solved:
 		return "Solved"
+	if erasing:
+		return "Tap a drawn line to erase it"
 	if tag_picker:
 		return "Choose a terminal color" if draft.tag_stroke() < 0 else "Change this terminal’s color"
 	if selected_stroke >= 0:
@@ -353,6 +375,11 @@ func _status() -> String:
 
 
 func _input(event: InputEvent) -> void:
+	if puzzle_book != null and puzzle_book.visible:
+		if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
+			puzzle_book.hide()
+			get_viewport().set_input_as_handled()
+		return
 	if level_picker != null and level_picker.visible:
 		if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 			level_picker.hide()
@@ -402,10 +429,13 @@ func _input(event: InputEvent) -> void:
 					_open_level_picker()
 					get_viewport().set_input_as_handled()
 			KEY_M: $Music.stream_paused = not $Music.stream_paused
-			KEY_Z: _undo()
+			KEY_Z: _undo(event.shift_pressed)
+			KEY_Y: _undo(true)
 			KEY_R: _reset()
 			KEY_SPACE, KEY_ENTER: _submit()
-			KEY_ESCAPE: _cancel()
+			KEY_ESCAPE:
+				erasing = false
+				_cancel()
 
 
 func _open_level_picker() -> void:
@@ -419,6 +449,36 @@ func _open_level_picker() -> void:
 	level_picker.open_levels(boards, level)
 
 
+func _open_puzzle_book() -> void:
+	_cancel()
+	if puzzle_book == null:
+		puzzle_book = PuzzleBook.new()
+		puzzle_book.level_selected.connect(func(index: int):
+			if index != level or solved:
+				_open(index))
+		puzzle_book.visibility_changed.connect(func():
+			Input.emulate_mouse_from_touch = puzzle_book.visible
+			if not puzzle_book.visible and _book_transition != null:
+				_book_transition.kill()
+				_book_ink = 0.0
+			queue_redraw())
+		add_child(puzzle_book)
+	puzzle_book.modulate.a = 1.0 if chamber.still else 0.0
+	puzzle_book.open_levels(boards, chapter_starts, book_solutions, level, _unlocked)
+	if chamber.still:
+		return
+	chamber.dissolve_diagram(draft, diagram_offset, solved)
+	_book_ink = replay.opacity(replay.story_at(replay_elapsed)) if replay != null else 1.0
+	_book_transition = create_tween().set_parallel()
+	_book_transition.tween_method(_fade_book_ink, _book_ink, 0.0, BOOK_FADE).set_trans(Tween.TRANS_SINE)
+	_book_transition.tween_property(puzzle_book, "modulate:a", 1.0, BOOK_FADE * 0.62).set_delay(BOOK_FADE * 0.38)
+
+
+func _fade_book_ink(alpha: float) -> void:
+	_book_ink = alpha
+	queue_redraw()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_cancel()
@@ -430,6 +490,9 @@ func _press(screen_at: Vector2, id: int) -> void:
 	if Paper.EDITOR.has_point(screen_at):
 		_open_editor()
 		return
+	if not playtesting and Paper.BOOK.has_point(screen_at):
+		_open_puzzle_book()
+		return
 	if debug_tools and not playtesting and Paper.DEBUG_SKIP.has_point(screen_at):
 		if level + 1 < boards.size():
 			_open(level + 1)
@@ -437,14 +500,20 @@ func _press(screen_at: Vector2, id: int) -> void:
 	if Paper.RESET.has_point(screen_at):
 		_reset()
 		return
-	if Paper.CHECK.has_point(screen_at):
-		_submit()
+	if Paper.UNDO.has_point(screen_at) or Paper.REDO.has_point(screen_at):
+		_undo(Paper.REDO.has_point(screen_at))
 		return
-	if not playtesting and _select_board(screen_at):
+	var at := screen_at - diagram_offset
+	if Paper.CHECK.has_point(at):
+		_submit()
 		return
 	if solved:
 		return
-	var at := screen_at - diagram_offset
+	if Paper.ERASE.has_point(at):
+		_cancel()
+		erasing = not erasing
+		tag_shortcut = false
+		return
 	var tag: Array = draft.board.get("tag", [])
 	var start := draft.nearest(at, SNAP)
 	var taps_tag: bool = not tag.is_empty() and (start == tag[0]
@@ -462,8 +531,9 @@ func _press(screen_at: Vector2, id: int) -> void:
 	if selected_stroke >= 0 and _stroke_action(at):
 		return
 	for i in draft.board.tools.size():
-		if Paper.tool_rect(i, draft.board.tools.size()).has_point(screen_at):
+		if Paper.tool_rect(i, draft.board.tools.size()).has_point(at):
 			brush = draft.board.tools[i]
+			erasing = false
 			tag_shortcut = not tag.is_empty() and brush in P.COLORED_QUARKS
 			if tag_shortcut:
 				_cancel()
@@ -471,6 +541,11 @@ func _press(screen_at: Vector2, id: int) -> void:
 				_clear_feedback()
 			queue_redraw()
 			return
+	if erasing:
+		if Paper.FIELD.has_point(at) and draft.remove(draft.editable_stroke_at(at, 22.0, boson_phase)):
+			_clear_feedback()
+		_cancel()
+		return
 	if taps_tag:
 		_open_tag()
 		return
@@ -553,23 +628,6 @@ func _next_required() -> int:
 	return next
 
 
-func _select_board(at: Vector2) -> bool:
-	# Paging changes just the visible numbers. Only selecting a level replaces the draft.
-	if Paper.PREVIOUS_LEVELS.has_point(at) or Paper.NEXT_LEVELS.has_point(at):
-		var direction := -1 if Paper.PREVIOUS_LEVELS.has_point(at) else 1
-		var start := level_page_start + direction * Paper.LEVELS_PER_PAGE
-		if start >= 0 and start < boards.size():
-			level_page_start = start
-			queue_redraw()
-		return true
-	for index in range(level_page_start, mini(level_page_start + Paper.LEVELS_PER_PAGE, boards.size())):
-		if Paper.step_rect(index - level_page_start).has_point(at):
-			if _unlocked(index) and (index != level or solved):
-				_open(index)
-			return true
-	return false
-
-
 func _move(at: Vector2) -> void:
 	pointer = at - diagram_offset
 	var nearest := draft.nearest(pointer, SNAP)
@@ -629,7 +687,6 @@ func _release(screen_at: Vector2, id: int) -> void:
 
 
 func _cancel() -> void:
-	level_page_start = level - level % Paper.LEVELS_PER_PAGE
 	finger = IDLE
 	source = ""
 	hover = ""
@@ -645,11 +702,12 @@ func _reset() -> void:
 	_start(draft.board)
 
 
-func _undo() -> void:
+func _undo(redo := false) -> void:
 	if solved:
 		return
 	_cancel()
-	if draft.undo():
+	var changed := draft.redo() if redo else draft.undo()
+	if changed:
 		_clear_feedback()
 
 
@@ -717,6 +775,7 @@ func _submit() -> void:
 	if not playtesting:
 		completed[level] = true
 		solutions[level] = draft
+		book_solutions[level] = draft
 
 
 func _can_advance() -> bool:
@@ -744,7 +803,7 @@ func _open_editor() -> void:
 		editor.closed.connect(_close_editor)
 		editor.test_requested.connect(_playtest)
 	if campaign.is_empty():
-		campaign = {"level": level, "draft": draft, "brush": brush, "solved": solved,
+		campaign = {"level": level, "draft": draft, "brush": brush, "erasing": erasing, "solved": solved,
 			"flash": flash, "replay": replay, "replay_elapsed": replay_elapsed,
 			"unfinished": unfinished.duplicate(), "comparison": comparison.duplicate(),
 			"feedback": feedback, "pieces": pieces.duplicate(), "tag_shortcut": tag_shortcut, "conflict": conflict,
@@ -770,6 +829,7 @@ func _close_editor() -> void:
 	level = campaign.level
 	draft = campaign.draft
 	brush = campaign.brush
+	erasing = campaign.erasing
 	solved = campaign.solved
 	flash = campaign.flash
 	replay = campaign.replay

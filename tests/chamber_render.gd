@@ -208,7 +208,10 @@ func _diagram_impressions() -> void:
 
 
 func _has_caption_pixels(frame: Image, game: Node2D) -> bool:
-	var area := Rect2i(game.to_global(Paper.NOTE.position), Paper.NOTE.size)
+	return _has_light_pixels(frame, Rect2i(game.to_global(Paper.NOTE.position), Paper.NOTE.size))
+
+
+func _has_light_pixels(frame: Image, area: Rect2i) -> bool:
 	var data := frame.get_region(area).get_data()
 	for i in range(0, data.size(), 4):
 		if data[i] > 100:
@@ -232,12 +235,16 @@ func _replay_fade() -> void:
 	game.draft.add("w", "a", P.W)
 	var joint := Vector2i(game.to_global(game.draft.nodes.a.at))
 	var terminal := Vector2i(game.to_global(game.draft.nodes.e.at))
+	var eraser := Rect2i(game.to_global(Paper.ERASE.get_center() - Vector2(11, 11)), Vector2i(22, 22))
+	var palette_space := Vector2i(game.to_global(Paper.PALETTE.position + Vector2(28, 20)))
 	var shift := Vector2i(game.diagram_offset)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var frame := view.get_texture().get_image()
-	_expect(shift.y > 0 and frame.get_pixelv(joint + shift).r8 > 240 and not _has_caption_pixels(frame, game),
-		"the editable diagram is centered without a caption, even with a valid solution drawn")
+	_expect(shift.y > 0 and frame.get_pixelv(joint + shift).r8 > 240 and game.figure == null
+		and _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size))
+		and frame.get_pixelv(palette_space + shift) == frame.get_pixelv(palette_space + shift - Vector2i(0, 30)),
+		"the editable diagram and transparent palette share the initial shift")
 	game._submit()
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -248,9 +255,9 @@ func _replay_fade() -> void:
 	await RenderingServer.frame_post_draw
 	frame = view.get_texture().get_image()
 	var mid := frame.get_pixelv(joint + shift / 2).r8
-	_expect(mid > 100 and mid < 220 and _has_caption_pixels(frame, game)
+	_expect(mid > 100 and mid < 220 and _has_light_pixels(frame, Rect2i(eraser.position + shift / 2, eraser.size))
 		and not game.chamber.lettering._current.has("tile") and not game._replay_sketch.visible,
-		"the clean diagram lifts and fades while the source starts typing")
+		"the palette lifts with the clean diagram")
 	# Sample just before the moving markers appear on the terminals.
 	game.replay_elapsed = game.replay.playback_at(Replay.LEAD * 0.95)
 	game.queue_redraw()
@@ -261,6 +268,13 @@ func _replay_fade() -> void:
 	_expect(line > 50 and line < 100 and absi(frame.get_pixelv(joint).r8 - line) <= 1
 		and absi(frame.get_pixelv(terminal).r8 - line) <= 1,
 		"the replay fades a line, its junction and its terminal to the same brightness")
+	game.replay_elapsed = game.replay.playback_at(Replay.LEAD + 0.15)
+	game.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	frame = view.get_texture().get_image()
+	_expect(_has_caption_pixels(frame, game) and not game.chamber.lettering._current.has("tile"),
+		"the LaTeX source appears under the palette once it clears the caption area")
 	game.replay_elapsed = game._play_time() - 0.01
 	game.queue_redraw()
 	await process_frame
@@ -317,6 +331,32 @@ func _ink_pixels(view: SubViewport) -> Array[PackedByteArray]:
 	var frame := view.get_texture().get_image()
 	return [frame.get_region(Rect2i(520, 150, 950, 430)).get_data(),
 		frame.get_region(Rect2i(45, 500, 393, 224)).get_data()]
+
+
+func _book_dissolve() -> void:
+	var game := Game.instantiate()
+	game.get_node("Music").autoplay = false
+	game._options = PackedStringArray(["--no-typeout"])
+	root.add_child(game)
+	game.set_process(false)
+	game.chamber.next_track = INF
+	game.chamber._next_diagram = INF
+	game.chamber.text_condensation_strength = 0.0
+	game.draft.add("lp", "rp", B.SOLID)
+	await process_frame
+	var p := Vector2(480, 350)
+	game._open_puzzle_book()
+	_expect(game._book_ink == 1.0 and game.puzzle_book.modulate.a == 0.0,
+		"the diagram begins to fade before the book comes into view")
+	await _expect_ink(game, {"shifted stroke": p + game.diagram_offset, "unshifted": p},
+		["shifted stroke"], "opening the book vaporizes the draft in its displayed position")
+	await create_timer(game.BOOK_FADE + 0.08).timeout
+	await RenderingServer.frame_post_draw
+	_expect(not game._replay_group.visible and is_equal_approx(game.puzzle_book.modulate.a, 1.0),
+		"the draft fades fully and leaves the transparent book visible")
+	game.puzzle_book.hide()
+	_expect(game.draft.strokes.size() == 1, "closing the book restores the draft")
+	game.queue_free()
 
 
 func _run() -> void:
@@ -398,5 +438,6 @@ func _run() -> void:
 	await _diagram_impressions()
 	await _replay_fade()
 	await _sketch_frames()
+	await _book_dissolve()
 	print("Chamber render checks completed with %d failures" % failures)
 	quit(int(failures > 0))

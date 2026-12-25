@@ -15,6 +15,7 @@ var edges: Array
 var analysis: Dictionary
 var centerlines: Array[PackedVector2Array]
 var _history: Array = []
+var _future: Array = []
 
 
 func _init(data: Dictionary) -> void:
@@ -251,6 +252,7 @@ func remove(index: int) -> bool:
 		if not board.nodes.has(id) and analysis.links[id].size() == 1:
 			nodes.erase(id)
 	_refresh()
+	_future.clear()
 	return true
 
 
@@ -266,14 +268,19 @@ func _accepts_brush(from: String, to: String, brush: String) -> bool:
 func _accept_edit() -> bool:
 	_refresh()
 	if board.get("reject_mismatch", false) and not analysis.mismatches.is_empty():
-		undo()
+		_restore(_history.pop_back())
 		return false
+	_future.clear()
 	return true
 
 
 func _remember() -> void:
 	# Edits replace rows and add or remove node records, rather than mutating them.
-	_history.append([strokes.duplicate(), nodes.duplicate()])
+	_history.append(_snapshot())
+
+
+func _snapshot() -> Array:
+	return [strokes.duplicate(), nodes.duplicate()]
 
 
 func can_undo() -> bool:
@@ -283,11 +290,27 @@ func can_undo() -> bool:
 func undo() -> bool:
 	if not can_undo():
 		return false
-	var previous: Array = _history.pop_back()
-	strokes = previous[0]
-	nodes = previous[1]
-	_refresh()
+	_future.append(_snapshot())
+	_restore(_history.pop_back())
 	return true
+
+
+func can_redo() -> bool:
+	return not _future.is_empty()
+
+
+func redo() -> bool:
+	if not can_redo():
+		return false
+	_remember()
+	_restore(_future.pop_back())
+	return true
+
+
+func _restore(record: Array) -> void:
+	strokes = record[0]
+	nodes = record[1]
+	_refresh()
 
 
 func conflict_region() -> Dictionary:

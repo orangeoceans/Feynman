@@ -1,5 +1,5 @@
 extends SubViewport
-## Rasterize newly placed lines or a full solution once, at density resolution.
+## Rasterize newly placed lines or an entire diagram once, at density resolution.
 
 const Diagram := preload("res://src/game/diagram.gd")
 const Notation := preload("res://src/game/notation.gd")
@@ -13,6 +13,8 @@ var _material := ShaderMaterial.new()
 var _lines: Array[Callable] = []
 var _solution: Diagram
 var _solution_strength := 0.0
+var _offset := Vector2.ZERO
+var _settled := true
 var _outgoing := false
 
 
@@ -47,11 +49,13 @@ func place(draft: Diagram, offset: Vector2) -> void:
 		draft.stroke_kind(index), Paper.INK, draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge)))
 
 
-func imprint(draft: Diagram, strength: float, outgoing := false) -> void:
+func imprint(draft: Diagram, strength: float, outgoing := false, offset := Vector2.ZERO, settled := true) -> void:
 	_lines.clear()
 	_solution = draft
 	_solution_strength = strength
 	_outgoing = outgoing
+	_offset = offset
+	_settled = settled
 
 
 func clear_pending() -> void:
@@ -69,15 +73,17 @@ func deposit(target: Sprite2D, line_strength: float) -> void:
 	target.modulate.a = strength
 	_material.set_shader_parameter("disperse", dispersing)
 	# Take only this step's commands. The mask stays idle between placements.
-	_ink.draw.connect(_draw_mask.bind(_lines, _solution), CONNECT_ONE_SHOT)
+	_ink.draw.connect(_draw_mask.bind(_lines, _solution, _offset, _settled), CONNECT_ONE_SHOT)
 	_lines = []
 	_solution = null
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	_ink.queue_redraw()
 
 
-func _draw_mask(lines: Array[Callable], solution: Diagram) -> void:
+func _draw_mask(lines: Array[Callable], solution: Diagram, offset: Vector2, settled: bool) -> void:
 	if solution != null:
-		Paper.diagram(_ink, solution, "", "", Vector2.ZERO, "", "", false, true)
+		_ink.draw_set_transform(offset)
+		Paper.diagram(_ink, solution, "", "", Vector2.ZERO, "", "", false, settled, -1, 0.0, 0, false)
+		_ink.draw_set_transform(Vector2.ZERO)
 	for line in lines:
 		line.call()

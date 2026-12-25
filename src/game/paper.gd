@@ -9,17 +9,21 @@ const Sketch := preload("res://src/game/sketch_ink.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const Lettering := preload("res://src/game/chamber_text.gd")
 const Type := preload("res://src/game/document_type.gd")
+const Icons := preload("res://src/game/action_icons.gd")
 
 const SIZE := Vector2(1120, 830)
 const FIELD := Board.FIELD
-const NOTE := Rect2(87, 594, 946, 151.36)
-const RESET := Rect2(66, 752, 84, 57)
-const CHECK := Rect2(970, 752, 84, 57)
-const DEBUG_SKIP := Rect2(253, 42, 110, 56)
-const LEVELS_PER_PAGE := 8
-const PREVIOUS_LEVELS := Rect2(370, 38, 60, 64)
-const NEXT_LEVELS := Rect2(910, 38, 60, 64)
-const EDITOR := Rect2(984, 38, 84, 64)
+const NOTE := Rect2(87, 675, 946, 143)
+const RESET := Rect2(225, 36, 60, 64)
+const UNDO := Rect2(289, 36, 60, 64)
+const REDO := Rect2(353, 36, 60, 64)
+const DEBUG_SKIP := Rect2(432, 36, 84, 64)
+const EDITOR := Rect2(900, 36, 60, 64)
+const BOOK := Rect2(969, 36, 64, 64)
+const PALETTE := Rect2(87, 603, 849, 64)
+const ERASE := Rect2(867, 606, 66, 58)
+const CHECK := Rect2(954, 603, 79, 64)
+const PALETTE_ROW := Rect2(87, 603, 946, 64)
 const TAG_BADGE := Vector2(20, -14)
 const PAPER := Color("#1a2029")
 const INK := Color.WHITE
@@ -34,17 +38,24 @@ const SECTIONS := ["Electromagnetism", "Matter and antimatter", "Weak interactio
 	"Strong interactions", "Gluons", "Flavor", "Mixed interactions"]
 
 
-static func chapter_name(text: Lettering, chapter: int) -> void:
-	text.line("chapter", Type.roman, Vector2(87, 79), SECTIONS[chapter], HORIZONTAL_ALIGNMENT_LEFT, -1, 27, INK)
+static func toolbar(text: Lettering, chapter: int, number: int, can_reset: bool, can_undo: bool,
+		can_redo: bool, book_visible: bool, debug_level := 0, total := 0) -> void:
+	var canvas := text.canvas
+	text.line("level", Type.roman, Vector2(87, 84), "%d.%d" % [chapter + 1, number],
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 42, INK)
+	Icons.paint(canvas, RESET.get_center(), Icons.Glyph.TRASH, _action_ink(canvas, RESET, can_reset))
+	Icons.paint(canvas, UNDO.get_center(), Icons.Glyph.UNDO, _action_ink(canvas, UNDO, can_undo))
+	Icons.paint(canvas, REDO.get_center(), Icons.Glyph.REDO, _action_ink(canvas, REDO, can_redo))
+	if debug_level > 0:
+		_label_button(text, DEBUG_SKIP, "Skip %d" % debug_level, INK if debug_level < total else MUTED)
+	if book_visible:
+		Icons.paint(canvas, BOOK.get_center(), Icons.Glyph.BOOK, _action_ink(canvas, BOOK, true), 41.0)
 
 
-static func debug_caption(text: Lettering, level: int, total: int) -> void:
-	var font := Type.roman
-	var enabled := level < total
-	text.line("level", font, Vector2(87, 77), "Level %d / %d" % [level, total],
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GRAPHITE)
-	text.line("skip", font, Vector2(DEBUG_SKIP.position.x, 77), "Skip",
-		HORIZONTAL_ALIGNMENT_CENTER, DEBUG_SKIP.size.x, 23, INK if enabled else MUTED)
+static func _action_ink(canvas: Node2D, rect: Rect2, enabled: bool) -> Color:
+	if enabled and rect.has_point(canvas.get_local_mouse_position()):
+		canvas.draw_circle(rect.get_center(), 25, Color(INK, 0.12), true, -1, true)
+	return INK if enabled else HALO
 
 
 static func editor_button(canvas: Node2D, test_level: int, text: Lettering) -> void:
@@ -56,58 +67,14 @@ static func editor_button(canvas: Node2D, test_level: int, text: Lettering) -> v
 		text.line("editor", font, Vector2(EDITOR.position.x, 77), "Editor",
 			HORIZONTAL_ALIGNMENT_CENTER, EDITOR.size.x, 21, GRAPHITE)
 	else:
-		var at := EDITOR.get_center()
-		canvas.draw_line(at + Vector2(-8, 8), at + Vector2(10, -10), GRAPHITE, 5.5, true)
-		canvas.draw_colored_polygon(PackedVector2Array([
-			at + Vector2(-12, 12), at + Vector2(-5, 10), at + Vector2(-10, 5),
-		]), GRAPHITE)
-
-
-static func step_rect(slot: int) -> Rect2:
-	var rect := PREVIOUS_LEVELS
-	rect.position.x += (slot + 1) * rect.size.x
-	return rect
-
-
-static func level_bar(text: Lettering, first: int, current: int, boards: Array, completed: Array,
-		unlocked: Callable) -> void:
-	var canvas := text.canvas
-	var mouse := canvas.get_local_mouse_position()
-	var stop := mini(first + LEVELS_PER_PAGE, boards.size())
-	_page_arrow(canvas, PREVIOUS_LEVELS, -1, first > 0, mouse)
-	_page_arrow(canvas, NEXT_LEVELS, 1, stop < boards.size(), mouse)
-	for index in range(first, stop):
-		var rect := step_rect(index - first)
-		var center := rect.get_center() - Vector2(0, 2)
-		var available: bool = unlocked.call(index)
-		var tint := INK if available else HALO
-		if index == current:
-			canvas.draw_circle(center, 22, INK, true, -1, true)
-			tint = PAPER
-		elif available and rect.has_point(mouse):
-			canvas.draw_circle(center, 22, Color(INK, 0.16), true, -1, true)
-		text.line("level-%d" % index, Type.roman, Vector2(rect.position.x, center.y + 10),
-			str(index + 1), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 31, tint)
-
-		var mark := center + Vector2(0, 30)
-		if completed[index]:
-			canvas.draw_polyline(PackedVector2Array([mark + Vector2(-5, 0), mark + Vector2(-1, 3),
-				mark + Vector2(5, -4)]), INK, 2.2, true)
-		elif boards[index].get("optional", false):
-			canvas.draw_circle(mark, 3.6, INK if available else HALO, false, 1.7, true)
-
-
-static func _page_arrow(canvas: Node2D, rect: Rect2, direction: int, enabled: bool, mouse: Vector2) -> void:
-	var center := rect.get_center()
-	if enabled and rect.has_point(mouse):
-		canvas.draw_circle(center, 22, Color(INK, 0.16), true, -1, true)
-	var reach := Vector2(4.5 * direction, 0)
-	canvas.draw_polyline(PackedVector2Array([center - reach + Vector2(0, -9), center + reach,
-		center - reach + Vector2(0, 9)]), INK if enabled else HAIRLINE, 2.8, true)
+		Icons.paint(canvas, EDITOR.get_center(), Icons.Glyph.PENCIL, _action_ink(canvas, EDITOR, true), 31.0)
 
 
 static func tool_rect(i: int, total: int) -> Rect2:
-	return Rect2(560 + (i - (total - 1) / 2.0) * 101 - 46, 755, 92, 53)
+	var room := ERASE.position.x - PALETTE.position.x - 18
+	var step := minf(100.0, room / total)
+	var center := PALETTE.position.x + 9 + room / 2 + (i - (total - 1) / 2.0) * step
+	return Rect2(center - step / 2, PALETTE.position.y + 4, step, PALETTE.size.y - 8)
 
 
 static func tag_rect(at: Vector2, i: int, total: int) -> Rect2:
@@ -171,24 +138,17 @@ static func messages(text: Lettering, status: String, optional: bool, solved: bo
 		text.line("status", font, Vector2(87, 625), status, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
 
 
-static func solved_mark(canvas: Node2D) -> void:
-	var at := Vector2(1056, 609)
-	canvas.draw_circle(at, 11, GRAPHITE, true, -1, true)
-	canvas.draw_polyline(PackedVector2Array([at + Vector2(-5, 0), at + Vector2(-1, 3),
-		at + Vector2(5, -4)]), PAPER, 2.0, true)
-
-
 static func _selected(canvas: CanvasItem, at: Vector2) -> void:
 	canvas.draw_line(at + Vector2(-6, 22), at + Vector2(6, 22), INK, 2.2, true)
 
 
-static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: bool, solved: bool, checkable: bool,
-		flash: float, next: bool, rejected: bool, text: Lettering) -> void:
+static func controls(canvas: Node2D, board: Dictionary, brush: String, erasing: bool,
+		solved: bool, checkable: bool, flash: float, next: bool, rejected: bool) -> void:
 	for i in board.tools.size():
 		var rect := tool_rect(i, board.tools.size())
 		var middle := rect.get_center()
 		var kind: String = board.tools[i]
-		var active := kind == brush
+		var active := not erasing and kind == brush
 		if active and board.tools.size() > 1:
 			_selected(canvas, middle)
 		if board.has("tag") and kind in P.COLORED_QUARKS:
@@ -198,38 +158,25 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 			Notation.stroke(canvas, middle - reach, middle + reach,
 				kind, INK if active else MUTED, board, 4.0, 5.5)
 
-	var reset_color := INK if edited else HALO
-	if text != null:
-		_label_button(text, RESET, "Reset", reset_color)
-	else:
-		var center := RESET.get_center()
-		var angle := -0.65
-		var tip := center + Vector2.from_angle(angle) * 15.0
-		canvas.draw_arc(center, 15.0, 0.55, TAU + angle, 32, reset_color, 2.8, true)
-		canvas.draw_polyline(PackedVector2Array([tip + Vector2(0, -10), tip, tip + Vector2(-10, 0)]),
-			reset_color, 2.8, true)
+	var eraser := ERASE.get_center()
+	if erasing:
+		canvas.draw_circle(eraser, 23, Color(INK, 0.16), true, -1, true)
+	Icons.paint(canvas, eraser, Icons.Glyph.ERASER, HALO if solved else INK)
 
 	var mark := CHECK.get_center()
 	if next:
-		canvas.draw_line(mark - Vector2(15, 0), mark + Vector2(14, 0), INK, 3.2, true)
-		canvas.draw_polyline(PackedVector2Array([mark + Vector2(3, -11), mark + Vector2(14, 0),
-			mark + Vector2(3, 11)]), INK, 3.2, true)
-		return
-	if rejected:
-		for dy: int in [-10, 10]:
-			var corner := Vector2(10, dy)
-			canvas.draw_line(mark - corner, mark + corner, INK, 3.2, true)
+		Icons.paint(canvas, mark, Icons.Glyph.ARROW, INK, 38.0)
+	elif rejected:
+		Icons.paint(canvas, mark, Icons.Glyph.CROSS, INK, 34.0)
 	else:
 		var check_color := INK if solved or checkable else HALO
-		canvas.draw_polyline(PackedVector2Array([
-			mark + Vector2(-13, 0), mark + Vector2(-4, 9), mark + Vector2(13, -10),
-		]), check_color, 3.2 + flash, true)
+		Icons.paint(canvas, mark, Icons.Glyph.CHECK, check_color, 38.0 + 2.0 * flash)
 
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
 		pointer: Vector2, snap: String, hover: String, free_target: bool, settled := false, selected := -1,
-		boson_phase := 0.0, sketch_frame := 0) -> void:
-	var sketch := not settled
+		boson_phase := 0.0, sketch_frame := 0, sketch_ink := true) -> void:
+	var sketch := sketch_ink and not settled
 	if sketch:
 		canvas.set_meta(Sketch.FRAME_KEY, sketch_frame)
 	var guide: Array = draft.board.guide
@@ -294,8 +241,16 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 				_tag_badge(canvas, at, draft.can_attach(id))
 			if kind.is_empty():
 				var outward := center.direction_to(at) if at != center else Vector2.RIGHT
-				Sketch.stamp(canvas, at, 8.75, INK, Sketch.Stamp.OPEN_RING)
-				Sketch.stamp(canvas, at + outward * 15.0, 7.0, INK, Sketch.Stamp.POINTER, outward.angle() + PI)
+				if sketch:
+					Sketch.stamp(canvas, at, 8.75, INK, Sketch.Stamp.OPEN_RING)
+					Sketch.stamp(canvas, at + outward * 15.0, 7.0, INK, Sketch.Stamp.POINTER, outward.angle() + PI)
+				else:
+					canvas.draw_circle(at, 7.5, INK, false, 2.3, true)
+					var side := outward.orthogonal() * 5.3
+					var base := at + outward * 20.5
+					canvas.draw_colored_polygon(PackedVector2Array([
+						at + outward * 7.0, base - side, base + side,
+					]), INK)
 			else:
 				Notation.terminal(canvas, at, kind, INK, PAPER, draft.board, sketch)
 			if id in [source, snap, hover]:
