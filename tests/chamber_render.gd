@@ -177,7 +177,9 @@ func _diagram_impressions() -> void:
 	game.queue_redraw()
 	await _expect_ink(game, editing, [], "redraw")
 	game._submit()
-	await _expect_ink(game, points, [], "replay start")
+	editing.erase("halo")
+	await _expect_ink(game, editing, outline, "polishing the sketch in place")
+	_expect(game.chamber._diagram_mask.dispersing, "the polish releases a burst before the diagram moves")
 	game.replay_elapsed = game._play_time() - 0.01
 	game._process(0.02)
 	await _expect_ink(game, points, outline, "full brightness after replay")
@@ -192,19 +194,79 @@ func _diagram_impressions() -> void:
 	await _expect_ink(game, points, outline, "skipping the replay")
 	await _expect_ink(game, points, [], "next step after skipping")
 	game._submit()
-	_expect(game.draft.board.id == "w-exchange", "advancing opens the next required puzzle immediately")
+	_expect(game.draft.nodes == nodes and not game.poem.visible,
+		"the outgoing diagram stays on-screen during the dissolve")
 	var cloud := points.keys()
-	points["new terminal"] = game.draft.nodes.tr.at
-	await _expect_ink(game, points, cloud, "dissolving the outgoing diagram")
+	points["level number"] = Vector2(104, 69)
+	cloud.append("level number")
+	await _expect_ink(game, points, cloud, "dissolving the outgoing page including the toolbar")
 	_expect(game.chamber._diagram_mask.dispersing, "the departing diagram stirs the surrounding air")
 	await _expect_ink(game, points, [], "next step after advancing")
 	_expect(not game.chamber._diagram_mask.dispersing, "the dispersal impulse lasts for one step")
+	points.erase("level number")
+	game.chamber.text_condensation_strength = 0.75
+	game._process(game.PAGE_DISSOLVE)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	_expect(game.poem.visible and game.poem.revealed == 1, "the poem opens with the text already revealed")
+	var chamber: Chamber = game.chamber
+	var vapor := chamber._material(chamber.density[chamber.front])
+	_expect(is_equal_approx(vapor.get_shader_parameter("half_life"), chamber.density_half_life * 0.85)
+		and is_equal_approx(vapor.get_shader_parameter("ambient_scale"), 0.86),
+		"the poem clears the previous burst faster and replenishes less mist")
+	game._process(game.POEM_PAUSE)
+	var printed := false
+	for i in 5:
+		await process_frame
+		await RenderingServer.frame_post_draw
+		printed = printed or game.chamber._text_layers[game.chamber.front].visible
+	_expect(printed and game.poem.revealed == 2, "the new stanza deposits a wisp in the chamber")
+	await _poem_scrolling(game)
+	game._submit()
+	game._process(game.POEM_FADE)
+	_expect(game.draft.board.id == "w-exchange" and not game.poem.visible, "continuing opens the next required puzzle")
+	await process_frame
+	await RenderingServer.frame_post_draw
+	vapor = chamber._material(chamber.density[chamber.front])
+	_expect(is_equal_approx(vapor.get_shader_parameter("half_life"), chamber.density_half_life)
+		and is_equal_approx(vapor.get_shader_parameter("ambient_scale"), 1.0),
+		"the next puzzle restores the normal mist settings")
 	game._open(game.chapter_starts[2])
 	await _expect_ink(game, points, [], "returning to a solved puzzle")
 	game.chamber.advance_condensation_strength = 0.0
 	game._submit()
 	await _expect_ink(game, points, [], "disabled advance effect")
 	game.queue_free()
+
+
+func _poem_scrolling(game: Node2D) -> void:
+	for i in 9:
+		game.poem.reveal(false)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var scroll: ScrollContainer = game.poem.scroll
+	var tail := scroll.scroll_vertical
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.position = scroll.get_global_rect().get_center()
+	wheel.pressed = true
+	root.push_input(wheel, true)
+	_expect(tail > 0 and scroll.scroll_vertical < tail, "the mouse wheel scrolls back through the poem history")
+	var earlier := scroll.scroll_vertical
+	var touch := InputEventScreenTouch.new()
+	touch.position = wheel.position
+	touch.index = 1
+	touch.pressed = true
+	root.push_input(touch, true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = touch.index
+	drag.relative = Vector2(0, 160)
+	drag.position = touch.position + drag.relative
+	root.push_input(drag, true)
+	touch.pressed = false
+	root.push_input(touch, true)
+	_expect(scroll.scroll_vertical < earlier and game.poem.revealed == 11,
+		"touch can read earlier stanzas in the same accumulated poem")
 
 
 func _has_caption_pixels(frame: Image, game: Node2D) -> bool:
@@ -250,6 +312,13 @@ func _replay_fade() -> void:
 	await RenderingServer.frame_post_draw
 	_expect(game._replay_sketch.visible and is_zero_approx(game._replay_ink.modulate.a),
 		"the replay begins with the sketch ink still visible")
+	game._process(game.SOLVE_PAUSE)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	frame = view.get_texture().get_image()
+	_expect(not game._replay_sketch.visible and frame.get_pixelv(joint + shift).r8 > 240
+		and _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size)),
+		"the clean diagram and palette stay at their original position for half a second")
 	game._process(game.replay.playback_at(Replay.LEAD * 0.5))
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -259,7 +328,7 @@ func _replay_fade() -> void:
 		and not game.chamber.lettering._current.has("tile") and not game._replay_sketch.visible,
 		"the palette lifts with the clean diagram")
 	# Sample just before the moving markers appear on the terminals.
-	game.replay_elapsed = game.replay.playback_at(Replay.LEAD * 0.95)
+	game.replay_elapsed = game.SOLVE_PAUSE + game.replay.playback_at(Replay.LEAD * 0.95)
 	game.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -268,7 +337,7 @@ func _replay_fade() -> void:
 	_expect(line > 50 and line < 100 and absi(frame.get_pixelv(joint).r8 - line) <= 1
 		and absi(frame.get_pixelv(terminal).r8 - line) <= 1,
 		"the replay fades a line, its junction and its terminal to the same brightness")
-	game.replay_elapsed = game.replay.playback_at(Replay.LEAD + 0.15)
+	game.replay_elapsed = game.SOLVE_PAUSE + game.replay.playback_at(Replay.LEAD + 0.15)
 	game.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -308,7 +377,7 @@ func _sketch_frames() -> void:
 	game._animate_ink(game.INK_FRAME_TIME)
 	var repeated := await _ink_pixels(view)
 	_expect(first[0] != second[0] and first[1] == second[1] and first == repeated,
-		"the diagram alternates between two repeatable frames while the poem stays steady")
+		"the diagram alternates between two repeatable frames while the rest of the board stays steady")
 
 	game._animate_ink(game.INK_FRAME_TIME)
 	game.chamber.still = true
@@ -321,7 +390,7 @@ func _sketch_frames() -> void:
 	var clean := await _ink_pixels(view)
 	game._animate_ink(game.INK_FRAME_TIME)
 	var next := await _ink_pixels(view)
-	_expect(clean == next, "the solved diagram and the poem stay steady")
+	_expect(clean == next, "the solved diagram stays steady")
 	view.queue_free()
 
 
@@ -350,7 +419,7 @@ func _book_dissolve() -> void:
 		"the diagram begins to fade before the book comes into view")
 	await _expect_ink(game, {"shifted stroke": p + game.diagram_offset, "unshifted": p},
 		["shifted stroke"], "opening the book vaporizes the draft in its displayed position")
-	await create_timer(game.BOOK_FADE + 0.08).timeout
+	await create_timer(game.PAGE_DISSOLVE + 0.08).timeout
 	await RenderingServer.frame_post_draw
 	_expect(not game._replay_group.visible and is_equal_approx(game.puzzle_book.modulate.a, 1.0),
 		"the draft fades fully and leaves the transparent book visible")

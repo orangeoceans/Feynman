@@ -12,7 +12,7 @@ const Replay := preload("res://src/game/solution_replay.gd")
 const Notation := preload("res://src/game/notation.gd")
 const P := preload("res://src/game/particles.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
-const PoemSidebar := preload("res://src/game/poem_sidebar.gd")
+const Poem := preload("res://src/game/poem_interlude.gd")
 
 const MOUSE := -1
 const IDLE := -2
@@ -22,7 +22,12 @@ const COMPARE_TIME := 1.05
 const CROSSING_FLASH := 0.28
 const INK_POLISH := 0.13
 const INK_FRAME_TIME := 0.18
-const BOOK_FADE := 0.46
+const PAGE_DISSOLVE := 0.46
+const SOLVE_PAUSE := 0.5
+const POEM_PAUSE := 0.5
+const POEM_FADE := 0.32
+
+enum Interlude { DISSOLVE, READ, LEAVE }
 
 var boards := Chapters.all()
 var completed: Array = []
@@ -40,8 +45,12 @@ var figure: FigureNote
 var chamber: Chamber
 var _last_emitter := ""
 var _options := _launch_options()
-var poem: PoemSidebar
-var poem_levels := {}
+var poem: Poem
+var _poem_levels := {}
+var _next_level := -1
+var _interlude := Interlude.DISSOLVE
+var _interlude_elapsed := 0.0
+var _poem_ready := false
 var level := 0
 var draft: Diagram
 var brush := ""
@@ -57,7 +66,7 @@ var diagram_offset: Vector2:
 		var shift := Vector2.DOWN * roundf(Paper.NOTE.size.y * 0.5)
 		if replay == null:
 			return shift
-		return shift * (1.0 - replay.entrance(replay.story_at(replay_elapsed)))
+		return shift * (1.0 - replay.entrance(replay.story_at(_playback_elapsed())))
 @onready var _replay_group: CanvasGroup = $ReplayDiagram
 @onready var _replay_ink: Node2D = $ReplayDiagram/Ink
 @onready var _replay_sketch: Node2D = $ReplayDiagram/Sketch
@@ -115,17 +124,17 @@ func _ready() -> void:
 	chapter_starts.append(boards.size())
 	completed.resize(boards.size())
 	completed.fill(false)
-	poem = PoemSidebar.new()
-	poem.position.x = -PoemSidebar.WIDTH
-	poem.instant = not typeout
+	poem = Poem.new()
+	poem.hide()
 	poem.stanza_shown.connect(chamber.lettering.stanza)
+	poem.visibility_changed.connect(func(): chamber.reading_poem = poem.is_visible_in_tree())
 	add_child(poem)
 	_open(_startup_level(_options))
 
 
 func _layout() -> void:
 	var extent := get_viewport_rect().size
-	position = (extent - Paper.SIZE + Vector2(PoemSidebar.WIDTH, 0)) * 0.5
+	position = (extent - Paper.SIZE) * 0.5
 	chamber.position = extent * 0.5 - position
 	chamber.resize(extent)
 
@@ -154,22 +163,50 @@ func _startup_level(options: PackedStringArray) -> int:
 
 
 func _open(index: int) -> void:
-	# Keep the old solution across _start(), which clears pending ink and changes drafts.
-	var outgoing: Diagram
-	if solved and replay == null and (index == level + 1 or index == _next_required()):
-		outgoing = draft
+	_next_level = -1
+	poem.hide()
+	self_modulate.a = 1.0
 	level = index
 	_start(boards[level], solutions.get(level))
-	if outgoing != null:
-		chamber.dissolve_diagram(outgoing)
-	if debug_tools:
-		poem.reveal(maxi(index + 1, poem_levels.size()))
-		return
-	var id: String = boards[level].id
-	var first_visit := not poem_levels.has(id)
-	if first_visit:
-		poem_levels[id] = true
-	poem.reveal(poem_levels.size(), first_visit)
+
+
+func _advance() -> void:
+	_cancel()
+	_next_level = _next_required()
+	_interlude = Interlude.DISSOLVE
+	_interlude_elapsed = 0.0
+	_poem_ready = false
+	chamber.dissolve_page(_draw_departing_page)
+	if chamber.still:
+		_step_interlude(0.0)
+
+
+func _step_interlude(dt: float) -> void:
+	_interlude_elapsed += dt
+	match _interlude:
+		Interlude.DISSOLVE:
+			if chamber.still or _interlude_elapsed >= PAGE_DISSOLVE:
+				_interlude = Interlude.READ
+				_interlude_elapsed = 0.0
+				self_modulate.a = 1.0
+				poem.modulate.a = 1.0
+				poem.present()
+				_poem_ready = _poem_levels.has(level) or poem.revealed >= poem.sections.size()
+			else:
+				self_modulate.a = 1.0 - smoothstep(0.0, PAGE_DISSOLVE, _interlude_elapsed)
+		Interlude.READ:
+			if not _poem_ready and _interlude_elapsed >= POEM_PAUSE:
+				_poem_levels[level] = true
+				poem.reveal(not chamber.still)
+				_poem_ready = true
+			else:
+				return
+		Interlude.LEAVE:
+			if chamber.still or _interlude_elapsed >= POEM_FADE:
+				_open(_next_level)
+			else:
+				poem.modulate.a = 1.0 - smoothstep(0.0, POEM_FADE, _interlude_elapsed)
+	queue_redraw()
 
 
 func _start(board: Dictionary, solution: Diagram = null) -> void:
@@ -189,7 +226,7 @@ func _start(board: Dictionary, solution: Diagram = null) -> void:
 
 
 func _emit_diagram_track() -> void:
-	if replay != null or (is_instance_valid(editor) and editor.visible):
+	if replay != null or _next_level >= 0 or (is_instance_valid(editor) and editor.visible):
 		return
 	# Only use identities the player can already see. Unconnected terminals are blank.
 	var candidates: Array[String] = []
@@ -206,6 +243,9 @@ func _emit_diagram_track() -> void:
 
 
 func _process(dt: float) -> void:
+	if _next_level >= 0:
+		_step_interlude(dt)
+		return
 	if (is_instance_valid(editor) and editor.visible) or (puzzle_book != null and puzzle_book.visible):
 		return
 	_animate_ink(dt)
@@ -220,8 +260,10 @@ func _process(dt: float) -> void:
 		crossing_time = maxf(0.0, crossing_time - dt)
 		queue_redraw()
 	if replay != null:
-		chamber.trace_replay(replay, replay_elapsed, replay_elapsed + dt)
+		var previous := _playback_elapsed()
 		replay_elapsed += dt
+		if _playback_elapsed() > previous:
+			chamber.trace_replay(replay, previous, _playback_elapsed())
 		if replay_elapsed >= _play_time():
 			_finish_replay()
 		queue_redraw()
@@ -265,11 +307,15 @@ func _draw() -> void:
 		return
 	var text := chamber.lettering
 	text.begin_draw()
+	if _next_level >= 0 and _interlude != Interlude.DISSOLVE:
+		if _interlude == Interlude.READ and _poem_ready:
+			Paper.next_arrow(self)
+		return
 	if reading:
 		if _book_ink > 0.0:
 			var polish := float(solved)
 			if replay != null:
-				polish = smoothstep(0.0, INK_POLISH, replay.story_at(replay_elapsed))
+				polish = _polish()
 			_present_ink(draft, polish, _book_ink)
 		return
 	var labels := text if show_hints else null
@@ -285,14 +331,13 @@ func _draw() -> void:
 			Paper.blocked_drop(self, pointer)
 	else:
 		# Composite the opaque diagram first. Fade it once behind the moving highlights.
-		var comparing := not comparison.is_empty() and replay_elapsed >= replay.play_time
+		var playback := _playback_elapsed()
+		var comparing := not comparison.is_empty() and playback >= replay.play_time
 		var board: Diagram = comparison.draft if comparing else draft
-		var story_time := replay.story_at(replay_elapsed)
-		# Polish the drawing during the existing lead-in, before the particles move.
-		var polish := 1.0 if chamber.still else smoothstep(0.0, INK_POLISH, story_time)
-		_present_ink(board, polish, 0.24 if comparing else replay.opacity(story_time))
+		var story_time := replay.story_at(playback)
+		_present_ink(board, _polish(), 0.24 if comparing else replay.opacity(story_time))
 		if comparing:
-			shown_brush = Paper.companion(self, board, comparison.edge, replay_elapsed - replay.play_time, boson_phase)
+			shown_brush = Paper.companion(self, board, comparison.edge, playback - replay.play_time, boson_phase)
 		else:
 			replay.draw(self, story_time)
 	if crossing_time > 0.0:
@@ -317,25 +362,42 @@ func _draw() -> void:
 		Paper.tag_picker(self, draft.nodes[draft.board.tag[0]].at, _tag_colors(), draft.board,
 			"" if current < 0 else draft.strokes[current][2])
 	draw_set_transform(Vector2.ZERO)
+	_draw_note(text)
+	_draw_controls(self, text, shown_brush)
+
+
+func _draw_note(text: Chamber.Lettering) -> void:
 	if show_hints:
 		Paper.messages(text, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
 	elif figure != null:
 		if replay == null:
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)
 		elif typeout:
-			var reveal_at := replay.playback_at(Replay.LEAD)
+			var reveal_at := _solve_pause() + replay.playback_at(Replay.LEAD)
 			if replay_elapsed >= reveal_at:
 				var progress := inverse_lerp(reveal_at, _play_time(), replay_elapsed)
 				figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)
-	draw_set_transform(diagram_offset)
-	Paper.controls(self, draft.board, shown_brush, erasing, solved, _checkable(), flash, _can_advance(), rejected)
-	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_controls(canvas: Node2D, text: Chamber.Lettering, shown_brush: String) -> void:
+	canvas.draw_set_transform(diagram_offset)
+	Paper.controls(canvas, draft.board, shown_brush, erasing, solved, _checkable(), flash, _can_advance(), rejected)
+	canvas.draw_set_transform(Vector2.ZERO)
 	var chapter: int = draft.board.chapter
 	var number := level + 1 if playtesting else level - chapter_starts[chapter] + 1
 	Paper.toolbar(text, chapter, number, solved or draft.can_undo() or draft.can_redo(),
 		not solved and draft.can_undo(), not solved and draft.can_redo(), not playtesting,
 		level + 1 if debug_tools and not playtesting else 0, boards.size())
-	Paper.editor_button(self, 0, text if show_hints else null)
+	Paper.editor_button(canvas, 0, text if show_hints else null)
+
+
+func _draw_departing_page(canvas: Node2D) -> void:
+	var text := Chamber.Lettering.new()
+	text.canvas = canvas
+	text.enabled = false
+	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, true, -1, boson_phase)
+	_draw_note(text)
+	_draw_controls(canvas, text, brush)
 
 
 func _status() -> String:
@@ -375,6 +437,21 @@ func _status() -> String:
 
 
 func _input(event: InputEvent) -> void:
+	if _next_level >= 0:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_SPACE, KEY_ENTER]:
+				_submit()
+			elif event.keycode == KEY_M:
+				$Music.stream_paused = not $Music.stream_paused
+			else:
+				return
+			get_viewport().set_input_as_handled()
+		elif ((event is InputEventScreenTouch and event.pressed)
+				or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed)):
+			if Paper.CHECK.has_point(to_local(event.position)):
+				_submit()
+				get_viewport().set_input_as_handled()
+		return
 	if puzzle_book != null and puzzle_book.visible:
 		if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 			puzzle_book.hide()
@@ -468,10 +545,10 @@ func _open_puzzle_book() -> void:
 	if chamber.still:
 		return
 	chamber.dissolve_diagram(draft, diagram_offset, solved)
-	_book_ink = replay.opacity(replay.story_at(replay_elapsed)) if replay != null else 1.0
+	_book_ink = replay.opacity(replay.story_at(_playback_elapsed())) if replay != null else 1.0
 	_book_transition = create_tween().set_parallel()
-	_book_transition.tween_method(_fade_book_ink, _book_ink, 0.0, BOOK_FADE).set_trans(Tween.TRANS_SINE)
-	_book_transition.tween_property(puzzle_book, "modulate:a", 1.0, BOOK_FADE * 0.62).set_delay(BOOK_FADE * 0.38)
+	_book_transition.tween_method(_fade_book_ink, _book_ink, 0.0, PAGE_DISSOLVE).set_trans(Tween.TRANS_SINE)
+	_book_transition.tween_property(puzzle_book, "modulate:a", 1.0, PAGE_DISSOLVE * 0.62).set_delay(PAGE_DISSOLVE * 0.38)
 
 
 func _fade_book_ink(alpha: float) -> void:
@@ -737,13 +814,19 @@ func _mismatch_note() -> String:
 
 
 func _submit() -> void:
+	if _next_level >= 0:
+		if _interlude == Interlude.READ and _poem_ready:
+			_interlude = Interlude.LEAVE
+			_interlude_elapsed = 0.0
+			_step_interlude(0.0)
+		return
 	if finger != IDLE or not _checkable():
 		return
 	if solved:
 		if replay != null:
 			_finish_replay()
 		elif _can_advance():
-			_open(_next_required())
+			_advance()
 		return
 	_cancel()
 	_clear_feedback()
@@ -767,6 +850,7 @@ func _submit() -> void:
 			else:
 				feedback = "The pieces connect, but the lines don’t form a valid interaction."
 		return
+	chamber.dissolve_diagram(draft, diagram_offset, false, _ink_frame)
 	solved = true
 	figure = FigureNote.new(draft.board.id) if show_notes else null
 	replay = Replay.new(draft, boson_phase)
@@ -782,8 +866,20 @@ func _can_advance() -> bool:
 	return solved and replay == null and not playtesting and _next_required() < boards.size()
 
 
+func _solve_pause() -> float:
+	return 0.0 if chamber.still else SOLVE_PAUSE
+
+
+func _playback_elapsed() -> float:
+	return maxf(0.0, replay_elapsed - _solve_pause())
+
+
+func _polish() -> float:
+	return 1.0 if chamber.still else smoothstep(0.0, INK_POLISH, replay_elapsed)
+
+
 func _play_time() -> float:
-	return replay.play_time + (COMPARE_TIME if not comparison.is_empty() else 0.0)
+	return _solve_pause() + replay.play_time + (COMPARE_TIME if not comparison.is_empty() else 0.0)
 
 
 func _finish_replay() -> void:

@@ -25,13 +25,13 @@ const ERASE := Rect2(867, 606, 66, 58)
 const CHECK := Rect2(954, 603, 79, 64)
 const PALETTE_ROW := Rect2(87, 603, 946, 64)
 const TAG_BADGE := Vector2(20, -14)
-const PAPER := Color("#1a2029")
+const PAPER := Color("#1c2521")
 const INK := Color.WHITE
 const GRAPHITE := Color("#f0f4fa")
 const MUTED := Color(1, 1, 1, 0.62)
 const HALO := Color(1, 1, 1, 0.49)
 const HAIRLINE := Color(1, 1, 1, 0.32)
-const WASH := Color("#354150")
+const WASH := Color("#35443d")
 const ACCENT := Color("#d3eaff")
 const INVALID_INK := Color("#ff695f")
 const SECTIONS := ["Electromagnetism", "Matter and antimatter", "Weak interactions",
@@ -165,12 +165,16 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, erasing: 
 
 	var mark := CHECK.get_center()
 	if next:
-		Icons.paint(canvas, mark, Icons.Glyph.ARROW, INK, 38.0)
+		next_arrow(canvas)
 	elif rejected:
 		Icons.paint(canvas, mark, Icons.Glyph.CROSS, INK, 34.0)
 	else:
 		var check_color := INK if solved or checkable else HALO
 		Icons.paint(canvas, mark, Icons.Glyph.CHECK, check_color, 38.0 + 2.0 * flash)
+
+
+static func next_arrow(canvas: Node2D) -> void:
+	Icons.paint(canvas, CHECK.get_center(), Icons.Glyph.ARROW, INK, 38.0)
 
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,

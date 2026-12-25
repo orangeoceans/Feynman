@@ -15,6 +15,8 @@ const CURL := preload("res://src/game/curl.gdshader")
 const DROPLETS := preload("res://src/game/droplets.gdshader")
 const VAPOR := preload("res://src/game/vapor.tres")
 const MAX_IMPULSE := 270.0
+const POEM_HALF_LIFE_SCALE := 0.85
+const POEM_AMBIENT_SCALE := 0.86
 
 @export_group("Simulation")
 ## Cells along the longer side. The shorter side follows the window aspect ratio.
@@ -50,7 +52,7 @@ const MAX_IMPULSE := 270.0
 ## Strength of one new line and the full diagram as it returns after a replay.
 @export_range(0.0, 1.0, 0.01) var line_condensation_strength := 0.70
 @export_range(0.0, 1.0, 0.01) var replay_condensation_strength := 0.55
-## A broad cloud in the shape of the outgoing solution when advancing a puzzle.
+## A broad cloud in the shape of the ink being dissolved.
 @export_range(0.0, 1.0, 0.01) var advance_condensation_strength := 1.0
 ## Peak upward speed in logical pixels per second added once above fresh ink.
 @export_range(0.0, 120.0, 1.0) var ink_lift := 95.0
@@ -59,6 +61,10 @@ var lettering := Lettering.new()
 var still := false
 var fog := ColorRect.new()
 var mist := ShaderMaterial.new()
+var reading_poem := false:
+	set(value):
+		reading_poem = value
+		mist.set_shader_parameter("ambient_scale", _ambient_scale())
 var density: Array[SubViewport] = []
 var velocity: Array[SubViewport] = []
 var front := 0
@@ -196,6 +202,10 @@ func disturb(at: Vector2, motion := Vector2.ZERO, hovering := false) -> void:
 			_drag_impulse += motion * swipe_strength
 
 
+func _ambient_scale() -> float:
+	return POEM_AMBIENT_SCALE if reading_poem else 1.0
+
+
 func _process(delta: float) -> void:
 	var interval := 1.0 / simulation_hz
 	_accumulated += delta
@@ -230,7 +240,8 @@ func _process(delta: float) -> void:
 	pending_tap = false
 	_drag_impulse = Vector2.ZERO
 	_hover_impulse = Vector2.ZERO
-	vapor.set_shader_parameter("half_life", density_half_life)
+	vapor.set_shader_parameter("half_life", density_half_life * (POEM_HALF_LIFE_SCALE if reading_poem else 1.0))
+	vapor.set_shader_parameter("ambient_scale", _ambient_scale())
 	vapor.set_shader_parameter("vapor_time", _vapor_time)
 	_update_tracks(dt)
 	lettering.deposit(_text_layers[back], text_condensation_strength)
@@ -256,9 +267,14 @@ func restore_diagram(draft: Diagram) -> void:
 		_diagram_mask.imprint(draft, replay_condensation_strength)
 
 
-func dissolve_diagram(draft: Diagram, offset := Vector2.ZERO, settled := true) -> void:
+func dissolve_diagram(draft: Diagram, offset := Vector2.ZERO, settled := true, sketch_frame := -1) -> void:
 	if not still:
-		_diagram_mask.imprint(draft, advance_condensation_strength, true, offset, settled)
+		_diagram_mask.imprint(draft, advance_condensation_strength, true, offset, settled, sketch_frame)
+
+
+func dissolve_page(draw_ink: Callable) -> void:
+	if not still:
+		_diagram_mask.impress(draw_ink, advance_condensation_strength, true)
 
 
 func clear_diagram() -> void:

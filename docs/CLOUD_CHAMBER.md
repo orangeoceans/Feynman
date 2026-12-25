@@ -23,7 +23,7 @@ The seed gives players the same underlying texture. The shader keeps changing wh
 1. **Move the air.** [velocity.gdshader](../src/game/velocity.gdshader) transports the previous velocity through itself, damps it and adds ambient currents, pointer input and a brief lift over fresh ink.
 2. **Carry the mist.** [condensation.gdshader](../src/game/condensation.gdshader) uses the previous velocity to transport the previous density. It blends that result toward freshly sampled ambient mist. With the default half-life, half of a local density difference remains after 0.65 seconds, before accounting for spreading.
 3. **Deposit tracks and ink.** [droplets.gdshader](../src/game/droplets.gdshader) adds soft droplets directly into the new density image. New lettering and diagram strokes leave impressions in that same image. From the next update onward, the air carries them with the surrounding mist.
-4. **Display the result.** [mist.gdshader](../src/game/mist.gdshader) shades the new density in blue-gray, adds fine screen-space grain and lowers contrast behind the diagram and text.
+4. **Display the result.** [mist.gdshader](../src/game/mist.gdshader) shades the new density in green-gray, adds fine screen-space grain and lowers contrast behind the diagram and text.
 
 Both transport passes read the same completed state, so their drawing order is immaterial. A swipe first changes velocity. Its effect on density appears on the following step. The CPU schedules passes and supplies input and droplet geometry. The evolving images stay on the GPU during play.
 
@@ -55,19 +55,19 @@ Electrons and positrons scatter more toward the end of their tracks. Muons trave
 
 [chamber_text.gd](../src/game/chamber_text.gd) collects new lettering for a single simulation step. When a gameplay label changes, it skips the matching beginning and end of the old text. Changing one digit leaves just that digit in the mist. A new stanza contributes its visible lines once, after wrapping and automatic scrolling finish. Scrolling back through the poem or redrawing the board leaves existing text alone.
 
-The caption stays hidden while the player draws. After a successful check, the diagram rises and fades before the first particle launches. The LaTeX source types out over the full replay, including any comparison. Neither the source nor the cursor affects the chamber. Finishing or skipping the replay restores the diagram and reveals the typeset note on the same frame. When the finished caption and equation appear, [lettering.gdshader](../src/game/lettering.gdshader) uses the opacity of the typeset letters to add a soft impression to the density field. When one typeset note directly replaces another, the game skips an unchanged caption or equation and subtracts overlapping ink in the changed part.
+The caption stays hidden while the player draws. After a successful check, the sketched diagram releases a burst in place. The clean diagram starts rising and fading half a second later, before the first particle launches. The LaTeX source types out over the replay, including any comparison. Neither the source nor the cursor affects the chamber. Finishing or skipping the replay restores the diagram and reveals the typeset note on the same frame. When the finished caption and equation appear, [lettering.gdshader](../src/game/lettering.gdshader) uses the opacity of the typeset letters to add a soft impression to the density field. When one typeset note directly replaces another, the game skips an unchanged caption or equation and subtracts overlapping ink in the changed part.
 
-When the player places a line, [diagram_mask.gd](../src/game/diagram_mask.gd) records the accepted stroke, including its bend and particle type. Previews, rejected drops and ordinary redraws leave the mist alone. When a replay finishes or the player skips it, the whole restored solution contributes once, including its fixed lines, junctions and terminal markers.
+When the player places a line, [diagram_mask.gd](../src/game/diagram_mask.gd) records the accepted stroke, including its bend and particle type. Previews, rejected drops and ordinary redraws leave the mist alone. When a replay finishes or the player skips it, the whole restored solution contributes once, including its fixed lines, junctions and terminal markers. Advancing stamps the complete outgoing page into the chamber, including the controls and caption, before the poem opens.
 
 The game draws these shapes with the same routines that draw the board. A transparent viewport at density resolution renders the mask only when needed. [diagram_ink.gdshader](../src/game/diagram_ink.gdshader) samples the mask at the center and four nearby points to soften the impression and let it extend past the visible line. The mask stays on the GPU.
 
 Both the text and diagram shaders mark fresh ink in the density image’s spare green channel. On the next step the velocity shader averages four samples of that mask per airflow cell and nudges the air upward just above the strokes. The density pass clears the mask as it carries the mist forward. The current then blends with swipes and ambient motion. Steps without fresh ink skip those extra samples.
 
-### Advancing to the next puzzle
+### Dissolving a diagram or page
 
-The game keeps the outgoing solution long enough to draw its mask once while the next puzzle opens. The shader samples 24 extra points in a spiral out to about 31 logical pixels from each stroke. Rotating that spiral at each pixel scatters the droplets into a broad cloud while preserving the shape of the drawing at its core.
+The shader keeps the ink visible at the core of the burst and samples 24 points across a disk with a radius of 45 logical pixels. The outer samples contribute progressively less vapor, so the cloud thins out toward its edge.
 
-On the following step, the velocity shader samples the fresh deposit on both sides of each airflow cell. The difference pushes the cloud outward from the old lines. A stronger burst of curl noise rolls it into wisps. After that single impulse, the usual currents and density decay take over. Resetting a board or going back to review a solution skips the burst.
+On the following step, the velocity shader samples the fresh deposit at two distances on each side of an airflow cell. The difference pushes the cloud outward, while a weighted average lets the surrounding air pick up the motion gradually. Curl noise rolls the cloud into wisps. After that single impulse, the usual currents and density decay take over. Resetting a board or going back to review a solution skips the burst.
 
 ## Tuning the effect
 
@@ -78,7 +78,7 @@ Open [main.tscn](../src/scenes/main.tscn) in Godot and select **CloudChamber**. 
 - **Density Width** defaults to 1,024 cells along the longer side. The shorter side follows the viewport aspect ratio. **Velocity Divisor** defaults to 4, giving the airflow grid one sixteenth as many cells. A coarser grid costs less but loses small eddies.
 - **Simulation Hz** defaults to 30. The chamber advances at most once per rendered frame and caps a slow step at 0.1 seconds to limit jumps after a tab resumes.
 - **Mist Evolution Speed** defaults to 1. It scales how fast all the sampling windows travel. Zero holds the ambient source still while airflow, gestures and tracks continue.
-- **Density Half Life** defaults to 0.65 seconds. Increase it for longer-lived trails. **Velocity Drag** defaults to 1.25 per second. Increase it to settle currents sooner. **Curl Strength** defaults to 110 and controls ambient stirring.
+- **Density Half Life** defaults to 0.65 seconds. Increase it for longer-lived trails. While the poem is visible, the chamber shortens the half-life by 15% and lowers the ambient density by 14%. **Velocity Drag** defaults to 1.25 per second. Increase it to settle currents sooner. **Curl Strength** defaults to 110 and controls ambient stirring.
 
 The compatibility renderer uses RGBA8 textures. [fields.gdshaderinc](../src/game/fields.gdshaderinc) pairs a coarse channel with a fractional channel for each component to preserve small changes. Each velocity component covers −300 to +300 logical pixels per second. Density ranges from zero to four, leaving room for bright deposits.
 

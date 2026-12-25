@@ -19,6 +19,13 @@ uniform vec2 pointer;
 uniform vec2 impulse;
 uniform float spin;
 
+vec4 ink_sides(vec2 at, vec2 reach) {
+	vec2 x = vec2(reach.x, 0.0);
+	vec2 y = vec2(0.0, reach.y);
+	return vec4(texture(deposits, at - x).g, texture(deposits, at - y).g,
+		texture(deposits, at + x).g, texture(deposits, at + y).g);
+}
+
 void fragment() {
 	vec2 pos = (UV - 0.5) * extent;
 	vec2 v = vec2(0.0);
@@ -39,17 +46,14 @@ void fragment() {
 			float ink = 0.25 * (texture(deposits, at + d).g + texture(deposits, at - d).g
 				+ texture(deposits, at + e).g + texture(deposits, at - e).g);
 			if (disperse) {
-				// Stir the air on both sides of the outgoing strokes, so the cloud
-				// rolls into eddies instead of keeping a hard edge as it rises.
-				vec2 dx = vec2(15.0 / extent.x, 0.0);
-				vec2 dy = vec2(0.0, 15.0 / extent.y);
-				vec2 left_top = vec2(texture(deposits, UV - dx).g, texture(deposits, UV - dy).g);
-				vec2 right_bottom = vec2(texture(deposits, UV + dx).g, texture(deposits, UV + dy).g);
-				vec2 outward = left_top - right_bottom;
-				float nearby = dot(left_top + right_bottom, vec2(1.0));
+				// Blend two distances so the surrounding air moves with the burst.
+				vec4 around = 0.65 * ink_sides(UV, vec2(15.0) / extent)
+					+ 0.35 * ink_sides(UV, vec2(33.0) / extent);
+				vec2 outward = around.xy - around.zw;
+				float weight = 0.48 * ink + 0.13 * dot(around, vec4(1.0));
 				vec2 eddy = texture(curl, pos / 680.0 + seconds * vec2(0.03, -0.02)).rg - 0.5;
-				vec2 drift = vec2(0.0, -0.6) + eddy * 6.0 + large * 3.5;
-				v += ink_lift * (0.38 * outward + drift * smoothstep(0.0, 0.55, ink + nearby));
+				vec2 drift = vec2(0.0, -0.75) + eddy * 4.6 + large * 2.6;
+				v += ink_lift * (0.55 * outward + drift * weight * (2.0 - weight));
 			} else {
 				v.y -= ink_lift * smoothstep(0.0, 0.24, ink);
 			}

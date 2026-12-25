@@ -161,7 +161,7 @@ func _diagram_tracks() -> void:
 	var replay: Replay = game.replay
 	var track := replay.tracks[0]
 	var halfway := replay.playback_at(lerpf(track.begin, track.end, 0.5))
-	game._process(halfway * 0.5)
+	game._process(game._solve_pause() + halfway * 0.5)
 	game._process(halfway * 0.5)
 	chamber._process(0.05)
 	var samples := ceili(track.distance / Chamber.Tracks.SPACING)
@@ -186,6 +186,9 @@ func _figure_notes() -> void:
 		var notes: bool = option not in ["--no-captions", "hints=1"]
 		_expect((game.figure != null) == notes and (not notes or game.typeout == option.is_empty()),
 			"a successful check respects the caption and typing options %s" % option)
+		game._process(game._solve_pause())
+		_expect(game.diagram_offset == start and game._playback_elapsed() == 0.0,
+			"the diagram and palette hold position until the vapor burst has had half a second")
 		game._process(game.replay.playback_at(Replay.LEAD * 0.5))
 		_expect(game.diagram_offset.is_equal_approx(start * 0.5), "the diagram rises during the fade")
 		game._process(game._play_time())
@@ -1337,6 +1340,7 @@ func _playthrough() -> void:
 		else:
 			game._process(game._play_time() + 0.08)
 		_click(Paper.CHECK.get_center(), touch)
+		_continue_interlude(game, touch)
 
 	_later_playthrough(game, solutions)
 	_select_level(game, game.chapter_starts[2] + Chapters.IDS[2].find("w-radiation-network"), true)
@@ -1762,13 +1766,14 @@ func _review_changes() -> void:
 	game._submit()
 	_expect(game._play_time() > game.replay.play_time and not game.comparison.is_empty(),
 		"a successful comparison board has time to show its alternate")
-	game._process(game.replay.play_time + 0.15)
+	game._process(game._solve_pause() + game.replay.play_time + 0.15)
 	_expect(game.level == index and not game._can_advance(), "the replay stays on the board during its companion")
 	game._submit()
 	_expect(game.level == index and game.comparison.is_empty() and game._can_advance(),
 		"Check skips the companion and stays on the solved board")
 	game._submit()
-	_expect(game.level == index + 1, "the arrow advances after the companion finishes")
+	_continue_interlude(game, false)
+	_expect(game.level == index + 1, "the arrow opens the poem after the companion finishes")
 	game.free()
 
 
@@ -1984,8 +1989,8 @@ func _progression_contrasts() -> void:
 func _poem_progress() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
-	_expect(game.poem.revealed == 1 and game.poem.poetry.get_child(0).text == game.poem.sections[0],
-		"the first level reveals the first stanza with its line breaks")
+	_expect(not game.poem.visible and game.position.is_equal_approx((root.get_visible_rect().size - Paper.SIZE) * 0.5),
+		"the opening board is centered and the poem is hidden")
 	var font: Font = game.poem.poetry.get_child(0).get_theme_font("font")
 	_expect(font == preload("res://src/game/document_type.gd").italic
 		and Array(game.poem.sections).all(func(stanza: String) -> bool:
@@ -1993,13 +1998,38 @@ func _poem_progress() -> void:
 				if stanza[i] != "\n" and not font.has_char(stanza.unicode_at(i)):
 					return false
 			return true),
-		"the sidebar uses Latin Modern Italic and it covers the entire poem")
-	game._open(2)
-	_expect(game.poem.revealed == 2, "opening a different board reveals one stanza")
-	_expect(game.poem.instant or game.poem.poetry.get_child(1).modulate.a == 0.0,
-		"a newly revealed stanza starts transparent")
+		"Latin Modern Italic covers the entire poem")
+	game.draft.add("lp", "rp", B.SOLID)
+	game._submit()
+	game._finish_replay()
+	game._submit()
+	_expect(game.level == 0 and not game.poem.visible, "the old board stays in place during the dissolve")
+	game._process(game.PAGE_DISSOLVE)
+	_expect(game.poem.visible and game.poem.revealed == 1
+		and game.poem.poetry.get_child(0).text == game.poem.sections[0], "the first stanza appears after the dissolve")
+	game._submit()
+	game._process(game.POEM_PAUSE - 0.01)
+	_expect(game.poem.revealed == 1, "the next stanza waits half a second even if the player presses Enter early")
+	game._process(0.01)
+	_expect(game.poem.revealed == 2 and game.poem.poetry.get_child(1).text == game.poem.sections[1]
+		and game.poem.poetry.get_child(1).modulate.a == 0.0, "the second stanza begins to appear beneath the first")
+	game._process(6.0)
+	_expect(game.level == 0 and game.poem.visible, "the poem waits for the reader")
+	_continue_interlude(game, true)
+	game.draft.add("lp", "rp", B.WAVE)
+	game._submit()
+	game._finish_replay()
+	game._submit()
+	game._process(game.PAGE_DISSOLVE)
+	_expect(game.poem.revealed == 2, "returning to the poem shows all previously revealed stanzas")
+	game._process(game.POEM_PAUSE)
+	_expect(game.poem.revealed == 3 and game.poem.poetry.get_child(0).text == game.poem.sections[0],
+		"the third stanza extends the whole poem without replacing earlier text")
 	game._open(0)
-	_expect(game.poem.revealed == 2, "revisiting an earlier level keeps the revealed poem")
+	game._submit()
+	game._process(game.PAGE_DISSOLVE)
+	game._process(game.POEM_PAUSE)
+	_expect(game.poem.revealed == 3, "replaying a cleared level keeps the full poem without revealing another stanza")
 	game.free()
 
 
@@ -2017,6 +2047,7 @@ func _campaign_session() -> void:
 	first._submit()
 	first._process(first._play_time())
 	first._submit()
+	_continue_interlude(first, false)
 	_expect(first.level == 1 and first.poem.revealed == 2, "progress and stanzas advance within the session")
 	_expect(music.playing and music.get_stream_playback() == playback, "advancing keeps the same music playback")
 	var toggle := InputEventKey.new()
@@ -2185,7 +2216,15 @@ func _later_playthrough(game, solutions: Dictionary) -> void:
 			game._process(game._play_time() + 0.08)
 		if number + 1 < game.boards.size():
 			_click(Paper.CHECK.get_center(), touch)
+			_continue_interlude(game, touch)
 	_expect(game.completed.count(true) == game.boards.size(), "the full campaign and pilot can be completed")
+
+
+func _continue_interlude(game, touch: bool) -> void:
+	game._process(game.PAGE_DISSOLVE)
+	game._process(game.POEM_PAUSE)
+	_click(Paper.CHECK.get_center(), touch)
+	game._process(game.POEM_FADE)
 
 
 func _draw_moves(game, moves: Array, touch: bool, snap_offset := Vector2.ZERO) -> void:

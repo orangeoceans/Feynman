@@ -9,9 +9,10 @@ uniform sampler2D velocity : filter_linear, repeat_disable;
 uniform bool reset;
 uniform float dt;
 uniform float half_life;
+uniform float ambient_scale = 1.0;
 
 void fragment() {
-	float density = ambient(UV);
+	float density = ambient(UV) * ambient_scale;
 	if (!reset) {
 		// A fractional backtrace spreads the dye across adjacent texels.
 		vec2 wind = velocity_at(texture(velocity, UV));
