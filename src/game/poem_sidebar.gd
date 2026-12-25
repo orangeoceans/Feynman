@@ -4,6 +4,7 @@ signal stanza_shown(label: Label, clip: Rect2)
 
 const Paper := preload("res://src/game/paper.gd")
 const Handwriting := preload("res://assets/fonts/feynman-handwriting.ttf")
+const InkWiggle := preload("res://src/game/handwriting.gdshader")
 const WIDTH := 440
 const SOURCE := "res://assets/poem/feynman.txt"
 const TEXT_AREA := Rect2(50, 55, 390, 669)
@@ -15,9 +16,11 @@ var scroll: ScrollContainer
 var poetry: VBoxContainer
 var touch_index := -1
 var touch_offset := 0.0
+var _ink_material := ShaderMaterial.new()
 
 
 func _ready() -> void:
+	_ink_material.shader = InkWiggle
 	size = Vector2(WIDTH, Paper.SIZE.y)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sections = FileAccess.get_file_as_string(SOURCE).strip_edges().split("\n\n", false)
@@ -65,6 +68,7 @@ func reveal(count: int, animate := true) -> void:
 		stanza.text = sections[i]
 		stanza.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		stanza.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stanza.material = _ink_material
 		stanza.add_theme_font_override("font", Handwriting)
 		stanza.add_theme_font_size_override("font_size", 19)
 		stanza.add_theme_color_override("font_color", Paper.INK)
@@ -75,6 +79,10 @@ func reveal(count: int, animate := true) -> void:
 			stanza.create_tween().tween_property(stanza, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
 	revealed = limit
 	_finish_reveal.call_deferred(first, limit, at_end)
+
+
+func set_ink_frame(frame: int) -> void:
+	_ink_material.set_shader_parameter("alternate", frame == 1)
 
 
 func _finish_reveal(first: int, limit: int, at_end: bool) -> void:

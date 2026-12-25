@@ -1,5 +1,6 @@
 """Rasterize the stroke and marker traces from the handwriting sample sheet."""
 
+from math import pi, sin
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -52,12 +53,18 @@ RING_HOLE = [(31, 13), (40, 14), (47, 18), (51, 26), (52, 34), (49, 42),
 STAMPS = [DOT, DOT, RING, SQUARE, TRIANGLE, DASH, RING, POINTER]
 
 
-def stamp(draw, index):
+def stamp(draw, index, frame):
     x, y = index % 4 * STAMP, STAMP_Y + index // 4 * STAMP
+    x += frame * SIZE
 
     def draw_shape(points, fill=255):
-        draw.polygon([((x + u * STAMP / 64) * SCALE, (y + v * STAMP / 64) * SCALE)
-                      for u, v in points], fill=fill)
+        outline = []
+        for u, v in points:
+            if frame:
+                u += 1.7 * sin(v * 0.13 + index * 0.5)
+                v += 1.5 * sin(u * 0.17)
+            outline.append(((x + u * STAMP / 64) * SCALE, (y + v * STAMP / 64) * SCALE))
+        draw.polygon(outline, fill=fill)
 
     draw_shape(STAMPS[index])
     if index == 1:
@@ -70,16 +77,26 @@ def stamp(draw, index):
 
 
 def main():
-    alpha = Image.new("L", (SIZE * SCALE, SIZE * SCALE))
+    size = (2 * SIZE, SIZE)
+    alpha = Image.new("L", (size[0] * SCALE, size[1] * SCALE))
     draw = ImageDraw.Draw(alpha)
-    for row, profile in enumerate(PROFILES):
-        center = ROW * row + ROW / 2
-        sides = [[(knot[0] * SCALE, (center + knot[side]) * SCALE)
-                  for knot in profile] for side in [1, 2]]
-        draw.polygon(sides[0] + sides[1][::-1], fill=255)
-    for index in range(len(STAMPS)):
-        stamp(draw, index)
-    texture = Image.new("RGBA", (SIZE, SIZE), "white")
+    for frame in range(2):
+        for row, profile in enumerate(PROFILES):
+            center = ROW * row + ROW / 2
+            sides = []
+            for side in [1, 2]:
+                outline = []
+                for knot in profile:
+                    x = knot[0]
+                    taper = sin(pi * x / (SIZE - 1))
+                    drift = frame * taper * (2.5 * sin(x * 0.072 + row) + 0.8 * sin(x * 0.15 + side))
+                    y = min(ROW / 2, max(-ROW / 2, knot[side] + drift))
+                    outline.append(((frame * SIZE + x) * SCALE, (center + y) * SCALE))
+                sides.append(outline)
+            draw.polygon(sides[0] + sides[1][::-1], fill=255)
+        for index in range(len(STAMPS)):
+            stamp(draw, index, frame)
+    texture = Image.new("RGBA", size, "white")
     texture.putalpha(alpha.resize(texture.size, Image.Resampling.LANCZOS))
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     texture.save(OUTPUT, optimize=True)

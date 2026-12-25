@@ -20,6 +20,7 @@ const TAP := 12.0
 const COMPARE_TIME := 1.05
 const CROSSING_FLASH := 0.28
 const INK_POLISH := 0.13
+const INK_FRAME_TIME := 0.18
 
 var boards := Chapters.all()
 var completed: Array = []
@@ -30,6 +31,8 @@ var show_hints := false
 var show_notes := true
 var typeout := true
 var boson_phase := 0.0
+var _ink_frame := 0
+var _ink_elapsed := 0.0
 var figure: FigureNote
 var chamber: Chamber
 var _last_emitter := ""
@@ -198,6 +201,7 @@ func _emit_diagram_track() -> void:
 func _process(dt: float) -> void:
 	if is_instance_valid(editor) and editor.visible:
 		return
+	_animate_ink(dt)
 	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
 			or draft.edges.any(func(edge: Array) -> bool: return Notation.scrolls(edge[2]))):
 		boson_phase = fposmod(boson_phase + dt * Notation.BOSON_SCROLL_RATE, 1.0)
@@ -216,12 +220,23 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 
+func _animate_ink(dt: float) -> void:
+	_ink_elapsed = 0.0 if chamber.still else fposmod(_ink_elapsed + dt, 2.0 * INK_FRAME_TIME)
+	var frame := int(_ink_elapsed >= INK_FRAME_TIME)
+	if frame == _ink_frame:
+		return
+	_ink_frame = frame
+	poem.set_ink_frame(frame)
+	if not solved:
+		queue_redraw()
+
+
 func _draw_replay_board() -> void:
 	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true, -1, boson_phase)
 
 
 func _draw_replay_sketch() -> void:
-	Paper.diagram(_replay_sketch, _replay_board, "", "", Vector2.ZERO, "", "", false, false, -1, boson_phase)
+	Paper.diagram(_replay_sketch, _replay_board, "", "", Vector2.ZERO, "", "", false, false, -1, boson_phase, _ink_frame)
 
 
 func _draw() -> void:
@@ -239,7 +254,7 @@ func _draw() -> void:
 		draw_set_transform(diagram_offset)
 		Paper.diagram(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
-			solved, selected_stroke, boson_phase)
+			solved, selected_stroke, boson_phase, _ink_frame)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:

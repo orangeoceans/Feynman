@@ -275,6 +275,51 @@ func _replay_fade() -> void:
 	view.queue_free()
 
 
+func _sketch_frames() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1560, 830)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var game := Game.instantiate()
+	game.get_node("Music").autoplay = false
+	game._options = PackedStringArray(["--no-captions", "--no-typeout"])
+	view.add_child(game)
+	game.set_process(false)
+	game.chamber.fog.hide()
+	game._open(2)
+	game.draft.add("j", "p", B.WAVE)
+	var first := await _ink_pixels(view)
+	game._animate_ink(game.INK_FRAME_TIME)
+	var second := await _ink_pixels(view)
+	game._animate_ink(game.INK_FRAME_TIME)
+	var repeated := await _ink_pixels(view)
+	_expect(first[0] != second[0] and first[1] != second[1] and first == repeated,
+		"the poem and diagram alternate between two repeatable frames")
+
+	game._animate_ink(game.INK_FRAME_TIME)
+	game.chamber.still = true
+	game._animate_ink(game.INK_FRAME_TIME)
+	var still := await _ink_pixels(view)
+	_expect(still == first, "reduced motion holds the first ink frame")
+	game.chamber.still = false
+	game._submit()
+	game._finish_replay()
+	var clean := await _ink_pixels(view)
+	game._animate_ink(game.INK_FRAME_TIME)
+	var next := await _ink_pixels(view)
+	_expect(clean[0] == next[0] and clean[1] != next[1],
+		"ink continues to wiggle in the poem while the solved diagram stays clean")
+	view.queue_free()
+
+
+func _ink_pixels(view: SubViewport) -> Array[PackedByteArray]:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := view.get_texture().get_image()
+	return [frame.get_region(Rect2i(520, 150, 950, 430)).get_data(),
+		frame.get_region(Rect2i(45, 500, 393, 224)).get_data()]
+
+
 func _run() -> void:
 	if DisplayServer.get_name() == "headless":
 		printerr("Use a display with the compatibility renderer to test the GPU buffers.")
@@ -353,5 +398,6 @@ func _run() -> void:
 	await _source_motion(control, swipe)
 	await _diagram_impressions()
 	await _replay_fade()
+	await _sketch_frames()
 	print("Chamber render checks completed with %d failures" % failures)
 	quit(int(failures > 0))

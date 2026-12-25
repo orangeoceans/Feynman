@@ -228,8 +228,10 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, edited: b
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
 		pointer: Vector2, snap: String, hover: String, free_target: bool, settled := false, selected := -1,
-		boson_phase := 0.0) -> void:
+		boson_phase := 0.0, sketch_frame := 0) -> void:
 	var sketch := not settled
+	if sketch:
+		canvas.set_meta(Sketch.FRAME_KEY, sketch_frame)
 	var guide: Array = draft.board.guide
 	if not guide.is_empty() and draft.strokes.is_empty():
 		var a: Vector2 = draft.nodes[guide[0]].at
