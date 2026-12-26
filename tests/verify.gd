@@ -450,9 +450,19 @@ func _weave_replay() -> void:
 		weave.add(move[0], move[1], B.SOLID)
 	_expect_compton_replay(weave, "p1", "p2")
 
+	var legacy := boards[index].duplicate(true)
+	legacy.erase("replay_policy")
+	var migrated := Pack.decode(Pack.encode([legacy]), boards)
+	_expect(migrated.levels[legacy.id].replay_policy == B.REPLAY_COMPTON,
+		"old edits of Weave inherit the original replay policy")
+	legacy.replay_policy = "unrecognized"
+	_expect(Pack.decode(Pack.encode([legacy]), boards).has("error"), "reject invalid replay policies")
+
 	# Try different attachment sites, crossed page order, and a photon built through a port.
 	for swapped: bool in [false, true]:
 		var board := weave.board.duplicate(true)
+		board.id = "draft-abcde12345678901"
+		board.chapter = 5
 		board.nodes = {}
 		B.node(board, "left", 165, 350, B.TERMINAL, B.CIRCLE)
 		B.node(board, "right", 965, 350, B.TERMINAL, B.CIRCLE)
@@ -569,7 +579,7 @@ func _opening_audit() -> void:
 	var drawn := [1, 1, 1, 1, 1, 4, 4, 4, 6, 5, 6, 1, 8]
 	var electron_pieces := [1, 0, 1, 1, 1, 2, 1, 1, 1, 1, 3, 1, 2]
 	var boards := Chapters.all()
-	for i in Chapters.IDS[0].size():
+	for i in Chapters.starts(boards)[1]:
 		var board := boards[i]
 		_expect(board.free_junctions == 0, "the exhaustive audit covers every node on " + board.id)
 		var report := OpeningAudit.inspect(board)
@@ -590,7 +600,7 @@ func _opening_audit() -> void:
 
 func _antimatter_layouts() -> void:
 	var boards := Chapters.all()
-	var offset: int = Chapters.IDS[0].size()
+	var offset: int = Chapters.starts(boards)[1]
 	var terminals := [0, 2, 0, 0, 2, 3, 6, 2, 1]
 	var answers := Moves.solutions()
 	for i in terminals.size():
@@ -1120,7 +1130,7 @@ func _level_editor() -> void:
 
 	var game := Game.instantiate()
 	root.add_child(game)
-	var photon: int = Chapters.IDS[0].find("o-photon-stub")
+	var photon: int = game.boards.find_custom(func(b): return b.id == "o-photon-stub")
 	var photon_tip: Vector2 = boards[photon].nodes.p.at
 	var drag_delta := Vector2(40, -14)
 	var moved_tip := photon_tip + drag_delta
@@ -1425,7 +1435,7 @@ func _playthrough() -> void:
 		_continue_interlude(game, touch)
 
 	_later_playthrough(game, solutions)
-	_select_level(game, game.chapter_starts[2] + Chapters.IDS[2].find("w-radiation-network"), true)
+	_select_level(game, game.boards.find_custom(func(b): return b.id == "w-radiation-network"), true)
 	_expect(game.draft.board.id == "w-radiation-network", "the Weak radiation board has its own level number")
 	_select_level(game, opening_count - 1, false)
 	_expect(game.draft.board.id == "o-nested", "the last opening board has its own level number")
@@ -1519,7 +1529,7 @@ func _later_rules() -> void:
 	var fixtures := Moves.solutions()
 	_expect(fixtures.size() == boards.size() and by_id.keys().all(func(id: String): return fixtures.has(id)),
 		"every shipped ID has an input fixture")
-	for i in range(Chapters.IDS[0].size(), boards.size()):
+	for i in range(Chapters.starts(boards)[1], boards.size()):
 		_expect(not Diagram.new(boards[i]).analysis.valid, "later board %d starts unsolved" % (i + 1))
 
 	by_id.merge(OldAntimatter.all())

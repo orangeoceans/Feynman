@@ -4,6 +4,7 @@ const Game := preload("res://src/scenes/main.tscn")
 const Workbench := preload("res://src/spatial/workbench.gd")
 const S := Workbench.Structure.S
 const F := Workbench.Structure.F
+const Chapters := preload("res://src/game/chapters.gd")
 const Paper := Workbench.Paper
 const SOLUTIONS := [
 	[["a1", "b1", F], ["a2", "b2", F], ["a3", "b3", F]],
@@ -89,7 +90,7 @@ func _run() -> void:
 	var campaign = game.draft
 	_tap(Paper.BOOK.get_center())
 	var book = game.puzzle_book
-	book._show_chapter(Paper.SECTIONS.size())
+	book._show_chapter(Chapters.titles.size())
 	_expect(book.rows.get_child_count() == SOLUTIONS.size(), "the book lists each spatial puzzle")
 	book.rows.get_child(0).pressed.emit()
 	var bench: Workbench = game.workbench
@@ -170,7 +171,7 @@ func _run() -> void:
 		_tap(check)
 	var camera := view.orbit
 	_tap(Paper.BOOK.get_center())
-	_expect(book.visible and book._chapter.selected == Paper.SECTIONS.size()
+	_expect(book.visible and book._chapter.selected == Chapters.titles.size()
 		and book._solutions.has(game.boards.size()) and not bench.is_processing(),
 		"the book opens on the 3D chapter with solved diagrams")
 	book.hide()

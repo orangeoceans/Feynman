@@ -91,10 +91,24 @@ static func all() -> Array[Dictionary]:
 	_end(nested, "l", 147, 350, F)
 	_end(nested, "r", 973, 350, F)
 
-	var boards: Array[Dictionary] = [solid_gap, B.continuation(F, F), stub, corner, emission,
-		pair, steps, box, five, diamond, rings, arc, nested]
+	var boards: Array[Dictionary] = [
+		B.named("o-solid-continuation", solid_gap),
+		B.named("o-wave-continuation", B.continuation(F, F)),
+		B.named("o-photon-stub", stub),
+		B.named("o-corner", corner),
+		B.named("o-emission", emission),
+		B.named("o-annihilation", pair),
+		B.named("o-staircase", steps),
+		B.named("o-box", box),
+		B.named("o-five-vertex", five),
+		B.named("o-diamond", diamond),
+		B.named("o-three-rings", rings),
+		B.named("o-arc", arc),
+		B.named("o-nested", nested),
+	]
 	for board in boards:
 		board.parallel_lines = true
+		board.replay_policy = B.REPLAY_QED
 	return boards
 
 

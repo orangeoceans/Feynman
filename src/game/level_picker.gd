@@ -3,6 +3,7 @@ extends PanelContainer
 
 signal level_selected(index: int)
 
+const Chapters := preload("res://src/game/chapters.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Ink := preload("res://src/game/editor_theme.gd")
 
@@ -81,7 +82,7 @@ func _filter(query: String) -> void:
 	for i in _boards.size():
 		var board: Dictionary = _boards[i]
 		var chapter: int = board.chapter
-		var chapter_name: String = Paper.SECTIONS[chapter]
+		var chapter_name: String = Chapters.titles[chapter]
 		var id: String = board.id
 		var label := id.substr(id.find("-") + 1).replace("-", " ").capitalize()
 		if needle.is_valid_int():

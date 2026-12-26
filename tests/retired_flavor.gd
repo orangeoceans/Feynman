@@ -1,7 +1,6 @@
 extends RefCounted
 ## Old flavor boards keep their rules and save migration covered.
 
-const Chapters := preload("res://src/game/chapters.gd")
 const Practice := preload("res://tests/retired_weak_practice.gd")
 const OldAntimatter := preload("res://tests/retired_antimatter.gd")
 const B := preload("res://src/game/boards.gd")
@@ -44,13 +43,13 @@ static func pilot(outgoing := P.STRANGE) -> Dictionary:
 	var finale := outgoing == P.BOTTOM
 	var tools := species + ([F, Z, W] if finale else [])
 	# Only W can account for both changing rails. The outgoing flavor is a separate choice.
-	var board := Chapters._board(tools, species + [M, V], [F, W, Z] if finale else [F, W], true)
+	var board := OldAntimatter._board(tools, species + [M, V], [F, W, Z] if finale else [F, W], true)
 	board.bundles = true
 	board.brush = P.CHARM if outgoing == P.STRANGE else P.STRANGE
-	Chapters._joints(board, {"top": [560, 238]})
-	Chapters._end(board, "topl", 164, 238, P.CHARM, "top", true)
-	Chapters._end(board, "topr", 956, 238, outgoing, "", false)
-	Chapters._rail(board, "bottom", 460, M, V)
+	OldAntimatter._joints(board, {"top": [560, 238]})
+	OldAntimatter._end(board, "topl", 164, 238, P.CHARM, "top", true)
+	OldAntimatter._end(board, "topr", 956, 238, outgoing, "", false)
+	OldAntimatter._rail(board, "bottom", 460, M, V)
 	if not finale:
-		Chapters._edge(board, "top", "bottom", W)
+		OldAntimatter._edge(board, "top", "bottom", W)
 	return board

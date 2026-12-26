@@ -28,8 +28,18 @@ const GB := "gb"
 
 
 static func all() -> Array[Dictionary]:
-	return [_charged_current(), _radiative_pair(), _color_before_flavor(), _crossed_currents(),
-		_color_ring(), _color_fork(), _four_gluon_relay(), _neutral_box(), _open_construction(), _maze()]
+	return [
+		B.named("m-charged-current", _charged_current()),
+		B.named("m-radiative-pair", _radiative_pair()),
+		B.named("m-color-before-flavor", _color_before_flavor()),
+		B.named("m-crossed-currents", _crossed_currents()),
+		B.named("m-color-ring", _color_ring()),
+		B.named("m-color-fork", _color_fork()),
+		B.named("m-four-gluon-relay", _four_gluon_relay()),
+		B.named("m-neutral-box", _neutral_box()),
+		B.named("m-open-construction", _open_construction()),
+		B.named("m-all-currents", _maze()),
+	]
 
 
 static func _charged_current() -> Dictionary:

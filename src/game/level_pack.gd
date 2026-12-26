@@ -1,6 +1,7 @@
 extends RefCounted
 ## Versioned exchange between the game and other level authoring tools.
 
+const B := preload("res://src/game/boards.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const P := preload("res://src/game/particles.gd")
@@ -13,7 +14,7 @@ const BASE_KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "c
 	"tau", "nu_t"]
 const ROLES := ["junction", "terminal", "port"]
 const FLAGS := ["directed", "reject_mismatch", "color", "bundles", "hold_incomplete",
-	"free_four_way", "optional", "parallel_lines", "w_charge"]
+	"free_four_way", "optional", "parallel_lines", "w_charge", "show_arrows"]
 const RETIRED_OPENING := ["o-photon", "o-turn", "o-electron", "o-bridge", "o-solid", "o-p1", "o-place",
 	"o-second-dot", "o-p2", "o-loop", "o-loop-rail", "o-p3"]
 const RETIRED_ANTIMATTER := ["a-repair", "a-pair", "a-flip", "a-diagonals", "a-bridge", "a-crossed",
@@ -57,8 +58,10 @@ static func decode(raw: String, originals: Array) -> Dictionary:
 			or not pack.get("levels") is Array:
 		return {"error": "Expected a Feynman level pack (version 1)."}
 	var index := {}
+	var defaults := {}
 	for base: Dictionary in originals:
 		index[base.id] = base.chapter
+		defaults[base.id] = base
 	var replace: bool = pack.has("order")
 	_migrate_retired(pack, index)
 	var order: Variant = pack.get("order")
@@ -76,9 +79,17 @@ static func decode(raw: String, originals: Array) -> Dictionary:
 				(order == null or not _draft_id(board.id) or not _number(chapter) or
 				chapter != floor(chapter) or chapter < 0 or chapter > originals.back().chapter)):
 			return {"error": "Unknown, repeated or moved level: %s." % board.id}
+		# Older packs predate per-level presentation metadata.
+		var base: Dictionary = defaults.get(board.id, {})
+		for key in ["replay_policy", "show_arrows"]:
+			if not board.has(key) and base.has(key):
+				board[key] = base[key]
 		var problem := _validate(board)
 		if not problem.is_empty():
 			return {"error": "%s: %s" % [board.id, problem]}
+		if not board.has("replay_policy") and board.get("parallel_lines", false) \
+				and board.get("species", [B.CIRCLE]) == [B.CIRCLE]:
+			board.replay_policy = B.REPLAY_QED
 		for node: Dictionary in board.nodes.values():
 			node.at = Vector2(node.at[0], node.at[1])
 		board.chapter = int(board.chapter)
@@ -220,6 +231,8 @@ static func _validate(board: Dictionary) -> String:
 	if not _number(board.get("free_junctions")) or board.free_junctions != floor(board.free_junctions) \
 			or board.free_junctions < 0 or board.free_junctions > 8:
 		return "Free junctions must be between 0 and 8."
+	if board.has("replay_policy") and not board.replay_policy in B.REPLAY_POLICIES:
+		return "Unknown replay policy."
 	for key: String in FLAGS:
 		if board.has(key) and not board[key] is bool:
 			return "%s must be true or false." % key

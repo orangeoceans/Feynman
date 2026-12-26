@@ -84,11 +84,10 @@
   const field = name => q(`[data-field="${name}"]`);
   const out = name => q(`[data-out="${name}"]`);
   const action = name => q(`[data-action="${name}"]`);
-  const {levels, kinds, roles, flags, format, version, maxLevels, maxSize, field: bounds} = JSON.parse(q("[data-campaign]").textContent);
+  const {levels, chapters, replayPolicies, kinds, roles, flags, format, version, maxLevels, maxSize, field: bounds} = JSON.parse(q("[data-campaign]").textContent);
   const [x0, y0, x1, y1] = bounds;
   const starts = new Map(levels.map(level => [level.id, level]));
   const initial = [...starts.keys()];
-  const chapters = ["Opening", "Antiparticles", "Weak", "Strong", "Gluons", "Flavor", "Mixed Interactions"];
   const svg = q("[data-board]");
   const clone = value => JSON.parse(JSON.stringify(value));
   const pack = (levels, order) => ({format, version, levels, order});
@@ -150,6 +149,11 @@
         throw Error("Unknown, repeated or moved level ID.");
       records.set(b.id, b);
       const fail = text => { throw Error(`${b.id} · ${text}`); };
+      for (const key of ["replay_policy", "show_arrows"]) {
+        const fallback = starts.get(b.id)?.[key];
+        if (!has(b,key) && fallback !== undefined) b[key] = fallback;
+      }
+      if (has(b,"replay_policy") && !replayPolicies.includes(b.replay_policy)) fail("Unknown replay policy.");
       if (!object(b.nodes) || Object.keys(b.nodes).length > 64) fail("Expected up to 64 named nodes.");
       if (has(b,"place_hint") && !onBoard(b.place_hint)) fail("The placement cue must be inside the board.");
       for (const [key, n] of Object.entries(b.nodes)) {
@@ -457,7 +461,7 @@
       const ink = strokeInk(k,c);
       marks += preview ? '<g data-draw-preview opacity=".72">' : '<g data-fixed-stroke>';
       const radius = Math.min(8,d*.3);
-      const arrow = k === "w" || neutrino(k) || board.directed || board.chapter === 2;
+      const arrow = k === "w" || neutrino(k) || board.directed || board.show_arrows;
       const badgeInk = charged ? em : ring ? "#fff" : ink;
       const badge = wave || d>18
         ? marker(at,.5,k === "w" ? -1 : 1,radius,badgeInk,ring ? "ring" : arrow ? "arrow" : "") : null;

@@ -3,6 +3,7 @@ extends PanelContainer
 
 signal level_selected(index: int)
 
+const Chapters := preload("res://src/game/chapters.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const Ink := preload("res://src/game/editor_theme.gd")
@@ -36,7 +37,7 @@ func _ready() -> void:
 	body.add_child(header)
 	_chapter = OptionButton.new()
 	_chapter.custom_minimum_size = Vector2(270, 48)
-	for chapter: String in Paper.SECTIONS:
+	for chapter: String in Chapters.titles:
 		_chapter.add_item(chapter)
 	_chapter.add_item("3D diagrams")
 	_chapter.item_selected.connect(_show_chapter)

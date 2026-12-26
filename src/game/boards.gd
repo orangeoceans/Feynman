@@ -7,7 +7,16 @@ const TRIANGLE := "triangle"
 const TERMINAL := "terminal"
 const PORT := "port"
 const JUNCTION := "junction"
+const REPLAY_QED := "electromagnetism"
+const REPLAY_COMPTON := "compton"
+const REPLAY_INTERACTIONS := "interactions"
+const REPLAY_POLICIES := [REPLAY_QED, REPLAY_COMPTON, REPLAY_INTERACTIONS]
 const FIELD := Rect2(87, 111, 946, 469)
+
+
+static func named(id: String, board: Dictionary) -> Dictionary:
+	board.id = id
+	return board
 
 
 static func continuation(brush: String, kind: String) -> Dictionary:

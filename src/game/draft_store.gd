@@ -1,6 +1,7 @@
 extends RefCounted
 ## Owns the editable lineup. A patch must never replace unrelated drafts.
 
+const B := preload("res://src/game/boards.gd")
 const Pack := preload("res://src/game/level_pack.gd")
 const WRITE_ERROR := "Save failed. Copy your edits from Level JSON."
 
@@ -55,6 +56,8 @@ func insert(index: int, offset: int, board: Dictionary) -> void:
 	var new_level := board.duplicate(true)
 	var id := "draft-" + Crypto.new().generate_random_bytes(8).hex_encode()
 	new_level.merge({"id": id, "nodes": {}, "fixed": [], "guide": []}, true)
+	if new_level.get("replay_policy") == B.REPLAY_COMPTON:
+		new_level.replay_policy = B.REPLAY_QED
 	new_level.erase("tag")
 	new_level.erase("place_hint")
 	new_level.erase("bends")

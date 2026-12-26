@@ -226,8 +226,7 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 
 
 func _schedule(draft: Diagram, ids: Array, incident: Dictionary) -> void:
-	if _board.get("parallel_lines", false) and _board.get("chapter", -1) in [0, 1] \
-			and _board.get("species", [B.CIRCLE]) == [B.CIRCLE]:
+	if _board.get("replay_policy") in [B.REPLAY_QED, B.REPLAY_COMPTON]:
 		_stage_electromagnetism(draft, ids, incident)
 	else:
 		_stage_interactions(draft, incident)
@@ -311,7 +310,7 @@ func _stage_electromagnetism(draft: Diagram, ids: Array, incident: Dictionary) -
 	var forward := {}
 	for id: String in ids:
 		forward[id] = matter[id].filter(func(leg: Track) -> bool: return leg.from == id)
-	if _board.get("id") == "a-weave":
+	if _board.get("replay_policy") == B.REPLAY_COMPTON:
 		_stage_compton_photons(draft, forward)
 	for track in tracks:
 		if track.mode != TRAVEL or P.matter(track.kind):

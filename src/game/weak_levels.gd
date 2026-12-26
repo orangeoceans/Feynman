@@ -1,6 +1,7 @@
 extends RefCounted
 ## The fifteen W-boson sketches, in order before the first Z.
 
+const Neutral := preload("res://src/game/neutral_levels.gd")
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const E := B.CIRCLE
@@ -12,9 +13,25 @@ const W := P.W
 
 
 static func all() -> Array[Dictionary]:
-	return [_first_w(), _exchange(), _outgoing_neutrino(), _four_ends(), _diagonal_neutrino(),
-		_two_paths(), _photon_to_neutrinos(), _double_exchange(), _charged_after_w(),
-		_radiation_network(), _gauge_rails(), _annihilation(), _diamond(), _loop_links(), _nested()]
+	var boards: Array[Dictionary] = [
+		B.named("w-first-w", _first_w()),
+		B.named("w-exchange", _exchange()),
+		B.named("w-outgoing-neutrino", _outgoing_neutrino()),
+		B.named("w-four-ends", _four_ends()),
+		B.named("w-diagonal-neutrino", _diagonal_neutrino()),
+		B.named("w-two-paths", _two_paths()),
+		B.named("w-photon-neutrinos", _photon_to_neutrinos()),
+		B.named("w-double-exchange", _double_exchange()),
+		B.named("w-charged-after-w", _charged_after_w()),
+		B.named("w-radiation-network", _radiation_network()),
+		B.named("w-gauge-rails", _gauge_rails()),
+		B.named("w-annihilation", _annihilation()),
+		B.named("w-diamond", _diamond()),
+		B.named("w-loop-links", _loop_links()),
+		B.named("w-nested", _nested()),
+	]
+	boards.append_array(Neutral.all())
+	return boards
 
 
 static func _first_w() -> Dictionary:

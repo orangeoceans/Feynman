@@ -6,6 +6,7 @@ signal book_requested
 
 const Structure := preload("res://src/spatial/structure.gd")
 const Model := preload("res://src/spatial/model.gd")
+const Chapters := preload("res://src/game/chapters.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const Notation := preload("res://src/game/notation.gd")
@@ -53,7 +54,7 @@ func _ready() -> void:
 func append_pages(pages: Array, solutions: Dictionary) -> void:
 	for i in boards.size():
 		var page := Model.book_page(boards[i])
-		page.chapter = Paper.SECTIONS.size()
+		page.chapter = Chapters.titles.size()
 		if accepted.has(i):
 			var solved := page.duplicate()
 			solved.fixed = accepted[i]
@@ -310,7 +311,7 @@ func _draw() -> void:
 	if solved and replay == null:
 		Paper.retry_button(self)
 	draw_set_transform(Vector2.ZERO)
-	Paper.level_number(labels, Paper.SECTIONS.size(), level + 1)
+	Paper.level_number(labels, Chapters.titles.size(), level + 1)
 	Paper.navigation(labels, true)
 
 

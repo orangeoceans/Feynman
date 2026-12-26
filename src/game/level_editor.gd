@@ -9,7 +9,7 @@ const Ink := preload("res://src/game/editor_theme.gd")
 const Stroke := preload("res://src/game/stroke.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const P := preload("res://src/game/particles.gd")
-const CHAPTERS := ["Opening", "Antiparticles", "Weak", "Strong", "Gluons", "Flavor", "Mixed Interactions"]
+const Chapters := preload("res://src/game/chapters.gd")
 const PATH := "user://level-drafts.json"
 const SELECT := 0
 const ADD := 1
@@ -180,7 +180,7 @@ func _rebuild_picker() -> void:
 	for i in order.size():
 		var level := drafts.level(order[i])
 		var label: String = level.id.substr(2).replace("-", " ").capitalize() if drafts.defaults.has(level.id) else "New level"
-		picker.add_item("%02d  ·  %s / %s" % [i + 1, CHAPTERS[level.chapter], label])
+		picker.add_item("%02d  ·  %s / %s" % [i + 1, Chapters.short_names[level.chapter], label])
 
 
 func open_campaign_level(id: String, fallback: int) -> void:

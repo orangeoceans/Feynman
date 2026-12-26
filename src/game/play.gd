@@ -55,7 +55,7 @@ var crossing_path: PackedVector2Array:
 var workbench: Workbench
 var boards := Chapters.all()
 var completed: Array = []
-var chapter_starts: Array[int] = []
+var chapter_starts := Chapters.starts(boards)
 var solutions := {}
 var book_solutions := {}
 var debug_tools := false
@@ -125,10 +125,6 @@ func _ready() -> void:
 	_replay_sketch.draw.connect(_draw_replay_sketch)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
-	for i in boards.size():
-		if i == 0 or boards[i].chapter != boards[i - 1].chapter:
-			chapter_starts.append(i)
-	chapter_starts.append(boards.size())
 	completed.resize(boards.size())
 	completed.fill(false)
 	poem = Poem.new()

@@ -56,8 +56,17 @@ static func all() -> Array[Dictionary]:
 	_terminal(mirror, "tr", 965, 194, E, true)
 	_terminal(mirror, "br", 965, 506, E, false)
 
-	var boards: Array[Dictionary] = [gap, pair, exchange, rails, fold, mirror, _ring(), _weave(), _triangle()]
-	return boards
+	return [
+		B.named("a-arrow", gap),
+		B.named("a-opposite-pair", pair),
+		B.named("a-exchange", exchange),
+		B.named("a-three-rails", rails),
+		B.named("a-fold", fold),
+		B.named("a-mirror", mirror),
+		B.named("a-ring", _ring()),
+		B.named("a-weave", _weave()),
+		B.named("a-triangle", _triangle()),
+	]
 
 
 static func _ring() -> Dictionary:
@@ -83,6 +92,7 @@ static func _ring() -> Dictionary:
 
 static func _weave() -> Dictionary:
 	var board := _board([S])
+	board.replay_policy = B.REPLAY_COMPTON
 	_joints(board, {
 		"a": [235, 122], "b": [495, 122], "c": [625, 122], "e": [755, 122],
 		"f": [235, 234], "d": [365, 234], "h": [495, 234], "j": [625, 234], "k": [755, 234],
@@ -113,7 +123,8 @@ static func _triangle() -> Dictionary:
 
 
 static func _rules() -> Dictionary:
-	return {"species": [E], "forces": [F], "directed": true, "parallel_lines": true}
+	return {"species": [E], "forces": [F], "directed": true, "parallel_lines": true,
+		"replay_policy": B.REPLAY_QED}
 
 
 static func _board(tools: Array) -> Dictionary:

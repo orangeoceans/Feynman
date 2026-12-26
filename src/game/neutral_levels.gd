@@ -1,0 +1,149 @@
+extends RefCounted
+## The neutral-current puzzles at the end of Weak interactions.
+
+const B := preload("res://src/game/boards.gd")
+const P := preload("res://src/game/particles.gd")
+const E := B.CIRCLE
+const S := B.SOLID
+const F := B.WAVE
+const N := P.NU_E
+const D := P.DASH
+const W := P.W
+const Z := P.Z
+
+
+static func all() -> Array[Dictionary]:
+	var first := _board([Z, W], [E], [W, Z], true)
+	_joints(first, {"a": [460, 350]})
+	_end(first, "tl", 164, 218, E, "a")
+	_end(first, "bl", 164, 482, E, "a", false)
+	B.node(first, "r", 956, 350, B.TERMINAL, Z)
+	first.guide = ["a", "r"]
+
+	var gauge_rails := _board([Z, W], [], [F, W, Z])
+	B.require_charge_flow(gauge_rails)
+	_joints(gauge_rails, {"tl": [412, 238], "tr": [708, 238], "bl": [412, 460], "br": [708, 460]})
+	_end(gauge_rails, "l1", 164, 238, W, "tl", false)
+	_end(gauge_rails, "r1", 956, 238, W, "tr")
+	_end(gauge_rails, "l2", 164, 460, W, "bl")
+	_end(gauge_rails, "r2", 956, 460, W, "br", false)
+	_edge(gauge_rails, "tr", "tl", W)
+	_edge(gauge_rails, "bl", "br", W)
+	_edge(gauge_rails, "tl", "bl", F)
+
+	var neutrino_rails := _board([F, W, Z], [N], [F, W, Z], true)
+	_rail(neutrino_rails, "top", 238, N)
+	_rail(neutrino_rails, "bottom", 460, N)
+
+	return [
+		B.named("w-z-first", first),
+		B.named("w-z-gauge-rails", gauge_rails),
+		B.named("w-z-neutrino-rails", neutrino_rails),
+		B.named("w-photon-vertex", _photon_vertex()),
+		B.named("w-z-gauge-loop", _z_gauge_loop()),
+		B.named("w-z-neutrino-loop", _z_neutrino_loop()),
+		B.named("w-radiation-choice", _radiation_choice()),
+		B.named("w-z-finale", _z_finale()),
+	]
+
+
+static func _photon_vertex() -> Dictionary:
+	var board := _board([F, W, Z], [], [F, W, Z])
+	B.require_charge_flow(board)
+	board.brush = Z
+	_joints(board, {"j": [560, 250]})
+	B.node(board, "l", 164, 250, B.TERMINAL, W)
+	B.node(board, "r", 956, 250, B.TERMINAL, W)
+	_end(board, "p", 560, 515, F, "j", false)
+	return board
+
+
+static func _z_gauge_loop() -> Dictionary:
+	var board := _board([S, D, W, Z], [E, N], [F, W, Z])
+	B.require_charge_flow(board)
+	_joints(board, {"a": [306, 350], "left": [448, 350], "t": [560, 186],
+		"right": [672, 350], "d": [560, 514], "b": [814, 350]})
+	_end(board, "tl", 140, 218, E, "a")
+	_end(board, "br", 980, 482, N, "b", false)
+	B.node(board, "bl", 140, 482, B.TERMINAL, E)
+	board.nodes.bl.outgoing = false
+	B.node(board, "tr", 980, 218, B.TERMINAL, N)
+	board.nodes.tr.outgoing = true
+	_edge(board, "t", "d", F)
+	_edge(board, "t", "left", W)
+	_edge(board, "d", "right", W)
+	return board
+
+
+static func _z_neutrino_loop() -> Dictionary:
+	var board := _board([D, Z], [N], [Z], true)
+	_joints(board, {"a": [450, 350], "t": [670, 228], "b": [670, 472]})
+	B.node(board, "l", 164, 350, B.TERMINAL, Z)
+	_end(board, "tr", 956, 228, N, "t")
+	_end(board, "br", 956, 472, N, "b", false)
+	return board
+
+
+static func _z_finale() -> Dictionary:
+	var board := _board([S, D, Z], [E, N], [F, Z], true)
+	_joints(board, {
+		"n_in": [284, 146], "n_t": [444, 146], "n_tr": [604, 146], "box_tl": [764, 146], "box_tr": [924, 146],
+		"e_in": [284, 274], "e_t": [444, 274], "n_m": [604, 274], "box_bl": [764, 274], "box_br": [924, 274],
+		"loop_tl": [124, 402], "loop_tr": [284, 402], "e_m": [444, 402], "n_r": [604, 402], "n_out": [764, 402],
+		"loop_bl": [124, 530], "loop_br": [284, 530], "e_b": [444, 530], "e_br": [604, 530], "e_out": [764, 530],
+	})
+	_end(board, "nl", 124, 146, N, "n_in")
+	_end(board, "el", 124, 274, E, "e_in")
+	_end(board, "nr", 924, 402, N, "n_out", false)
+	_end(board, "er", 924, 530, E, "e_out", false)
+	board.fixed.append_array([["box_bl", "box_tr", F], ["e_m", "e_br", F], ["loop_bl", "loop_tr", Z]])
+	return board
+
+
+static func _board(tools: Array, species: Array, forces: Array, directed := false) -> Dictionary:
+	var board := B.make(tools, tools[0])
+	board.merge({"species": species, "forces": forces, "directed": directed})
+	return board
+
+
+static func _joints(board: Dictionary, positions: Dictionary) -> void:
+	for id in positions:
+		B.node(board, id, positions[id][0], positions[id][1], B.JUNCTION)
+
+
+static func _edge(board: Dictionary, tail: String, head: String, kind: String) -> void:
+	board.fixed.append([tail, head, kind])
+
+
+static func _end(board: Dictionary, id: String, x: float, y: float, kind: String,
+		anchor := "", outgoing := true) -> void:
+	B.node(board, id, x, y, B.TERMINAL, kind)
+	board.nodes[id].outgoing = outgoing
+	if anchor.is_empty():
+		anchor = id + "p"
+		var length := 150 if kind in [F, Z] else 104
+		B.node(board, anchor, x + (length if x < 560 else -length), y, B.PORT)
+	_edge(board, id if outgoing else anchor, anchor if outgoing else id, kind)
+
+
+static func _rail(board: Dictionary, id: String, y: float, incoming: String, outgoing := "") -> void:
+	_joints(board, {id: [560, y]})
+	_end(board, id + "l", 164, y, incoming, id, true)
+	_end(board, id + "r", 956, y, outgoing if not outgoing.is_empty() else incoming, id, false)
+
+
+static func _radiation_choice() -> Dictionary:
+	var board := _board([F, Z], [E, N], [F, Z])
+	board.show_arrows = true
+	_joints(board, {"a": [370, 232], "b": [370, 468], "c": [750, 232], "d": [750, 468]})
+	_end(board, "tl", 164, 232, E, "a")
+	_end(board, "tr", 956, 232, E, "c", false)
+	_end(board, "bl", 164, 468, N, "b")
+	_end(board, "br", 956, 468, N, "d", false)
+	_edge(board, "a", "c", E)
+	_edge(board, "b", "d", N)
+	_end(board, "zr", 145, 350, Z)
+	_end(board, "pr", 975, 350, F)
+	board.nodes.zr.radiation_exit = true
+	board.nodes.pr.radiation_exit = true
+	return board

@@ -14,13 +14,31 @@ const GB := "gb"
 
 
 static func strong() -> Array[Dictionary]:
-	return [_exchange(), _three_rails(), _annihilation(), _transfer(), _cascade(),
-		_radiation(), _relay(), _loops(), _color_tree(), _photon_ring()]
+	return [
+		B.named("s-photon-exchange", _exchange()),
+		B.named("s-three-photon-rails", _three_rails()),
+		B.named("s-quark-annihilation", _annihilation()),
+		B.named("s-color-transfer", _transfer()),
+		B.named("s-color-cascade", _cascade()),
+		B.named("s-quark-radiation", _radiation()),
+		B.named("s-color-relay", _relay()),
+		B.named("s-quark-loops", _loops()),
+		B.named("s-color-tree", _color_tree()),
+		B.named("s-photon-ring", _photon_ring()),
+	]
 
 
 static func gluons() -> Array[Dictionary]:
-	return [_split(), _four_gluons(), _double_arc(), _fusion(), _diamond(), _gluon_weave(),
-		_switchyard(), _coupled_rings()]
+	return [
+		B.named("c-split", _split()),
+		B.named("c-four-gluons", _four_gluons()),
+		B.named("c-double-arc", _double_arc()),
+		B.named("c-fusion", _fusion()),
+		B.named("c-diamond", _diamond()),
+		B.named("c-weave", _gluon_weave()),
+		B.named("c-switchyard", _switchyard()),
+		B.named("c-coupled-rings", _coupled_rings()),
+	]
 
 
 static func _exchange() -> Dictionary:

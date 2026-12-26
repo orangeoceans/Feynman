@@ -36,8 +36,6 @@ const HAIRLINE := Color(1, 1, 1, 0.32)
 const WASH := Color("#35443d")
 const ACCENT := Color("#d3eaff")
 const INVALID_INK := Color("#ff695f")
-const SECTIONS := ["Electromagnetism", "Matter and antimatter", "Weak interactions",
-	"Strong interactions", "Gluons", "Flavor", "Mixed interactions"]
 
 
 static func level_number(text: Lettering, chapter: int, number: int) -> void:

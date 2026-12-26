@@ -15,8 +15,17 @@ const Z := P.Z
 
 
 static func all() -> Array[Dictionary]:
-	return [_pair(), _scatter(), _boson_choice(), _tau_neutrino(), _handoff(),
-		_double_loop(), _triangle(), _ladder(), _maze()]
+	return [
+		B.named("f-lepton-pair", _pair()),
+		B.named("f-lepton-rails", _scatter()),
+		B.named("f-w-choice", _boson_choice()),
+		B.named("f-tau-neutrino", _tau_neutrino()),
+		B.named("f-neutrino-handoff", _handoff()),
+		B.named("f-double-loop", _double_loop()),
+		B.named("f-weak-triangle", _triangle()),
+		B.named("f-weak-ladder", _ladder()),
+		B.named("f-maze", _maze()),
+	]
 
 
 static func _pair() -> Dictionary:

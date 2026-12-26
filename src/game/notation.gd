@@ -240,7 +240,7 @@ static func direction_marks(path: PackedVector2Array, kind: String, ink: Color,
 		minf(width * BADGE_RADIUS_SCALE, length * 0.3), badge_ink)
 	mark.neutral = _neutral_marker(kind)
 	mark.plain = P.electrically_charged(kind) and P.matter(kind) \
-		and not board.get("directed", false) and board.get("chapter", -1) != 2
+		and not board.get("directed", false) and not board.get("show_arrows", false)
 	return [mark]
 
 
