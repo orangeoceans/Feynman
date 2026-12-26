@@ -8,7 +8,16 @@ const Opening := preload("res://src/game/rules.gd")
 const REVERSED := "~"
 
 
-static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, diagnose := false) -> Dictionary:
+# A board's interactions are immutable throughout a drawing, including undo/redo.
+static func compile_patterns(board: Dictionary) -> Dictionary:
+	var all := P.signatures(board)
+	var groups := {0: all, 3: [], 4: []}
+	for legs: Array in all:
+		groups[legs.size()].append(legs)
+	return groups
+
+
+static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, groups: Dictionary, diagnose := false) -> Dictionary:
 	var directed: bool = board.directed
 	var w_charge: bool = board.get("w_charge", false)
 	var links := {}
@@ -29,7 +38,6 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, diagnose
 		links[edge[0]].append(i)
 		links[edge[1]].append(i)
 
-	var interactions := P.signatures(board)
 	var constraints: Array = []
 	var mismatches: Array[String] = []
 	var incomplete: Array[String] = []
@@ -39,8 +47,12 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, diagnose
 		var incident: Array = links[id]
 		var candidates: Array = []
 		var can_complete := false
-		for pattern: Array in _patterns(node, board, interactions):
-			if pattern.size() < incident.size():
+		var required := ""
+		if not incident.is_empty() and domains[incident[0]].size() == 1:
+			var first: int = incident[0]
+			required = P.leg(domains[first][0], edges[first][0] == id, directed, w_charge)
+		for pattern: Array in _patterns(node, board, groups):
+			if pattern.size() < incident.size() or (not required.is_empty() and required not in pattern):
 				continue
 			var rows := _rows(id, pattern, incident, edges, domains, directed, w_charge)
 			if not rows.is_empty():
@@ -119,12 +131,12 @@ static func _conflict_region(constraints: Array, initial: Array) -> Dictionary:
 	return {"sites": sites, "edges": shared, "color_only": color_only}
 
 
-static func _patterns(node: Dictionary, board: Dictionary, interactions: Array) -> Array:
+static func _patterns(node: Dictionary, board: Dictionary, groups: Dictionary) -> Array:
 	var directed: bool = board.directed
 	var w_charge: bool = board.get("w_charge", false)
 	if node.role == B.JUNCTION:
-		return interactions.filter(func(legs: Array) -> bool:
-			return legs.size() == node.get("capacity", 3) or (node.get("flexible_capacity", false) and legs.size() == 3))
+		var capacity: int = node.get("capacity", 3)
+		return groups[0] if capacity == 4 and node.get("flexible_capacity", false) else groups[capacity]
 	if node.role == B.TERMINAL:
 		var kinds: Array = [node.kind]
 		if board.get("color", false):

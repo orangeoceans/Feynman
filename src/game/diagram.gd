@@ -22,6 +22,7 @@ class Proposal:
 const POINT_CLEARANCE := 2.5
 var revision := 0
 var _pending: Proposal
+var _patterns: Dictionary
 var board: Dictionary
 var nodes: Dictionary
 var strokes: Array = []
@@ -34,6 +35,8 @@ var _future: Array = []
 
 func _init(data: Dictionary) -> void:
 	board = data
+	if board.has("species"):
+		_patterns = ChapterRules.compile_patterns(board)
 	nodes = board.nodes.duplicate(true)
 	_refresh()
 
@@ -42,7 +45,7 @@ func _refresh() -> void:
 	revision += 1
 	_pending = null
 	edges = board.fixed + strokes
-	analysis = (ChapterRules.inspect(board, nodes, edges) if board.has("species")
+	analysis = (ChapterRules.inspect(board, nodes, edges, _patterns) if board.has("species")
 		else Rules.inspect(nodes, edges, board.get("parallel_lines", false)))
 	centerlines.clear()
 	for edge: Array in edges:
@@ -359,7 +362,7 @@ func copy():
 
 
 func conflict_region() -> Dictionary:
-	return ChapterRules.inspect(board, nodes, edges, true).conflict if board.has("species") else {}
+	return ChapterRules.inspect(board, nodes, edges, _patterns, true).conflict if board.has("species") else {}
 
 
 func companion() -> Dictionary:
