@@ -3,6 +3,7 @@ extends RefCounted
 
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
+const Stroke := preload("res://src/game/stroke.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const Sketch := preload("res://src/game/sketch_ink.gd")
 const ELECTRON_RADIUS := 12.0
@@ -68,10 +69,8 @@ static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink
 # W strokes are stored against their displayed charge arrow in level packs.
 static func gesture_stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink: Color,
 		board: Dictionary, width := STROKE_WIDTH, bend := 0.0, phase := 0.0, sketch := false) -> void:
-	if kind == P.W:
-		stroke(canvas, b, a, kind, ink, board, width, 8.0, -bend, phase, PackedVector2Array(), null, sketch)
-	else:
-		stroke(canvas, a, b, kind, ink, board, width, 8.0, bend, phase, PackedVector2Array(), null, sketch)
+	var edge := Stroke.gesture(a, b, kind, bend)
+	stroke(canvas, edge[0], edge[1], kind, ink, board, width, 8.0, Path.bend(edge), phase, PackedVector2Array(), null, sketch)
 
 
 static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: Array,
@@ -236,7 +235,7 @@ static func direction_marks(path: PackedVector2Array, kind: String, ink: Color,
 		badge_ink = Color(EM_INK, ink.a)
 	elif _neutral_marker(kind):
 		badge_ink = Color(Color.WHITE, ink.a)
-	var mark := _mark(path, lengths, length * 0.5, -1 if kind == P.W else 1,
+	var mark := _mark(path, lengths, length * 0.5, -1 if Stroke.backwards(kind) else 1,
 		minf(width * BADGE_RADIUS_SCALE, length * 0.3), badge_ink)
 	mark.neutral = _neutral_marker(kind)
 	mark.plain = P.electrically_charged(kind) and P.matter(kind) \

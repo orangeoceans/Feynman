@@ -736,6 +736,18 @@ func _weak_boson_notation() -> void:
 
 
 func _charged_weak_loop() -> void:
+	for ends in [["a", "b"], ["b", "a"]]:
+		var arc := B.make([B.SOLID, P.W], B.SOLID)
+		B.node(arc, "a", 300, 350, B.JUNCTION)
+		B.node(arc, "b", 700, 350, B.JUNCTION)
+		arc.bends = [["a", "b", B.SOLID, 68.0]]
+		var curve := Diagram.new(arc)
+		_expect(curve.add(ends[0], ends[1], B.SOLID), "draw a bent solid")
+		var solid: Array = curve.strokes[0]
+		var charged := Diagram.Stroke.gesture(ends[0], ends[1], P.W, solid[3])
+		_expect(curve.replace(0, P.W) and curve.strokes[0] == charged and charged[3] == -solid[3]
+			and curve.undo() and curve.strokes[0] == solid and curve.redo() and curve.strokes[0] == charged
+			and curve.replace(0, B.SOLID) and curve.strokes[0] == solid, "retyping preserves bend and visible flow")
 	var board := B.make([B.SOLID, P.DASH, P.W], P.DASH)
 	board.merge({"species": [B.CIRCLE, P.NU_E], "forces": [P.W], "directed": true,
 		"w_charge": true, "parallel_lines": true})
@@ -1460,6 +1472,11 @@ func _later_rules() -> void:
 	var vertex: Dictionary = by_id["w-photon-vertex"]
 	_expect(vertex.tools == [B.WAVE, P.W, P.Z] and vertex.fixed == [["j", "p", B.WAVE]],
 		"the photon vertex starts with one fixed photon and the three brushes in the sketch")
+	for left in [false, true]:
+		for right in [false, true]:
+			var attempt := Diagram.new(vertex)
+			_expect(attempt.add("l", "j", P.W, Vector2.ZERO, left) and attempt.add("j", "r", P.W, Vector2.ZERO, right)
+				and attempt.analysis.valid == (left == right), "only opposite W legs balance the photon vertex")
 	for left: String in vertex.tools:
 		for right: String in vertex.tools:
 			var attempt := Diagram.new(vertex)

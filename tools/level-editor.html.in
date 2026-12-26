@@ -683,7 +683,7 @@
     } else if (name === "brush") change(() => board.brush=value);
     else if (name === "free") change(() => board.free_junctions=Math.max(0,Math.min(8,Math.round(Number(value)))));
     else if (name === "directed") change(() => board.directed=e.target.checked);
-    else if (name === "kind" && edge >= 0) change(() => board.fixed[edge][2]=value);
+    else if (name === "kind" && edge >= 0) change(() => board.fixed[edge]=retype(board.fixed[edge],value));
     else if (node && ["role","kind","outgoing","four","x","y"].includes(name)) change(() => {
       if (name === "role") {
         node.role=value;
@@ -709,6 +709,12 @@
     currentText.value=JSON.stringify(single ? pack([board]) : pack([...drafts.values()],order),null,2);
     jsonDirty = false;
   }
+  function retype([a,b,old,bend],kind,reverse=false) {
+    const flip = ((old === "w") !== (kind === "w")) !== reverse;
+    const result = flip ? [b,a,kind] : [a,b,kind];
+    if (bend !== undefined) result.push(flip ? -bend : bend);
+    return result;
+  }
   currentText.addEventListener("input", () => jsonDirty=true);
   root.addEventListener("click", async e => {
     const button=e.target.closest("button");
@@ -719,8 +725,7 @@
     else if (cmd === "delete-level") deleteLevel();
     else if (cmd === "erase") change(erase);
     else if (cmd === "reverse") change(() => {
-      const [a,b,k,bend]=board.fixed[edge];
-      board.fixed[edge]=bend === undefined ? [b,a,k] : [b,a,k,-bend];
+      board.fixed[edge]=retype(board.fixed[edge],board.fixed[edge][2],true);
     });
     else if (cmd === "undo") {
       const previous=history.pop();

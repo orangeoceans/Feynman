@@ -194,7 +194,8 @@ static func _ring(board: Dictionary, center: Vector2, radius: float, start: floa
 
 static func _board(tools: Array, species: Array, forces: Array, points: Dictionary) -> Dictionary:
 	var board := B.make(tools, tools[0])
-	board.merge({"species": species, "forces": forces, "directed": true, "w_charge": true,
+	B.require_charge_flow(board)
+	board.merge({"species": species, "forces": forces,
 		"color": true, "bundles": true})
 	for id: String in points:
 		B.node(board, id, points[id][0], points[id][1], B.JUNCTION)

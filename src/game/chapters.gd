@@ -62,8 +62,8 @@ static func _z_levels() -> Array[Dictionary]:
 	B.node(first, "r", 956, 350, B.TERMINAL, Z)
 	first.guide = ["a", "r"]
 
-	var gauge_rails := _board([Z, W], [], [F, W, Z], true)
-	gauge_rails.w_charge = true
+	var gauge_rails := _board([Z, W], [], [F, W, Z])
+	B.require_charge_flow(gauge_rails)
 	_joints(gauge_rails, {"tl": [412, 238], "tr": [708, 238], "bl": [412, 460], "br": [708, 460]})
 	_end(gauge_rails, "l1", 164, 238, W, "tl", false)
 	_end(gauge_rails, "r1", 956, 238, W, "tr")
@@ -83,6 +83,7 @@ static func _z_levels() -> Array[Dictionary]:
 
 static func _photon_vertex() -> Dictionary:
 	var board := _board([F, W, Z], [], [F, W, Z])
+	B.require_charge_flow(board)
 	board.brush = Z
 	_joints(board, {"j": [560, 250]})
 	B.node(board, "l", 164, 250, B.TERMINAL, W)
@@ -92,8 +93,8 @@ static func _photon_vertex() -> Dictionary:
 
 
 static func _z_gauge_loop() -> Dictionary:
-	var board := _board([S, D, W, Z], [E, N], [F, W, Z], true)
-	board.w_charge = true
+	var board := _board([S, D, W, Z], [E, N], [F, W, Z])
+	B.require_charge_flow(board)
 	_joints(board, {"a": [306, 350], "left": [448, 350], "t": [560, 186],
 		"right": [672, 350], "d": [560, 514], "b": [814, 350]})
 	_end(board, "tl", 140, 218, E, "a")

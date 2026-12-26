@@ -44,3 +44,8 @@ static func rail(board: Dictionary, id: String, y: float, kind: String) -> void:
 	node(board, id + "l", 164, y, TERMINAL, kind)
 	node(board, id + "r", 956, y, TERMINAL, kind)
 	board.fixed.append_array([[id + "l", id, kind], [id, id + "r", kind]])
+
+
+static func require_charge_flow(board: Dictionary) -> void:
+	board.directed = true
+	board.w_charge = true

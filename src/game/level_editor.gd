@@ -6,6 +6,7 @@ const Pack := preload("res://src/game/level_pack.gd")
 const Canvas := preload("res://src/game/editor_canvas.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Ink := preload("res://src/game/editor_theme.gd")
+const Stroke := preload("res://src/game/stroke.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const P := preload("res://src/game/particles.gd")
 const CHAPTERS := ["Opening", "Antiparticles", "Weak", "Strong", "Gluons", "Flavor", "Mixed Interactions"]
@@ -417,11 +418,8 @@ func _connect_node(node: String) -> void:
 		message.text = "This board already has 128 fixed strokes."
 		return
 	var before := board.duplicate(true)
-	var stroke := [node, selected, kind] if kind == P.W else [selected, node, kind]
 	var rise := canvas.route(selected, board.nodes[node].at, node, kind)
-	if not is_zero_approx(rise):
-		stroke.append(-rise if kind == P.W else rise)
-	board.fixed.append(stroke)
+	board.fixed.append(Stroke.gesture(selected, node, kind, rise))
 	selected = ""
 	edge = board.fixed.size() - 1
 	_record(before)
@@ -518,7 +516,7 @@ func _change_kind(value: int) -> void:
 		return
 	var before := board.duplicate(true)
 	if edge >= 0:
-		board.fixed[edge][2] = particle_kinds[value]
+		board.fixed[edge] = Stroke.retype(board.fixed[edge], particle_kinds[value])
 	elif not selected.is_empty() and board.nodes[selected].role == "terminal":
 		board.nodes[selected].kind = particle_kinds[value]
 	_record(before)
@@ -540,8 +538,7 @@ func _reverse_edge() -> void:
 		return
 	var before := board.duplicate(true)
 	var stroke: Array = board.fixed[edge]
-	board.fixed[edge] = [stroke[1], stroke[0], stroke[2], -Path.bend(stroke)] if stroke.size() > 3 \
-		else [stroke[1], stroke[0], stroke[2]]
+	board.fixed[edge] = Stroke.retype(stroke, stroke[2], true)
 	_record(before)
 
 

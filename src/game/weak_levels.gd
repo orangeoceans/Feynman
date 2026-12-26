@@ -128,7 +128,8 @@ static func _nested() -> Dictionary:
 
 static func _board(tools: Array, joints: Dictionary, terminals: Array, fixed: Array) -> Dictionary:
 	var board := B.make(tools, tools[0])
-	board.merge({"species": [E, N], "forces": [F, W], "directed": true, "w_charge": true, "fixed": fixed}, true)
+	B.require_charge_flow(board)
+	board.merge({"species": [E, N], "forces": [F, W], "fixed": fixed}, true)
 	for id: String in joints:
 		B.node(board, id, joints[id][0], joints[id][1], B.JUNCTION)
 	for terminal: Array in terminals:

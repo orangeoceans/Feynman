@@ -6,6 +6,7 @@ const Rules := preload("res://src/game/rules.gd")
 const ChapterRules := preload("res://src/game/chapter_rules.gd")
 const P := preload("res://src/game/particles.gd")
 const Notation := preload("res://src/game/notation.gd")
+const Stroke := preload("res://src/game/stroke.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 
 var board: Dictionary
@@ -189,10 +190,7 @@ func add(from: String, to: String, brush: String, at := Vector2.ZERO, reverse_fl
 		nodes[to] = {"at": at, "role": Board.JUNCTION, "kind": ""}
 		if board.get("free_four_way", false):
 			nodes[to].merge({"capacity": 4, "flexible_capacity": true})
-	var stroke := [to, from, brush] if reverse_flow else [from, to, brush]
-	if not is_zero_approx(rise):
-		stroke.append(-rise if reverse_flow else rise)
-	strokes.append(stroke)
+	strokes.append(Stroke.make(from, to, brush, rise, reverse_flow))
 	return _accept_edit()
 
 
@@ -225,9 +223,7 @@ func replace(index: int, brush: String, reverse := false) -> bool:
 	if index < 0 or index >= strokes.size() or (reverse and not can_reverse(index)):
 		return false
 	var old: Array = strokes[index]
-	var next := [old[1], old[0], brush] if reverse else [old[0], old[1], brush]
-	if old.size() > 3:
-		next.append(-Path.bend(old) if reverse else Path.bend(old))
+	var next := Stroke.retype(old, brush, reverse)
 	if next == old or not _accepts_brush(next[0], next[1], brush):
 		return false
 	if board.get("parallel_lines", false):

@@ -857,7 +857,7 @@ func _release(screen_at: Vector2, id: int) -> void:
 		var target := _target()
 		var finish: Vector2 = at if target.is_empty() else draft.nodes[target].at
 		var bend := draft.preview_bend(source, finish, target, brush)
-		var reverse_flow := brush == P.W
+		var reverse_flow := Diagram.Stroke.backwards(brush)
 		var added := false
 		if draft.crosses(source, target, finish, bend):
 			_clear_feedback()
