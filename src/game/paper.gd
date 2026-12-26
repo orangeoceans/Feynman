@@ -230,11 +230,11 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 	if not source.is_empty():
 		var target: Vector2 = pointer if snap.is_empty() else draft.nodes[snap].at
 		var start: Vector2 = draft.nodes[source].at
-		var bend := draft.preview_bend(source, target, snap, brush)
-		var crossing := draft.crosses(source, snap, target, bend)
+		var move := draft.propose(source, snap, brush, target)
+		var crossing := move.block == Diagram.Block.CROSSING
 		var tint := Color(INK if not snap.is_empty() else GRAPHITE, 0.5 if crossing else 1.0)
 		Notation.gesture_stroke(canvas, start, target, brush, tint,
-			draft.board, Notation.STROKE_WIDTH, bend, boson_phase, sketch)
+			draft.board, Notation.STROKE_WIDTH, move.bend, boson_phase, sketch)
 		if free_target and not crossing:
 			_socket(canvas, pointer, true)
 

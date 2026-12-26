@@ -9,6 +9,19 @@ const Notation := preload("res://src/game/notation.gd")
 const Stroke := preload("res://src/game/stroke.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 
+enum Block { NONE, CONNECTION, CROSSING, ON_INK }
+
+class Proposal:
+	var from: String
+	var to: String
+	var target: Vector2
+	var kind: String
+	var bend := 0.0
+	var block := Block.NONE
+
+const POINT_CLEARANCE := 2.5
+var revision := 0
+var _pending: Proposal
 var board: Dictionary
 var nodes: Dictionary
 var strokes: Array = []
@@ -26,6 +39,8 @@ func _init(data: Dictionary) -> void:
 
 
 func _refresh() -> void:
+	revision += 1
+	_pending = null
 	edges = board.fixed + strokes
 	analysis = (ChapterRules.inspect(board, nodes, edges) if board.has("species")
 		else Rules.inspect(nodes, edges, board.get("parallel_lines", false)))
@@ -122,6 +137,9 @@ func preview_bend(from: String, target: Vector2, to: String, brush: String) -> f
 func crosses(from: String, to: String, target: Vector2, rise: float) -> bool:
 	var start: Vector2 = nodes[from].at
 	var path := Path.centerline(start, target, rise)
+	for id in nodes:
+		if id != from and id != to and Path.distance_squared(nodes[id].at, path) < POINT_CLEARANCE ** 2:
+			return true
 	for i in centerlines.size():
 		var edge: Array = edges[i]
 		var shared := PackedVector2Array()
@@ -136,9 +154,8 @@ func crosses(from: String, to: String, target: Vector2, rise: float) -> bool:
 
 func over_ink(at: Vector2) -> bool:
 	for path: PackedVector2Array in centerlines:
-		for i in range(1, path.size()):
-			if at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, path[i - 1], path[i])) < 17.0 ** 2:
-				return true
+		if Path.distance_squared(at, path) < 17.0 ** 2:
+			return true
 	return false
 
 
@@ -150,11 +167,10 @@ func editable_stroke_at(at: Vector2, radius: float, boson_phase := 0.0) -> int:
 		var edge: Array = strokes[i]
 		var path := Notation.trace_path(nodes[edge[0]].at, nodes[edge[1]].at,
 			stroke_kind(fixed_count + i), board, Path.bend(edge), boson_phase, bundle_joins(fixed_count + i))
-		for j in range(1, path.size()):
-			var d := at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, path[j - 1], path[j]))
-			if d < distance:
-				distance = d
-				best = i
+		var d := Path.distance_squared(at, path)
+		if d < distance:
+			distance = d
+			best = i
 	return best
 
 
@@ -169,28 +185,53 @@ func nearest(at: Vector2, radius: float) -> String:
 	return best
 
 
-func add(from: String, to: String, brush: String, at := Vector2.ZERO, reverse_flow := false) -> bool:
+# Reuse the exact preview for placement. Every graph mutation invalidates it.
+func propose(from: String, to: String, brush: String, at := Vector2.ZERO) -> Proposal:
+	var target: Vector2 = nodes[to].at if nodes.has(to) else at
+	if _pending != null and _pending.from == from and _pending.to == to \
+			and _pending.kind == brush and _pending.target == target:
+		return _pending
+	var move := Proposal.new()
+	move.from = from
+	move.to = to
+	move.target = target
+	move.kind = brush
+	_pending = move
 	if not can_attach(from) or not _accepts_brush(from, to, brush):
-		return false
-	if to.is_empty():
+		move.block = Block.CONNECTION
+		return move
+	move.bend = preview_bend(from, target, to, brush)
+	if crosses(from, to, target, move.bend):
+		move.block = Block.CROSSING
+	elif to.is_empty():
 		if not can_place():
-			return false
+			move.block = Block.CONNECTION
+		elif over_ink(target):
+			move.block = Block.ON_INK
 	elif not can_join(from, to, brush):
-		return false
-	var target: Vector2 = at if to.is_empty() else nodes[to].at
-	var rise := preview_bend(from, target, to, brush)
-	if crosses(from, to, target, rise):
+		move.block = Block.CONNECTION
+	return move
+
+
+# Fixtures and level packs supply stored orientation. UI gestures follow visible arrows.
+func add(from: String, to: String, brush: String, at := Vector2.ZERO, reverse_flow := false) -> bool:
+	return commit(propose(from, to, brush, at), reverse_flow)
+
+
+func commit(move: Proposal, reverse_flow: bool) -> bool:
+	if move != _pending or move.block != Block.NONE:
 		return false
 	_remember()
+	var to := move.to
 	if to.is_empty():
 		var serial := strokes.size()
 		while nodes.has("@%d" % serial):
 			serial += 1
 		to = "@%d" % serial
-		nodes[to] = {"at": at, "role": Board.JUNCTION, "kind": ""}
+		nodes[to] = {"at": move.target, "role": Board.JUNCTION, "kind": ""}
 		if board.get("free_four_way", false):
 			nodes[to].merge({"capacity": 4, "flexible_capacity": true})
-	strokes.append(Stroke.make(from, to, brush, rise, reverse_flow))
+	strokes.append(Stroke.make(move.from, to, move.kind, move.bend, reverse_flow))
 	return _accept_edit()
 
 

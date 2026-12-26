@@ -855,27 +855,18 @@ func _release(screen_at: Vector2, id: int) -> void:
 		return
 	if Paper.FIELD.has_point(at):
 		var target := _target()
-		var finish: Vector2 = at if target.is_empty() else draft.nodes[target].at
-		var bend := draft.preview_bend(source, finish, target, brush)
-		var reverse_flow := Diagram.Stroke.backwards(brush)
-		var added := false
-		if draft.crosses(source, target, finish, bend):
+		var move := draft.propose(source, target, brush, at)
+		if move.block == Diagram.Block.CROSSING:
 			_clear_feedback()
 			feedback = "Lines can only meet at a shared point."
-			var start: Vector2 = draft.nodes[source].at
-			crossing_path = (Notation.trace_path(finish, start, brush, draft.board, -bend, boson_phase) if reverse_flow
-				else Notation.trace_path(start, finish, brush, draft.board, bend, boson_phase))
+			var edge := Diagram.Stroke.gesture(draft.nodes[source].at, move.target, brush, move.bend)
+			crossing_path = Notation.trace_path(edge[0], edge[1], brush, draft.board, Diagram.Path.bend(edge), boson_phase)
 			crossing_gluon = P.gluon(brush)
 			crossing_time = CROSSING_FLASH
-		elif not target.is_empty():
-			added = draft.add(source, target, brush, Vector2.ZERO, reverse_flow)
-		elif _free_target():
-			if _drop_on_ink():
-				_clear_feedback()
-				feedback = "Place the junction in empty space. Crossing lines don’t join."
-			else:
-				added = draft.add(source, "", brush, at, reverse_flow)
-		if added:
+		elif move.block == Diagram.Block.ON_INK:
+			_clear_feedback()
+			feedback = "Place the junction in empty space. Crossing lines don’t join."
+		elif (not target.is_empty() or _free_target()) and draft.commit(move, Diagram.Stroke.backwards(brush)):
 			chamber.place_line(draft, diagram_offset)
 			_clear_feedback()
 	_cancel()

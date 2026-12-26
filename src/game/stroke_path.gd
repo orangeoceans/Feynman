@@ -17,6 +17,14 @@ static func for_edge(nodes: Dictionary, edge: Array) -> PackedVector2Array:
 	return centerline(nodes[edge[0]].at, nodes[edge[1]].at, bend(edge))
 
 
+static func distance_squared(at: Vector2, path: PackedVector2Array) -> float:
+	var best := INF
+	for i in range(1, path.size()):
+		var near := Geometry2D.get_closest_point_to_segment(at, path[i - 1], path[i])
+		best = minf(best, at.distance_squared_to(near))
+	return best
+
+
 static func crosses(path: PackedVector2Array, other: PackedVector2Array,
 		shared: PackedVector2Array) -> bool:
 	for i in range(1, path.size()):

@@ -323,7 +323,7 @@ func _draw_handles() -> void:
 	if active and Model.FIELD.has_point(cursor):
 		var snap := draft.can_join(source, target, brush)
 		var end := view.at(target) if snap else cursor
-		var collision := snap and draft.crosses(source, target, Vector2.ZERO, 0)
+		var collision := snap and draft.propose(source, target, brush).block == Structure.Block.CROSSING
 		var tint := Color(Color.WHITE, 0.5 if collision else 1.0)
 		canvas.set_meta(Paper.Sketch.FRAME_KEY, view.frame)
 		canvas.draw_set_transform(view.at(source), 0, Vector2.ONE * view.zoom)

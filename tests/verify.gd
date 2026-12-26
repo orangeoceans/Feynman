@@ -612,6 +612,14 @@ func _antimatter_layouts() -> void:
 
 
 func _rounded_strokes() -> void:
+	var board: Dictionary = Chapters.all().filter(func(b): return b.id == "w-loop-links")[0]
+	var drawing := Diagram.new(board)
+	var blocked := drawing.propose("b", "c", B.SOLID)
+	_expect(blocked.block == Diagram.Block.CROSSING and not drawing.commit(blocked, false),
+		"the preview and drop both reject a line across the unused right junction")
+	var next := drawing.propose("b", "j", B.SOLID)
+	_expect(next.block == Diagram.Block.NONE and drawing.commit(next, false) and drawing.undo()
+		and not drawing.commit(next, false), "edits invalidate previous placement proposals")
 	var a := Vector2(200, 340)
 	var b := Vector2(850, 340)
 	var field := Paper.FIELD.grow(-14.0)

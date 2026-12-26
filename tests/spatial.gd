@@ -62,7 +62,28 @@ func _touch(id: int, at: Vector2, state: int, double := false) -> void:
 	root.push_input(event, true)
 
 
+func _picking() -> void:
+	var view := Workbench.Model.new()
+	root.add_child(view)
+	var board := Paper.Board.make([S], S)
+	board.orbit = Vector2.ZERO
+	for pair in [["a", Vector3(-90, 0, -30)], ["b", Vector3(90, 0, -30)],
+			["c", Vector3(0, -90, 30)], ["d", Vector3(0, 90, 30)]]:
+		Workbench.Structure._point(board, pair[0], pair[1])
+	var drawing := Workbench.Structure.new(board)
+	_expect(drawing.add("c", "d", S) and drawing.add("a", "b", S), "projected crossing is legal")
+	view.build(drawing, false)
+	view.home()
+	var center := view.at("a").lerp(view.at("b"), 0.5)
+	_expect(view.erase_at(center) == 0 and view.erase_at(center + Vector2.RIGHT * 6) == 1,
+		"prefer the front line at a crossing and the closest stroke beside it")
+	view.turn(Vector2(PI / 0.008, 0))
+	_expect(view.erase_at(center) == 1, "turning the structure updates picking depth")
+	view.free()
+
+
 func _run() -> void:
+	_picking()
 	game.get_node("Music").autoplay = false
 	root.add_child(game)
 	var campaign = game.draft
@@ -130,6 +151,13 @@ func _run() -> void:
 				_drag(a, b)
 			_expect(bench.draft.strokes.has(step), "connection %s in %d" % [str(step), i])
 		_expect(bench.draft.analysis.valid, "spatial solution %d" % i)
+		if i == 2:
+			var hit := Vector2(675.0934, 571.8141)
+			for zoom in [1.0, 0.6, 3.0]:
+				view.navigate(hit, hit, zoom)
+				var pick := view.erase_at(hit)
+				_expect(pick >= 0 and bench.draft.strokes[pick] == ["b0", "b1", S], "Lantern erases the targeted solid")
+			view.home()
 		_tap(check)
 		_expect(view.settled and bench.replay != null, "accepted ink is clean")
 		bench._process(0.9)

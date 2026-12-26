@@ -13,6 +13,8 @@ var orbit := Vector2.ZERO
 var zoom := 1.0
 var pan := Vector2.ZERO
 var axes := Basis.IDENTITY
+var _projection := {}
+var _pick_paths := {}
 var draft: Structure
 var settled := false
 var frame := 0
@@ -84,6 +86,7 @@ static func book_page(board: Dictionary) -> Dictionary:
 
 func _update_camera() -> void:
 	axes = _basis(orbit)
+	_project_nodes()
 	_layout()
 	_order()
 	_redraw_ink()
@@ -97,9 +100,17 @@ func _layout() -> void:
 	highlights.queue_redraw()
 
 
+func _project_nodes() -> void:
+	_projection.clear()
+	_pick_paths.clear()
+	for id in draft.nodes:
+		var point := axes * draft.point(id)
+		_projection[id] = Vector3(point.x, -point.y, point.z)
+
+
 func _xy(id: String) -> Vector2:
-	var point := axes * draft.point(id)
-	return Vector2(point.x, -point.y)
+	var point: Vector3 = _projection[id]
+	return Vector2(point.x, point.y)
 
 
 func at(id: String) -> Vector2:
@@ -107,7 +118,7 @@ func at(id: String) -> Vector2:
 
 
 func depth(id: String) -> float:
-	return (axes * draft.point(id)).z
+	return _projection[id].z
 
 
 func opacity(id: String) -> float:
@@ -133,18 +144,24 @@ func pick(cursor: Vector2) -> String:
 
 
 func erase_at(cursor: Vector2) -> int:
+	var local := ink.transform.affine_inverse() * (cursor - position)
 	var closest := -1
+	var best := INF
 	var nearest_z := -INF
 	for i in draft.strokes.size():
 		var edge: Array = draft.strokes[i]
-		var a := at(edge[0])
-		var b := at(edge[1])
-		var p := a if a.is_equal_approx(b) else Geometry2D.get_closest_point_to_segment(cursor, a, b)
-		if p.distance_to(cursor) > maxf(20.0, 17.0 * zoom):
+		var a := _xy(edge[0])
+		var b := _xy(edge[1])
+		if not _pick_paths.has(i):
+			_pick_paths[i] = Notation.trace_path(a, b, edge[2], draft.board)
+		var distance := sqrt(Structure.Path.distance_squared(local, _pick_paths[i])) * zoom
+		if distance > maxf(20.0, 17.0 * zoom):
 			continue
-		var t := a.distance_to(p) / maxf(a.distance_to(b), 0.001)
+		var t := clampf((local - a).dot(b - a) / maxf(a.distance_squared_to(b), 0.001), 0.0, 1.0)
 		var z := lerpf(depth(edge[0]), depth(edge[1]), t)
-		if z > nearest_z:
+		# Only break subpixel ties by depth. The radius is for the finger, not occlusion.
+		if distance < best - 0.5 or (absf(distance - best) <= 0.5 and z > nearest_z):
+			best = distance
 			nearest_z = z
 			closest = i
 	return closest
@@ -152,6 +169,7 @@ func erase_at(cursor: Vector2) -> int:
 
 func build(drawing: Structure, solved: bool) -> void:
 	draft = drawing
+	_project_nodes()
 	settled = solved
 	_replay = null
 	actors.queue_redraw()
