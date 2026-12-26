@@ -2,6 +2,12 @@ extends RefCounted
 ## Transparent pen sprites warped over the existing diagram geometry.
 
 const ATLAS := preload("res://assets/ink/sketch.png")
+static var _photons := _filtered(preload("res://assets/ink/photons.png"))
+static var _stamps := _filtered(ATLAS)
+static var _strips := _filtered(ATLAS, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)
+const HALF_WAVES := 40
+const PITCH := 12.0
+const PAD := 4.0
 const FRAME_KEY := &"sketch_frame"
 const FRAME_WIDTH := 256.0
 const ATLAS_SIZE := Vector2(512, 256)
@@ -13,8 +19,19 @@ enum Brush { PEN, WAVE, ZIGZAG, STRIPE }
 enum Stamp { BLOT, ARROW, RING, SQUARE, TRIANGLE, DASH, OPEN_RING, POINTER }
 
 
+# Keep filtering local to the ink. The long, narrow brushes compress unevenly.
+static func _filtered(ink: Texture2D, mode := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS) -> CanvasTexture:
+	var texture := CanvasTexture.new()
+	texture.diffuse_texture = ink
+	texture.texture_filter = mode
+	return texture
+
+
 static func ribbon(canvas: CanvasItem, path: PackedVector2Array, tint: Color,
-		width: float, brush: Brush) -> void:
+		width: float, brush: Brush, right := false) -> void:
+	if brush == Brush.ZIGZAG:
+		_zigzag(canvas, path, tint, width)
+		return
 	var points := PackedVector2Array()
 	var distances := PackedFloat32Array([0.0])
 	for at in path:
@@ -29,24 +46,70 @@ static func ribbon(canvas: CanvasItem, path: PackedVector2Array, tint: Color,
 	var uvs := PackedVector2Array()
 	var triangles := PackedInt32Array()
 	var end := points.size() - 1
-	var offset := _frame_x(canvas)
+	var extent := width * 1.55
+	var wave := brush == Brush.WAVE
+	var region := Rect2(Vector2(_frame_x(canvas) + 0.5, 0.5) / ATLAS_SIZE,
+		Vector2(FRAME_WIDTH - 1.0, ROW - 1.0) / ATLAS_SIZE)
+	if wave:
+		var length := distances[-1]
+		var count := clampi(roundi(length / 12.5), 1, HALF_WAVES)
+		region = _wave_region(count, int(canvas.get_meta(FRAME_KEY, 0)))
+		# Keep the phases facing the same way on the two sides of a badge.
+		extent = minf(16.0, length) * (-1 if right and count % 2 else 1)
+		# Extend only the transparent padding. The pen tip stays at the endpoint.
+		var pad := PAD * length / (count * PITCH)
+		points[0] += points[1].direction_to(points[0]) * pad
+		points[-1] += points[-2].direction_to(points[-1]) * pad
+		for i in range(1, end):
+			distances[i] += pad
+		distances[-1] += 2 * pad
 	for i in points.size():
 		var before := points[maxi(i - 1, 0)].direction_to(points[i])
 		var after := points[i].direction_to(points[mini(i + 1, end)])
 		var axis := (before + after).normalized()
 		if axis.is_zero_approx():
 			axis = after
-		var side := axis.orthogonal() * width * 1.55
-		var u := distances[i] / distances[-1]
+		# The photon sprite already contains the crests. Fit it along the beam.
+		var side := axis.orthogonal() * extent
+		var x := region.position.x + region.size.x * distances[i] / distances[-1]
 		vertices.append(points[i] - side)
 		vertices.append(points[i] + side)
-		uvs.append(_strip_uv(brush, u, 0.0, offset))
-		uvs.append(_strip_uv(brush, u, 1.0, offset))
+		uvs.append(Vector2(x, region.position.y))
+		uvs.append(Vector2(x, region.end.y))
 		if i < end:
 			var k := i * 2
 			triangles.append_array([k, k + 1, k + 2, k + 2, k + 1, k + 3])
+	var texture: Texture2D = _photons if wave else (_strips if distances[-1] >= 30 else ATLAS)
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), triangles, vertices,
-		PackedColorArray([tint]), uvs, PackedInt32Array(), PackedFloat32Array(), ATLAS.get_rid())
+		PackedColorArray([tint]), uvs, PackedInt32Array(), PackedFloat32Array(), texture.get_rid())
+
+
+static func _wave_region(count: int, frame: int) -> Rect2:
+	var frame_width := (HALF_WAVES + 1) * PITCH + 4 * PAD
+	var width := count * PITCH + 2 * PAD
+	var x := frame * frame_width + (frame_width - width if count > HALF_WAVES / 2 else 0.0)
+	var row := mini(count - 1, HALF_WAVES - count)
+	return Rect2(x / (frame_width * 2), row * 2.0 / HALF_WAVES,
+		width / (frame_width * 2), 2.0 / HALF_WAVES)
+
+
+static func _zigzag(canvas: CanvasItem, path: PackedVector2Array, tint: Color, width: float) -> void:
+	# Stamp each slant independently so the brush cannot pinch at a sharp turn.
+	var origin := Vector2(_frame_x(canvas) + 10, Brush.ZIGZAG * ROW)
+	var uvs := PackedVector2Array()
+	for corner: Vector2 in [Vector2.ZERO, Vector2(64, 0), Vector2(64, ROW), Vector2(0, ROW)]:
+		uvs.append((origin + corner) / ATLAS_SIZE)
+	for i in range(1, path.size()):
+		var slope := path[i] - path[i - 1]
+		if slope.length_squared() < 1.0:
+			continue
+		var side := slope.normalized().orthogonal() * width * 1.5
+		var a := path[i - 1] - slope / 6.0
+		var b := path[i] + slope / 6.0
+		var points := PackedVector2Array([a - side, b - side, b + side, a + side])
+		# A sliver by the badge can be too short for a mip level to isolate the tooth.
+		var texture: Texture2D = ATLAS if slope.length_squared() < 49 else _stamps
+		canvas.draw_polygon(points, PackedColorArray([tint]), uvs, texture)
 
 
 static func stripe(canvas: CanvasItem, piece: PackedVector2Array, start: Vector2, tip: Vector2,
@@ -54,12 +117,12 @@ static func stripe(canvas: CanvasItem, piece: PackedVector2Array, start: Vector2
 	var axis := start.direction_to(tip)
 	var length := start.distance_to(tip)
 	var uvs := PackedVector2Array()
-	var offset := _frame_x(canvas)
+	var origin := Vector2(_frame_x(canvas) + 30, (Brush.STRIPE + 0.5) * ROW)
 	for point in piece:
 		var at := point - start
-		uvs.append(_strip_uv(Brush.STRIPE, clampf(at.dot(axis) / length, 0.0, 1.0),
-			clampf(at.dot(axis.orthogonal()) / width + 0.5, 0.0, 1.0), offset))
-	canvas.draw_polygon(piece, PackedColorArray([tint]), uvs, ATLAS)
+		var uv := Vector2(84 * at.dot(axis) / length, ROW * at.dot(axis.orthogonal()) / width)
+		uvs.append((origin + uv) / ATLAS_SIZE)
+	canvas.draw_polygon(piece, PackedColorArray([tint]), uvs, _stamps)
 
 
 static func stamp(canvas: CanvasItem, center: Vector2, radius: float, tint: Color,
@@ -71,12 +134,8 @@ static func stamp(canvas: CanvasItem, center: Vector2, radius: float, tint: Colo
 	for corner: Vector2 in corners:
 		points.append(center + ((corner * 2.0 - Vector2.ONE) * radius).rotated(angle))
 		uvs.append((origin + corner * (STAMP_SIZE - 1.0) + Vector2(0.5, 0.5)) / ATLAS_SIZE)
-	canvas.draw_polygon(points, PackedColorArray([tint]), uvs, ATLAS)
+	canvas.draw_polygon(points, PackedColorArray([tint]), uvs, _stamps)
 
 
 static func _frame_x(canvas: CanvasItem) -> float:
 	return int(canvas.get_meta(FRAME_KEY, 0)) * FRAME_WIDTH
-
-
-static func _strip_uv(brush: Brush, u: float, v: float, offset: float) -> Vector2:
-	return Vector2(offset + 0.5 + u * (FRAME_WIDTH - 1.0), brush * ROW + 0.5 + v * (ROW - 1.0)) / ATLAS_SIZE

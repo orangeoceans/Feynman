@@ -1070,7 +1070,12 @@ func _level_editor() -> void:
 	game._open(photon)
 	_expect(game.draft.add("j", "p", "wave"), "prepare an active campaign draft")
 	var player_draft = game.draft
-	game._open_editor()
+	_click(Paper.EDITOR.get_center(), false)
+	_expect(game.editor == null, "the former pencil area is inactive during campaign play")
+	var editor_key := InputEventKey.new()
+	editor_key.keycode = KEY_F2
+	editor_key.pressed = true
+	root.push_input(editor_key, true)
 	var editor = game.editor
 	editor.save_path = "user://test-editor-drafts.json"
 	editor.open_level(photon)
@@ -1098,7 +1103,7 @@ func _level_editor() -> void:
 	game._submit()
 	_expect(game.solved and game.replay != null and not game.completed[photon] and not game._can_advance(),
 		"solving a playtest neither marks progress nor advances the campaign")
-	game._open_editor()
+	_click(Paper.EDITOR.get_center(), true)
 	_expect(editor.board.nodes.p.at == moved_tip, "return to the same editor draft after playtest")
 	editor._undo()
 	_expect(editor.board.nodes.p.at == photon_tip, "undo restores the original node position")
@@ -1331,6 +1336,9 @@ func _playthrough() -> void:
 		_click(Paper.CHECK.get_center(), touch)
 		_expect(game.solved and game.completed[i], "board %d accepts the submitted diagram" % (i + 1))
 		if i == 0:
+			game._process(game._caption_start())
+			_click(Paper.RETRY.get_center(), touch)
+			_expect(game.solved and game.replay != null, "retry is inactive while a replay is running")
 			_click(Paper.CHECK.get_center(), touch)
 			_expect(game.level == 0 and game.replay == null and game._can_advance(),
 				"tapping during playback ends the replay on the current board")
@@ -1350,7 +1358,23 @@ func _playthrough() -> void:
 	_select_level(game, 0, true)
 	_expect(game.level == 0 and game.solved and game.draft.analysis.valid and game.draft.strokes.size() == 1,
 		"completed boards retain the solution when reopened through the puzzle book")
+	var accepted: Diagram = game.draft
+	_click(Paper.RETRY.get_center(), true)
+	_expect(not game.solved and game.figure == null and game.draft.strokes == accepted.strokes
+		and game.draft.analysis.valid and game.completed[0], "retry makes the completed drawing editable")
+	_click(Paper.UNDO.get_center(), false)
+	_expect(game.draft.strokes.is_empty() and accepted.strokes.size() == 1 and game.book_solutions[0] == accepted,
+		"editing the retry leaves the last accepted solution in the book")
+	_click(Paper.REDO.get_center(), false)
+	_click(Paper.CHECK.get_center(), true)
+	_expect(game.solved and game.replay != null, "the restored drawing can be checked again")
+	_click(Paper.CHECK.get_center(), true)
 	_click(Paper.RESET.get_center(), true)
+	_expect(game.solved, "the hidden trash button has no hit target while the caption is visible")
+	var reset_key := InputEventKey.new()
+	reset_key.keycode = KEY_R
+	reset_key.pressed = true
+	root.push_input(reset_key, true)
 	_expect(not game.solved and game.draft.strokes.is_empty() and game._unlocked(1),
 		"Reset removes the solution while preserving the next board's unlock")
 	_select_level(game, 1, true)
@@ -2133,6 +2157,9 @@ func _puzzle_book() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
 	_expect(game._startup_level(PackedStringArray(["level=50"])) == 0, "level links cannot bypass normal progression")
+	_expect(Paper.tool_rect(0, 1).position.x == Paper.PALETTE.position.x
+		and Paper.tool_rect(0, 6).position.x == Paper.PALETTE.position.x,
+		"one-tool and multi-tool palettes share the same left edge")
 	_drag(_point(game, "lp"), _point(game, "rp"), false)
 	_click(Paper.UNDO.get_center(), false)
 	_expect(game.draft.strokes.is_empty() and game.draft.can_redo(), "Undo restores the starting diagram")
@@ -2147,6 +2174,9 @@ func _puzzle_book() -> void:
 	var book = game.puzzle_book
 	_expect(book != null and book.visible and book.rows.get_child(1).disabled,
 		"the book shows the current chapter and disables a locked level")
+	var current: Button = book.rows.get_child(0)
+	_expect(not current.has_theme_stylebox_override("normal") and current.custom_minimum_size.y > 200.0,
+		"the active row is frameless and tall enough for larger diagrams")
 	book.rows.get_child(1).pressed.emit()
 	_expect(book.visible and game.level == 0 and game.draft.strokes.size() == 1 and game.poem.revealed == 1,
 		"a locked book entry leaves the board, drawing, and poem alone")
@@ -2170,6 +2200,11 @@ func _puzzle_book() -> void:
 	_click(Paper.CHECK.get_center(), true)
 	_expect(game.book_solutions.get(color) == game.draft, "the book receives the accepted drawing")
 	_click(Paper.RESET.get_center(), false)
+	_expect(game.solved, "the trash hit target disappears as soon as Check accepts the diagram")
+	var reset_key := InputEventKey.new()
+	reset_key.keycode = KEY_R
+	reset_key.pressed = true
+	root.push_input(reset_key, true)
 	_expect(not game.solved and game.draft.strokes.is_empty() and game.book_solutions.has(color),
 		"reset clears the board while keeping its last accepted drawing in the book")
 	_select_level(game, 0, false)

@@ -29,21 +29,21 @@ ERASER = (
     "L17.8 30.7 H12.6 L6 25 Q4.6 23.8 5.5 22 Z",
     "M11 16 L22.5 25.5",
 )
-PENCIL = (
-    "M6.3 22.5 L23.5 5.3 Q24.7 4.1 26 5.4 L30.6 10 Q31.8 11.3 30.7 12.5 "
-    "L13.5 29.7 L4.8 31.2 Z",
-    "M20.5 8.3 L27.7 15.5 M6.3 22.5 L13.5 29.7",
-)
 GLYPHS = [
-    TRASH, UNDO, UNDO, BOOK, ERASER, PENCIL,
+    TRASH, UNDO, UNDO, BOOK, ERASER,
     ("M6.5 18.8 L14.4 26 L29.5 10",),
     ("M6 18 H29 M21.5 10.5 L29 18 L21.5 25.5",),
     ("M10 10 L26 26 M26 10 L10 26",),
+    ("M29.2 21.2 C30.7 14.9 27.1 8.1 20.5 6.5 C14.1 4.9 7.5 8.8 6 15.2 "
+     "C4.5 21.9 8.7 28.5 15.1 29.7 C18.1 30.3 21.8 29.6 25.4 27.7 M19.3 32.3 L25.4 27.7 L20.1 22.7",),
 ]
+# Check, Next and the rejection mark also have circular cutouts.
+BADGES = (5, 6, 7)
 
 
-def rasterize(draw, index, paths):
+def rasterize(draw, index, paths, fill=255, scale=1.0):
     left, top = (index % COLUMNS) * SIZE, (index // COLUMNS) * SIZE
+    inset = (1 - scale) * SIZE / 2
     radius = WEIGHT * SCALE / 2
     for path in paths:
         for stroke in parse_path(path).continuous_subpaths():
@@ -53,18 +53,24 @@ def rasterize(draw, index, paths):
                 for step in range(samples + 1):
                     at = segment.point(step / samples)
                     x = SIZE - at.real if index == 2 else at.real
-                    points.append(((left + x) * SCALE, (top + at.imag) * SCALE))
-            draw.line(points, fill=255, width=round(WEIGHT * SCALE), joint="curve")
+                    points.append(((left + inset + x * scale) * SCALE,
+                                   (top + inset + at.imag * scale) * SCALE))
+            draw.line(points, fill=fill, width=round(WEIGHT * SCALE), joint="curve")
             for x, y in points:
-                draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=255)
+                draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
 
 
 def main():
-    rows = ceil(len(GLYPHS) / COLUMNS)
+    rows = ceil((len(GLYPHS) + len(BADGES)) / COLUMNS)
     alpha = Image.new("L", (COLUMNS * SIZE * SCALE, rows * SIZE * SCALE))
     draw = ImageDraw.Draw(alpha)
     for index, paths in enumerate(GLYPHS):
         rasterize(draw, index, paths)
+    for index, glyph in enumerate(BADGES, len(GLYPHS)):
+        left, top = (index % COLUMNS) * SIZE, (index // COLUMNS) * SIZE
+        draw.ellipse(((left + 1) * SCALE, (top + 1) * SCALE,
+                      (left + SIZE - 1) * SCALE, (top + SIZE - 1) * SCALE), fill=255)
+        rasterize(draw, index, GLYPHS[glyph], fill=0, scale=0.72)
     texture = Image.new("RGBA", (COLUMNS * SIZE * 3, rows * SIZE * 3), "white")
     texture.putalpha(alpha.resize(texture.size, Image.Resampling.LANCZOS))
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

@@ -65,6 +65,7 @@ var reading_poem := false:
 	set(value):
 		reading_poem = value
 		mist.set_shader_parameter("ambient_scale", _ambient_scale())
+var button_vapor_origin: Callable
 var density: Array[SubViewport] = []
 var velocity: Array[SubViewport] = []
 var front := 0
@@ -86,6 +87,7 @@ var _drops: Tracks
 var _next_diagram := 0.5
 var _wakes_pending := false
 var _deposit := ShaderMaterial.new()
+var _button_deposit := ShaderMaterial.new()
 var _sweep := 1.0
 var _pointer := Vector2.ZERO
 var _hover_impulse := Vector2.ZERO
@@ -93,6 +95,7 @@ var _drag_impulse := Vector2.ZERO
 var _accumulated := 0.0
 var _reset := true
 var _emitters: Array[MultiMeshInstance2D] = []
+var _button_wisps: Array[ColorRect] = []
 var _text_layers: Array[Lettering.Layer] = []
 
 
@@ -116,6 +119,8 @@ func _ready() -> void:
 
 	_drops = Tracks.new(rng)
 	_deposit.shader = DROPLETS
+	_button_deposit.shader = DROPLETS
+	_button_deposit.set_shader_parameter("slice", Vector2(0.0, 1.0))
 	_diagram_mask = DiagramMask.new()
 	add_child(_diagram_mask)
 	for i in 2:
@@ -129,6 +134,13 @@ func _ready() -> void:
 		emitter.multimesh = _drops
 		density[i].add_child(emitter)
 		_emitters.append(emitter)
+		var wisp := ColorRect.new()
+		wisp.size = Vector2(60, 58)
+		wisp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wisp.material = _button_deposit
+		wisp.hide()
+		density[i].add_child(wisp)
+		_button_wisps.append(wisp)
 		var layer := Lettering.Layer.new()
 		density[i].add_child(layer)
 		_text_layers.append(layer)
@@ -184,6 +196,7 @@ func resize(extent: Vector2) -> void:
 		_material(density[i]).set_shader_parameter("extent", extent)
 		_material(velocity[i]).set_shader_parameter("extent", extent)
 		_emitters[i].scale = Vector2(grid) / extent
+		_button_wisps[i].scale = _emitters[i].scale
 		_text_layers[i].scale = _emitters[i].scale
 		_text_layers[i].position = (-position - fog.position) * _emitters[i].scale
 	_diagram_mask.resize(grid, extent, _text_layers[0].transform)
@@ -244,6 +257,7 @@ func _process(delta: float) -> void:
 	vapor.set_shader_parameter("ambient_scale", _ambient_scale())
 	vapor.set_shader_parameter("vapor_time", _vapor_time)
 	_update_tracks(dt)
+	_update_button_wisp(_button_wisps[back], dt)
 	lettering.deposit(_text_layers[back], text_condensation_strength)
 	_diagram_mask.deposit(_diagram_layers[back], line_condensation_strength)
 
@@ -257,6 +271,18 @@ func _process(delta: float) -> void:
 	_reset = false
 
 
+func _update_button_wisp(wisp: ColorRect, dt: float) -> void:
+	var at: Vector2 = button_vapor_origin.call() if button_vapor_origin.is_valid() else Vector2.INF
+	wisp.visible = at.is_finite()
+	if not wisp.visible:
+		return
+	# Release a little mist over the rim each step so the chamber can carry it away.
+	var phase := seconds * 2.1
+	var drift := Vector2(sin(phase) * 7.0, -26.0 + cos(phase * 1.3) * 4.0)
+	wisp.position = (at - position - fog.position + drift - wisp.size * 0.5) * wisp.scale
+	wisp.color = Color(1.0, 0.0, 0.0, dt * (0.48 + 0.07 * sin(phase * 1.6)))
+
+
 func place_line(draft: Diagram, offset: Vector2) -> void:
 	if not still:
 		_diagram_mask.place(draft, offset)
@@ -264,15 +290,15 @@ func place_line(draft: Diagram, offset: Vector2) -> void:
 
 func restore_diagram(draft: Diagram) -> void:
 	if not still:
-		_diagram_mask.imprint(draft, replay_condensation_strength)
+		_diagram_mask.imprint(draft, replay_condensation_strength, false, Vector2.ZERO, true, true)
 
 
-func dissolve_diagram(draft: Diagram, offset := Vector2.ZERO, settled := true, sketch_frame := -1) -> void:
+func dissolve_diagram(draft: Diagram, offset := Vector2.ZERO, settled := true) -> void:
 	if not still:
-		_diagram_mask.imprint(draft, advance_condensation_strength, true, offset, settled, sketch_frame)
+		_diagram_mask.imprint(draft, advance_condensation_strength, true, offset, settled)
 
 
-func dissolve_page(draw_ink: Callable) -> void:
+func dissolve_ink(draw_ink: Callable) -> void:
 	if not still:
 		_diagram_mask.impress(draw_ink, advance_condensation_strength, true)
 

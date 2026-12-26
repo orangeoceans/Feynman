@@ -11,6 +11,7 @@ const Replay := preload("res://src/game/solution_replay.gd")
 const Type := preload("res://src/game/document_type.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
 const Paper := preload("res://src/game/paper.gd")
+const Model := preload("res://src/spatial/model.gd")
 var failures := 0
 
 
@@ -162,7 +163,11 @@ func _diagram_impressions() -> void:
 	points["halo"] = points.fixed + Vector2.UP * 24.0
 	await process_frame
 	await _expect_ink(game, points, [], "opening a board")
+	var chamber: Chamber = game.chamber
+	var wisp := chamber._button_wisps[chamber.front]
+	_expect(wisp.visible and wisp.color.a > 0.0, "Check feeds a small amount of vapor into the mist each step")
 	var shift: Vector2 = game.diagram_offset
+	var edit_ink := _edit_control_points(game.draft.board.tools.size(), shift)
 	var editing := points.duplicate()
 	for key in editing:
 		editing[key] += shift
@@ -178,8 +183,12 @@ func _diagram_impressions() -> void:
 	await _expect_ink(game, editing, [], "redraw")
 	game._submit()
 	editing.erase("halo")
-	await _expect_ink(game, editing, outline, "polishing the sketch in place")
-	_expect(game.chamber._diagram_mask.dispersing, "the polish releases a burst before the diagram moves")
+	var acceptance_ink := editing.merged(edit_ink)
+	await _expect_ink(game, acceptance_ink, acceptance_ink.keys(), "acceptance vaporizes the edit controls with the sketch")
+	_expect(game.chamber._diagram_mask.dispersing and game.diagram_offset == shift,
+		"the joint burst happens before the diagram moves")
+	game._process(game.SOLVE_PAUSE + 0.01)
+	await _expect_ink(game, edit_ink, [], "the slide does not stamp the controls again")
 	game.replay_elapsed = game._play_time() - 0.01
 	game._process(0.02)
 	await _expect_ink(game, points, outline, "full brightness after replay")
@@ -191,6 +200,7 @@ func _diagram_impressions() -> void:
 	await _expect_ink(game, editing, ["boson", "junction"], "touch placement")
 	game._submit()
 	game._submit()
+	await _expect_ink(game, acceptance_ink, acceptance_ink.keys(), "skipping the replay still leaves the acceptance burst")
 	await _expect_ink(game, points, outline, "skipping the replay")
 	await _expect_ink(game, points, [], "next step after skipping")
 	game._submit()
@@ -199,7 +209,7 @@ func _diagram_impressions() -> void:
 	var cloud := points.keys()
 	points["level number"] = Vector2(104, 69)
 	cloud.append("level number")
-	await _expect_ink(game, points, cloud, "dissolving the outgoing page including the toolbar")
+	await _expect_ink(game, points, cloud, "the level number dissolves with the outgoing page")
 	_expect(game.chamber._diagram_mask.dispersing, "the departing diagram stirs the surrounding air")
 	await _expect_ink(game, points, [], "next step after advancing")
 	_expect(not game.chamber._diagram_mask.dispersing, "the dispersal impulse lasts for one step")
@@ -209,7 +219,6 @@ func _diagram_impressions() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	_expect(game.poem.visible and game.poem.revealed == 1, "the poem opens with the text already revealed")
-	var chamber: Chamber = game.chamber
 	var vapor := chamber._material(chamber.density[chamber.front])
 	_expect(is_equal_approx(vapor.get_shader_parameter("half_life"), chamber.density_half_life * 0.85)
 		and is_equal_approx(vapor.get_shader_parameter("ambient_scale"), 0.86),
@@ -221,6 +230,7 @@ func _diagram_impressions() -> void:
 		await RenderingServer.frame_post_draw
 		printed = printed or game.chamber._text_layers[game.chamber.front].visible
 	_expect(printed and game.poem.revealed == 2, "the new stanza deposits a wisp in the chamber")
+	_expect(chamber._button_wisps[chamber.front].visible, "the poem's Next badge also emits vapor")
 	await _poem_scrolling(game)
 	game._submit()
 	game._process(game.POEM_FADE)
@@ -237,6 +247,16 @@ func _diagram_impressions() -> void:
 	game._submit()
 	await _expect_ink(game, points, [], "disabled advance effect")
 	game.queue_free()
+
+
+func _edit_control_points(tools: int, offset: Vector2) -> Dictionary:
+	return {
+		"palette": Paper.tool_rect(0, tools).get_center() + offset,
+		"eraser": Paper.ERASE.get_center() + offset,
+		"trash": Paper.RESET.get_center(),
+		"undo": Paper.UNDO.get_center(),
+		"redo": Paper.REDO.get_center(),
+	}
 
 
 func _poem_scrolling(game: Node2D) -> void:
@@ -298,35 +318,43 @@ func _replay_fade() -> void:
 	var joint := Vector2i(game.to_global(game.draft.nodes.a.at))
 	var terminal := Vector2i(game.to_global(game.draft.nodes.e.at))
 	var eraser := Rect2i(game.to_global(Paper.ERASE.get_center() - Vector2(11, 11)), Vector2i(22, 22))
-	var palette_space := Vector2i(game.to_global(Paper.PALETTE.position + Vector2(28, 20)))
+	var level_number := Rect2i(game.to_global(Vector2(87, 54)), Vector2i(65, 31))
+	var retry := Rect2i(game.to_global(Paper.RETRY.position), Paper.RETRY.size)
+	var editor_area := Rect2i(game.to_global(Paper.EDITOR.position), Paper.EDITOR.size)
+	var palette_space := Vector2i(game.to_global(Paper.PALETTE.position + Vector2(12, 10)))
 	var shift := Vector2i(game.diagram_offset)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var frame := view.get_texture().get_image()
 	_expect(shift.y > 0 and frame.get_pixelv(joint + shift).r8 > 240 and game.figure == null
 		and _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size))
+		and not _has_light_pixels(frame, editor_area)
 		and frame.get_pixelv(palette_space + shift) == frame.get_pixelv(palette_space + shift - Vector2i(0, 30)),
-		"the editable diagram and transparent palette share the initial shift")
+		"the editable diagram and transparent palette share the initial shift without an editor icon")
 	game._submit()
-	await process_frame
-	await RenderingServer.frame_post_draw
+	var edit_ink := _edit_control_points(game.draft.board.tools.size(), Vector2(shift))
+	await _expect_ink(game, edit_ink, edit_ink.keys(), "the edit controls vaporize as Check accepts the diagram")
+	frame = view.get_texture().get_image()
 	_expect(game._replay_sketch.visible and is_zero_approx(game._replay_ink.modulate.a),
 		"the replay begins with the sketch ink still visible")
+	_expect(not _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size)),
+		"the edit controls are hidden on the first accepted frame")
+	_expect(_has_light_pixels(frame, level_number) and not game._can_edit_solution(),
+		"the level number stays visible while the retry button waits for the finished note")
 	game._process(game.SOLVE_PAUSE)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	frame = view.get_texture().get_image()
 	_expect(not game._replay_sketch.visible and frame.get_pixelv(joint + shift).r8 > 240
-		and _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size)),
-		"the clean diagram and palette stay at their original position for half a second")
+		and not _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size)),
+		"the clean diagram stays in place for half a second after the controls vanish")
 	game._process(game.replay.playback_at(Replay.LEAD * 0.5))
-	await process_frame
-	await RenderingServer.frame_post_draw
+	await _expect_ink(game, edit_ink, [], "the slide starts without another control burst")
 	frame = view.get_texture().get_image()
 	var mid := frame.get_pixelv(joint + shift / 2).r8
-	_expect(mid > 100 and mid < 220 and _has_light_pixels(frame, Rect2i(eraser.position + shift / 2, eraser.size))
-		and not game.chamber.lettering._current.has("tile") and not game._replay_sketch.visible,
-		"the palette lifts with the clean diagram")
+	_expect(mid > 100 and mid < 220 and not _has_light_pixels(frame, Rect2i(eraser.position + shift / 2, eraser.size))
+		and not game._caption_visible() and not game._replay_sketch.visible,
+		"the clean diagram lifts without the palette and before the caption appears")
 	# Sample just before the moving markers appear on the terminals.
 	game.replay_elapsed = game.SOLVE_PAUSE + game.replay.playback_at(Replay.LEAD * 0.95)
 	game.queue_redraw()
@@ -337,13 +365,18 @@ func _replay_fade() -> void:
 	_expect(line > 50 and line < 100 and absi(frame.get_pixelv(joint).r8 - line) <= 1
 		and absi(frame.get_pixelv(terminal).r8 - line) <= 1,
 		"the replay fades a line, its junction and its terminal to the same brightness")
-	game.replay_elapsed = game.SOLVE_PAUSE + game.replay.playback_at(Replay.LEAD + 0.15)
-	game.queue_redraw()
-	await process_frame
-	await RenderingServer.frame_post_draw
+	var source_at: float = game.SOLVE_PAUSE + game.replay.playback_at(Replay.LEAD + 0.15)
+	game._process(source_at - game.replay_elapsed)
+	await _expect_ink(game, edit_ink, [], "the LaTeX source does not stamp the controls a second time")
 	frame = view.get_texture().get_image()
 	_expect(_has_caption_pixels(frame, game) and not game.chamber.lettering._current.has("tile"),
-		"the LaTeX source appears under the palette once it clears the caption area")
+		"the LaTeX source appears once the diagram clears the caption area")
+	_expect(not _has_light_pixels(frame, retry), "the retry button stays hidden while the LaTeX types")
+	for point: Vector2 in edit_ink.values():
+		var region := Rect2i(Vector2i(game.to_global(point)) - Vector2i(11, 11), Vector2i(22, 22))
+		_expect(not _has_light_pixels(frame, region), "vaporized edit controls are hidden during the caption")
+	var check := Rect2i(Vector2i(game.to_global(Paper.CHECK.get_center())) - Vector2i(15, 15), Vector2i(30, 30))
+	_expect(_has_light_pixels(frame, check), "Check stays visible during the caption")
 	game.replay_elapsed = game._play_time() - 0.01
 	game.queue_redraw()
 	await process_frame
@@ -354,7 +387,65 @@ func _replay_fade() -> void:
 	await RenderingServer.frame_post_draw
 	frame = view.get_texture().get_image()
 	_expect(game.chamber.lettering._current.has("tile") and _has_caption_pixels(frame, game)
-		and frame.get_pixelv(joint).r8 > 240, "caption and restored diagram appear on the same frame")
+		and frame.get_pixelv(joint).r8 > 240 and _has_light_pixels(frame, retry)
+		and _has_light_pixels(frame, level_number), "the retry button appears with the finished caption")
+	var next_center := Vector2i(game.to_global(Paper.CHECK.get_center()))
+	_expect(frame.get_pixelv(next_center).r8 < 100 and frame.get_pixelv(next_center + Vector2i(0, 14)).r8 > 225,
+		"Next has a transparent arrow through an opaque circular badge")
+	view.queue_free()
+
+
+func _spatial_fade() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(Paper.SIZE)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var model := Model.new()
+	view.add_child(model)
+	var draft := Model.Structure.new(Model.Structure.levels()[0])
+	for i in [1, 2, 3]:
+		draft.add("a%d" % i, "b%d" % i, B.WAVE)
+	model.build(draft, true)
+	model.home()
+	model.actors.hide()
+	var replay := Replay.new(draft)
+	model.animate(replay, 1.0)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := view.get_texture().get_image()
+	var background := frame.get_pixel(40, 300).r8
+	# Each joint covers three stroke ends. Only one layer of faded ink should show.
+	for id in ["a0", "a2", "b1", "b3"]:
+		var opacity := replay.opacity(replay.story_at(1.0)) * model.opacity(id)
+		var expected := lerpf(background, 255.0, opacity)
+		var actual := frame.get_pixelv(Vector2i(model.at(id))).r8
+		_expect(absf(actual - expected) < 3.0, "spatial replay fades the overlapping ink once at " + id)
+	view.queue_free()
+
+
+func _photon_tips() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(544, 120)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var ink := Node2D.new()
+	view.add_child(ink)
+	ink.position = Vector2(32, 60)
+	ink.scale = Vector2.ONE * 3.2
+	ink.draw.connect(func():
+		Paper.Notation.gesture_stroke(ink, Vector2.ZERO, Vector2(150, 0), B.WAVE,
+			Color.WHITE, {}, 5.0, 0.0, 0.0, true))
+	for i in 2:
+		ink.set_meta(Paper.Sketch.FRAME_KEY, i)
+		ink.queue_redraw()
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var frame := view.get_texture().get_image()
+		_expect(frame.get_pixel(30, 60).a > 0.9 and frame.get_pixel(513, 60).a > 0.9,
+			"both photon tips extend past the clipping plane in frame %d" % i)
+		_expect(frame.get_pixel(272, 60).a > 0.9 and frame.get_pixel(242, 60).a < 0.1
+			and frame.get_pixel(302, 60).a < 0.1, "the wave stops outside the badge cutout")
 	view.queue_free()
 
 
@@ -419,6 +510,7 @@ func _book_dissolve() -> void:
 		"the diagram begins to fade before the book comes into view")
 	await _expect_ink(game, {"shifted stroke": p + game.diagram_offset, "unshifted": p},
 		["shifted stroke"], "opening the book vaporizes the draft in its displayed position")
+	_expect(not game.chamber._button_wisps[game.chamber.front].visible, "the hidden button stops emitting in the book")
 	await create_timer(game.PAGE_DISSOLVE + 0.08).timeout
 	await RenderingServer.frame_post_draw
 	_expect(not game._replay_group.visible and is_equal_approx(game.puzzle_book.modulate.a, 1.0),
@@ -506,6 +598,8 @@ func _run() -> void:
 	await _source_motion(control, swipe)
 	await _diagram_impressions()
 	await _replay_fade()
+	await _spatial_fade()
+	await _photon_tips()
 	await _sketch_frames()
 	await _book_dissolve()
 	print("Chamber render checks completed with %d failures" % failures)

@@ -1,5 +1,6 @@
 extends Node2D
 
+const Workbench := preload("res://src/spatial/workbench.gd")
 const Chapters := preload("res://src/game/chapters.gd")
 const Boards := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
@@ -29,6 +30,7 @@ const POEM_FADE := 0.32
 
 enum Interlude { DISSOLVE, READ, LEAVE }
 
+var workbench: Workbench
 var boards := Chapters.all()
 var completed: Array = []
 var chapter_starts: Array[int] = []
@@ -114,6 +116,7 @@ func _ready() -> void:
 	typeout = not chamber.still and "typeout=0" not in _options and "--no-typeout" not in _options
 	chamber.lettering.canvas = self
 	chamber.diagram_track_requested.connect(_emit_diagram_track)
+	chamber.button_vapor_origin = _button_vapor_origin
 	_replay_ink.draw.connect(_draw_replay_board)
 	_replay_sketch.draw.connect(_draw_replay_sketch)
 	get_viewport().size_changed.connect(_layout)
@@ -130,6 +133,33 @@ func _ready() -> void:
 	poem.visibility_changed.connect(func(): chamber.reading_poem = poem.is_visible_in_tree())
 	add_child(poem)
 	_open(_startup_level(_options))
+	if "--spatial" in _options or "spatial=1" in _options:
+		_toggle_spatial()
+
+
+func _spatial() -> bool:
+	return workbench != null and workbench.visible
+
+
+func _prepare_workbench() -> void:
+	if workbench == null:
+		workbench = Workbench.new()
+		workbench.chamber = chamber
+		workbench.hide()
+		workbench.set_process(false)
+		workbench.closed.connect(_toggle_spatial)
+		workbench.book_requested.connect(_open_puzzle_book)
+		add_child(workbench)
+
+
+func _toggle_spatial() -> void:
+	_cancel()
+	chamber.clear_diagram()
+	_prepare_workbench()
+	workbench.cancel()
+	workbench.visible = not workbench.visible
+	workbench.set_process(workbench.visible)
+	queue_redraw()
 
 
 func _layout() -> void:
@@ -176,7 +206,7 @@ func _advance() -> void:
 	_interlude = Interlude.DISSOLVE
 	_interlude_elapsed = 0.0
 	_poem_ready = false
-	chamber.dissolve_page(_draw_departing_page)
+	chamber.dissolve_ink(_draw_departing_page)
 	if chamber.still:
 		_step_interlude(0.0)
 
@@ -226,7 +256,7 @@ func _start(board: Dictionary, solution: Diagram = null) -> void:
 
 
 func _emit_diagram_track() -> void:
-	if replay != null or _next_level >= 0 or (is_instance_valid(editor) and editor.visible):
+	if _spatial() or replay != null or _next_level >= 0 or (is_instance_valid(editor) and editor.visible):
 		return
 	# Only use identities the player can already see. Unconnected terminals are blank.
 	var candidates: Array[String] = []
@@ -242,11 +272,30 @@ func _emit_diagram_track() -> void:
 	chamber.emit_particle(draft.terminal_kind(id, solved), draft.nodes[id].at + diagram_offset)
 
 
+func _button_vapor_origin() -> Vector2:
+	if (not is_instance_valid(draft) or (is_instance_valid(editor) and editor.visible)
+			or (puzzle_book != null and puzzle_book.visible) or (level_picker != null and level_picker.visible)):
+		return Vector2.INF
+	if _spatial():
+		return Paper.CHECK.get_center() + Workbench.BAR
+	if _next_level < 0:
+		return Paper.CHECK.get_center() + diagram_offset
+	if _interlude == Interlude.READ and _poem_ready:
+		return Paper.CHECK.get_center()
+	return Vector2.INF
+
+
 func _process(dt: float) -> void:
+	if puzzle_book != null and puzzle_book.visible:
+		return
+	if _spatial():
+		_animate_ink(dt)
+		workbench.view.wiggle(_ink_frame)
+		return
 	if _next_level >= 0:
 		_step_interlude(dt)
 		return
-	if (is_instance_valid(editor) and editor.visible) or (puzzle_book != null and puzzle_book.visible):
+	if is_instance_valid(editor) and editor.visible:
 		return
 	_animate_ink(dt)
 	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
@@ -300,7 +349,7 @@ func _present_ink(board: Diagram, polish: float, opacity: float) -> void:
 
 
 func _draw() -> void:
-	var playing := is_instance_valid(draft) and not (is_instance_valid(editor) and editor.visible)
+	var playing := not _spatial() and is_instance_valid(draft) and not (is_instance_valid(editor) and editor.visible)
 	var reading := puzzle_book != null and puzzle_book.visible
 	_replay_group.visible = playing and (_book_ink > 0.0 if reading else replay != null)
 	if not playing:
@@ -337,7 +386,7 @@ func _draw() -> void:
 		var story_time := replay.story_at(playback)
 		_present_ink(board, _polish(), 0.24 if comparing else replay.opacity(story_time))
 		if comparing:
-			shown_brush = Paper.companion(self, board, comparison.edge, playback - replay.play_time, boson_phase)
+			Paper.companion(self, board, comparison.edge, playback - replay.play_time, boson_phase)
 		else:
 			replay.draw(self, story_time)
 	if crossing_time > 0.0:
@@ -350,7 +399,7 @@ func _draw() -> void:
 	if rejected and pieces.is_empty():
 		Paper.rejection(self, draft, maxf(flash, 0.22))
 	if not pieces.is_empty():
-		Paper.separate_pieces(self, draft, pieces, flash, unfinished)
+		Paper.separate_pieces(self, func(id): return draft.nodes[id].at, pieces, flash, unfinished)
 	if not unfinished.is_empty():
 		Paper.unfinished(self, draft, unfinished)
 	if not conflict.is_empty():
@@ -363,32 +412,57 @@ func _draw() -> void:
 			"" if current < 0 else draft.strokes[current][2])
 	draw_set_transform(Vector2.ZERO)
 	_draw_note(text)
-	_draw_controls(self, text, shown_brush)
+	_draw_controls(text, shown_brush)
 
 
 func _draw_note(text: Chamber.Lettering) -> void:
 	if show_hints:
 		Paper.messages(text, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
-	elif figure != null:
+	elif _caption_visible():
 		if replay == null:
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)
-		elif typeout:
-			var reveal_at := _solve_pause() + replay.playback_at(Replay.LEAD)
-			if replay_elapsed >= reveal_at:
-				var progress := inverse_lerp(reveal_at, _play_time(), replay_elapsed)
-				figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)
+		else:
+			var progress := inverse_lerp(_caption_start(), _play_time(), replay_elapsed)
+			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)
 
 
-func _draw_controls(canvas: Node2D, text: Chamber.Lettering, shown_brush: String) -> void:
+func _caption_start() -> float:
+	return _solve_pause() + replay.playback_at(Replay.LEAD)
+
+
+func _caption_visible() -> bool:
+	return figure != null and figure.tile >= 0 and (replay == null or (typeout and replay_elapsed >= _caption_start()))
+
+
+func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
+	var canvas := text.canvas
+	if not solved:
+		_draw_edit_controls(canvas, shown_brush, diagram_offset)
 	canvas.draw_set_transform(diagram_offset)
-	Paper.controls(canvas, draft.board, shown_brush, erasing, solved, _checkable(), flash, _can_advance(), rejected)
+	Paper.check_button(canvas, solved, _checkable(), flash, _can_advance(), rejected)
 	canvas.draw_set_transform(Vector2.ZERO)
+	if _can_edit_solution():
+		Paper.retry_button(canvas)
 	var chapter: int = draft.board.chapter
 	var number := level + 1 if playtesting else level - chapter_starts[chapter] + 1
-	Paper.toolbar(text, chapter, number, solved or draft.can_undo() or draft.can_redo(),
-		not solved and draft.can_undo(), not solved and draft.can_redo(), not playtesting,
-		level + 1 if debug_tools and not playtesting else 0, boards.size())
-	Paper.editor_button(canvas, 0, text if show_hints else null)
+	Paper.level_number(text, chapter, number)
+	Paper.navigation(text, not playtesting, level + 1 if debug_tools and not playtesting else 0, boards.size())
+	if playtesting:
+		Paper.editor_return(text)
+
+
+func _draw_edit_controls(canvas: Node2D, shown_brush: String, offset: Vector2) -> void:
+	canvas.draw_set_transform(offset)
+	Paper.palette(canvas, draft.board, shown_brush, erasing)
+	canvas.draw_set_transform(Vector2.ZERO)
+	Paper.edit_header(canvas, draft.can_undo() or draft.can_redo(),
+		draft.can_undo(), draft.can_redo())
+
+
+func _draw_acceptance_ink(canvas: Node2D, offset: Vector2, sketch_frame: int) -> void:
+	canvas.draw_set_transform(offset)
+	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, false, -1, boson_phase, sketch_frame)
+	_draw_edit_controls(canvas, brush, offset)
 
 
 func _draw_departing_page(canvas: Node2D) -> void:
@@ -397,7 +471,7 @@ func _draw_departing_page(canvas: Node2D) -> void:
 	text.enabled = false
 	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, true, -1, boson_phase)
 	_draw_note(text)
-	_draw_controls(canvas, text, brush)
+	_draw_controls(text, brush)
 
 
 func _status() -> String:
@@ -462,6 +536,16 @@ func _input(event: InputEvent) -> void:
 			level_picker.hide()
 			get_viewport().set_input_as_handled()
 		return
+	if not playtesting and not (is_instance_valid(editor) and editor.visible):
+		if event is InputEventKey and event.keycode == KEY_3 and event.pressed and not event.echo:
+			_toggle_spatial()
+			return
+		if _spatial():
+			if event is InputEventKey and event.keycode == KEY_M and event.pressed and not event.echo:
+				$Music.stream_paused = not $Music.stream_paused
+			else:
+				workbench.handle(event)
+			return
 	if event is InputEventKey and event.keycode == KEY_F2 and event.pressed and not event.echo:
 		if is_instance_valid(editor) and editor.visible:
 			_close_editor()
@@ -526,26 +610,52 @@ func _open_level_picker() -> void:
 	level_picker.open_levels(boards, level)
 
 
+func _choose_from_book(index: int) -> void:
+	var spatial := index >= boards.size()
+	if spatial != _spatial():
+		_toggle_spatial()
+	if spatial:
+		workbench.open(index - boards.size())
+	elif index != level or solved:
+		_open(index)
+
+
 func _open_puzzle_book() -> void:
 	_cancel()
+	_prepare_workbench()
 	if puzzle_book == null:
 		puzzle_book = PuzzleBook.new()
-		puzzle_book.level_selected.connect(func(index: int):
-			if index != level or solved:
-				_open(index))
+		puzzle_book.level_selected.connect(_choose_from_book)
 		puzzle_book.visibility_changed.connect(func():
 			Input.emulate_mouse_from_touch = puzzle_book.visible
+			if _spatial():
+				workbench.set_process(not puzzle_book.visible)
+				workbench.modulate.a = 0.0 if puzzle_book.visible and chamber.still else 1.0
 			if not puzzle_book.visible and _book_transition != null:
 				_book_transition.kill()
 				_book_ink = 0.0
 			queue_redraw())
 		add_child(puzzle_book)
 	puzzle_book.modulate.a = 1.0 if chamber.still else 0.0
-	puzzle_book.open_levels(boards, chapter_starts, book_solutions, level, _unlocked)
+	# Keep the experimental pages out of campaign progression and editor numbering.
+	var pages := boards.duplicate()
+	var drawings := book_solutions.duplicate()
+	var starts := chapter_starts.duplicate()
+	workbench.append_pages(pages, drawings)
+	starts.append(pages.size())
+	var current := boards.size() + workbench.level if _spatial() else level
+	puzzle_book.open_levels(pages, starts, drawings, current,
+		func(i: int) -> bool: return i >= boards.size() or _unlocked(i))
+	if _spatial():
+		workbench.cancel()
 	if chamber.still:
 		return
-	chamber.dissolve_diagram(draft, diagram_offset, solved)
-	_book_ink = replay.opacity(replay.story_at(_playback_elapsed())) if replay != null else 1.0
+	if _spatial():
+		chamber.dissolve_ink(workbench.view.imprint)
+		_book_ink = 1.0
+	else:
+		chamber.dissolve_diagram(draft, diagram_offset, solved)
+		_book_ink = replay.opacity(replay.story_at(_playback_elapsed())) if replay != null else 1.0
 	_book_transition = create_tween().set_parallel()
 	_book_transition.tween_method(_fade_book_ink, _book_ink, 0.0, PAGE_DISSOLVE).set_trans(Tween.TRANS_SINE)
 	_book_transition.tween_property(puzzle_book, "modulate:a", 1.0, PAGE_DISSOLVE * 0.62).set_delay(PAGE_DISSOLVE * 0.38)
@@ -553,18 +663,22 @@ func _open_puzzle_book() -> void:
 
 func _fade_book_ink(alpha: float) -> void:
 	_book_ink = alpha
+	if _spatial():
+		workbench.modulate.a = alpha
 	queue_redraw()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_cancel()
+		if _spatial():
+			workbench.cancel()
 
 
 func _press(screen_at: Vector2, id: int) -> void:
 	if finger != IDLE:
 		return
-	if Paper.EDITOR.has_point(screen_at):
+	if playtesting and Paper.EDITOR.has_point(screen_at):
 		_open_editor()
 		return
 	if not playtesting and Paper.BOOK.has_point(screen_at):
@@ -574,15 +688,19 @@ func _press(screen_at: Vector2, id: int) -> void:
 		if level + 1 < boards.size():
 			_open(level + 1)
 		return
-	if Paper.RESET.has_point(screen_at):
-		_reset()
-		return
-	if Paper.UNDO.has_point(screen_at) or Paper.REDO.has_point(screen_at):
-		_undo(Paper.REDO.has_point(screen_at))
-		return
+	if not solved:
+		if Paper.RESET.has_point(screen_at):
+			_reset()
+			return
+		if Paper.UNDO.has_point(screen_at) or Paper.REDO.has_point(screen_at):
+			_undo(Paper.REDO.has_point(screen_at))
+			return
 	var at := screen_at - diagram_offset
 	if Paper.CHECK.has_point(at):
 		_submit()
+		return
+	if _can_edit_solution() and Paper.RETRY.has_point(screen_at):
+		_edit_solution()
 		return
 	if solved:
 		return
@@ -850,7 +968,7 @@ func _submit() -> void:
 			else:
 				feedback = "The pieces connect, but the lines don’t form a valid interaction."
 		return
-	chamber.dissolve_diagram(draft, diagram_offset, false, _ink_frame)
+	chamber.dissolve_ink(_draw_acceptance_ink.bind(diagram_offset, _ink_frame))
 	solved = true
 	figure = FigureNote.new(draft.board.id) if show_notes else null
 	replay = Replay.new(draft, boson_phase)
@@ -864,6 +982,19 @@ func _submit() -> void:
 
 func _can_advance() -> bool:
 	return solved and replay == null and not playtesting and _next_required() < boards.size()
+
+
+func _can_edit_solution() -> bool:
+	return solved and replay == null and _caption_visible()
+
+
+func _edit_solution() -> void:
+	chamber.clear_diagram()
+	draft = draft.copy()
+	solved = false
+	figure = null
+	_clear_feedback()
+	_cancel()
 
 
 func _solve_pause() -> float:
@@ -883,8 +1014,9 @@ func _play_time() -> float:
 
 
 func _finish_replay() -> void:
-	if replay != null:
-		chamber.restore_diagram(draft)
+	if replay == null:
+		return
+	chamber.restore_diagram(draft)
 	replay = null
 	comparison.clear()
 	queue_redraw()

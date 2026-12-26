@@ -11,9 +11,7 @@ var dispersing := false
 var _ink := Node2D.new()
 var _material := ShaderMaterial.new()
 var _lines: Array[Callable] = []
-var _impression: Callable
-var _impression_strength := 0.0
-var _outgoing := false
+var _impressions: Array[Dictionary] = []
 
 
 func _init() -> void:
@@ -48,36 +46,35 @@ func place(draft: Diagram, offset: Vector2) -> void:
 
 
 func imprint(draft: Diagram, strength: float, outgoing := false, offset := Vector2.ZERO,
-		settled := true, sketch_frame := -1) -> void:
-	impress(_draw_diagram.bind(draft, offset, settled, sketch_frame), strength, outgoing)
+		settled := true, after_pending := false) -> void:
+	impress(_draw_diagram.bind(draft, offset, settled), strength, outgoing, after_pending)
 
 
-func impress(draw_ink: Callable, strength: float, outgoing: bool) -> void:
+func impress(draw_ink: Callable, strength: float, outgoing: bool, after_pending := false) -> void:
 	_lines.clear()
-	_impression = draw_ink
-	_impression_strength = strength
-	_outgoing = outgoing
+	if not after_pending:
+		_impressions.clear()
+	_impressions.append({"draw": draw_ink, "strength": strength, "outgoing": outgoing})
 
 
 func clear_pending() -> void:
 	_lines.clear()
-	_impression = Callable()
+	_impressions.clear()
 
 
 func deposit(target: Sprite2D, line_strength: float) -> void:
-	var whole := _impression.is_valid()
-	var strength := _impression_strength if whole else line_strength
-	target.visible = strength > 0.0 and (whole or not _lines.is_empty())
-	dispersing = target.visible and whole and _outgoing
+	var impression: Dictionary = _impressions.pop_front() if not _impressions.is_empty() else {}
+	var strength: float = impression.get("strength", line_strength)
+	target.visible = strength > 0.0 and (not impression.is_empty() or not _lines.is_empty())
+	dispersing = target.visible and impression.get("outgoing", false)
 	if not target.visible:
-		clear_pending()
+		_lines.clear()
 		return
 	target.modulate.a = strength
 	_material.set_shader_parameter("disperse", dispersing)
 	# Take only this step's commands. The mask stays idle between placements.
-	_ink.draw.connect(_draw_mask.bind(_lines, _impression), CONNECT_ONE_SHOT)
+	_ink.draw.connect(_draw_mask.bind(_lines, impression.get("draw", Callable())), CONNECT_ONE_SHOT)
 	_lines = []
-	_impression = Callable()
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	_ink.queue_redraw()
 
@@ -89,8 +86,8 @@ func _draw_mask(lines: Array[Callable], impression: Callable) -> void:
 		line.call()
 
 
-func _draw_diagram(canvas: Node2D, draft: Diagram, offset: Vector2, settled: bool, sketch_frame: int) -> void:
+func _draw_diagram(canvas: Node2D, draft: Diagram, offset: Vector2, settled: bool) -> void:
 	canvas.draw_set_transform(offset)
 	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, settled, -1,
-		0.0, maxi(0, sketch_frame), sketch_frame >= 0)
+		0.0, 0, false)
 	canvas.draw_set_transform(Vector2.ZERO)

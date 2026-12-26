@@ -7,7 +7,7 @@ const Paper := preload("res://src/game/paper.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const Ink := preload("res://src/game/editor_theme.gd")
 const Icons := preload("res://src/game/action_icons.gd")
-const NUMBER_WIDTH := 62
+const NUMBER_WIDTH := 58
 
 var _boards: Array
 var _starts: Array[int]
@@ -20,8 +20,8 @@ var rows: VBoxContainer
 
 
 func _ready() -> void:
-	position = Vector2(69, 33)
-	size = Vector2(982, 764)
+	position = Vector2(34, 33)
+	size = Vector2(1052, 764)
 	z_index = 20
 	theme = Ink.make()
 	var frame := Ink.surface(Color.TRANSPARENT, 20)
@@ -38,6 +38,7 @@ func _ready() -> void:
 	_chapter.custom_minimum_size = Vector2(270, 48)
 	for chapter: String in Paper.SECTIONS:
 		_chapter.add_item(chapter)
+	_chapter.add_item("3D diagrams")
 	_chapter.item_selected.connect(_show_chapter)
 	header.add_child(_chapter)
 	var spacer := Control.new()
@@ -93,27 +94,21 @@ func _level_row(index: int, chapter: int) -> Button:
 	var board: Dictionary = _boards[index]
 	var allowed: bool = _unlocked.call(index)
 	var row := Button.new()
-	row.custom_minimum_size.y = 148
+	row.custom_minimum_size.y = 232
 	row.disabled = not allowed
 	row.pressed.connect(_choose.bind(index))
-	if index == _current:
-		var current := Ink.surface(Color.TRANSPARENT, 0)
-		current.set_border_width_all(1)
-		current.border_color = Paper.HAIRLINE
-		row.add_theme_stylebox_override("normal", current)
-
 	var label := _label("%d.%d" % [chapter + 1, index - _starts[chapter] + 1])
 	label.add_theme_font_size_override("font_size", 28)
 	label.custom_minimum_size.x = NUMBER_WIDTH
 	var content := HBoxContainer.new()
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("separation", 8)
 	row.add_child(content)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.offset_left = 14
-	content.offset_right = -12
-	content.offset_top = 10
-	content.offset_bottom = -10
+	content.offset_left = 8
+	content.offset_right = -8
+	content.offset_top = 6
+	content.offset_bottom = -6
 
 	content.add_child(label)
 	if allowed:
@@ -136,7 +131,7 @@ func _choose(index: int) -> void:
 
 func _arrow(has_solution: bool) -> Control:
 	var arrow := Control.new()
-	arrow.custom_minimum_size.x = 45
+	arrow.custom_minimum_size.x = 42
 	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if has_solution:
 		arrow.resized.connect(arrow.queue_redraw)
@@ -155,7 +150,7 @@ func _thumbnail(draft: Diagram, settled: bool) -> Control:
 	area.add_child(ink)
 	area.resized.connect(ink.queue_redraw)
 	ink.draw.connect(func():
-		var room := (area.size - Vector2(18, 14)) / Paper.FIELD.size
+		var room := (area.size - Vector2(10, 10)) / Paper.FIELD.size
 		var zoom := minf(room.x, room.y)
 		if zoom <= 0.0:
 			return

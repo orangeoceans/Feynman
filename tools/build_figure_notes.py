@@ -55,10 +55,10 @@ HEADER = r"""
 \pdfhorigin=1pt
 \pdfvorigin=1pt
 \newcommand{\figurepage}[2]{\shipout\vbox{%
-  \hsize=357pt \parindent=0pt \centering
+  \hsize=357pt \parindent=0pt \raggedright
   \fontsize{11}{12.6}\selectfont #1\par
   \vskip 5.5pt
-  \hbox to \hsize{\hfil\(\displaystyle #2\)\hfil}%
+  \hbox to \hsize{\(\displaystyle #2\)\hfil}%
 }}
 \begin{document}
 """

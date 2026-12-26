@@ -9,7 +9,7 @@ const ELECTRON_RADIUS := 12.0
 const QUARK_RADIUS := 19.0
 const STROKE_WIDTH := 5.0
 const BADGE_RADIUS_SCALE := 3.6
-const WAVE_STEPS := 14
+const WAVE_STEPS := 28
 const EM_INK := Color("#ffd45c")
 const WEAK_INK := Color("#a783c6")
 const BOSON_SCROLL_RATE := 0.26
@@ -49,18 +49,20 @@ static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink
 	if P.gluon(kind):
 		draw_gluon(canvas, Path.centerline(a, b, bend), kind, ink, width, amplitude, phase, [], sketch)
 		return
+	var marks: Array[Dictionary] = []
 	if clips == null:
-		var marks := direction_marks(Path.centerline(a, b, bend), kind, ink, board, width)
-		draw_marks(canvas, marks, sketch)
+		marks = direction_marks(Path.centerline(a, b, bend), kind, ink, board, width)
 		clips = marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.disk)
-	var axis := (b - a) / length
+	var line_ink := stroke_ink(kind, board, ink)
 	if P.matter(kind):
 		_matter(canvas, a, b, kind, ink, board, width, bend, joins, clips, sketch)
-		return
-	var line_ink := stroke_ink(kind, board, ink)
-	var path := Path.warp(_boson_path(a, b, kind, length, axis, amplitude, phase, sketch), a, b, bend)
-	var brush := Sketch.Brush.WAVE if kind == B.WAVE else Sketch.Brush.ZIGZAG
-	draw_ink_path(canvas, path, line_ink, width, clips, brush if sketch else -1)
+	elif sketch and kind == B.WAVE:
+		draw_ink_path(canvas, Path.centerline(a, b, bend), line_ink, width, clips, Sketch.Brush.WAVE)
+	else:
+		var axis := (b - a) / length
+		var path := Path.warp(_boson_path(a, b, kind, length, axis, amplitude, phase, sketch), a, b, bend)
+		draw_ink_path(canvas, path, line_ink, width, clips, Sketch.Brush.ZIGZAG if sketch else -1)
+	draw_marks(canvas, marks, sketch)
 
 
 # W strokes are stored against their displayed charge arrow in level packs.
@@ -216,13 +218,7 @@ static func _boson_path(a: Vector2, b: Vector2, kind: String, length: float,
 		var samples := cycles * WAVE_STEPS
 		for i in samples + 1:
 			var t := float(i) / samples
-			var wave := t * TAU * cycles
-			var shape := sin(wave)
-			if sketch:
-				var x := t * length
-				wave += sin(PI * t) * (0.37 * sin(x * 0.065) + 0.13 * sin(x * 0.141))
-				shape = (sin(wave) + 0.10 * sin(wave * 2.0)) * (1.0 + 0.21 * sin(x * 0.091 + 0.6))
-			path.append(a.lerp(b, t) + normal * shape * height)
+			path.append(a.lerp(b, t) + normal * sin(t * TAU * cycles) * height)
 	path[-1] = b
 	return path
 
@@ -407,7 +403,9 @@ static func _draw_mark(canvas: CanvasItem, mark: Dictionary, sketch: bool) -> vo
 	if sketch:
 		var stamp := Sketch.Stamp.RING if mark.get("neutral", false) else (
 			Sketch.Stamp.BLOT if mark.plain else Sketch.Stamp.ARROW)
-		Sketch.stamp(canvas, mark.center, mark.radius, mark.ink, stamp, mark.angle)
+		# Account for the clear margin around a traced badge so it meets the pen tips.
+		var scale := 1.035 if stamp == Sketch.Stamp.RING else 1.08
+		Sketch.stamp(canvas, mark.center, mark.radius * scale, mark.ink, stamp, mark.angle)
 		return
 	if mark.get("neutral", false):
 		draw_neutral_marker(canvas, mark.center, mark.radius, mark.ink)
@@ -430,7 +428,7 @@ static func _draw_mark(canvas: CanvasItem, mark: Dictionary, sketch: bool) -> vo
 
 static func draw_neutral_marker(canvas: CanvasItem, at: Vector2, radius: float, ink: Color) -> void:
 	var cutout := radius * NEUTRAL_CUTOUT
-	canvas.draw_arc(at, (radius + cutout) * 0.5, 0.0, TAU, 32, ink, radius - cutout, true)
+	canvas.draw_arc(at, (radius + cutout) * 0.5, 0.0, TAU, 64, ink, radius - cutout, true)
 	canvas.draw_circle(at, radius * NEUTRAL_DOT, ink, true, -1, true)
 
 
@@ -443,10 +441,17 @@ static func draw_ink_path(canvas: CanvasItem, path: PackedVector2Array, ink: Col
 			outside.append_array(Geometry2D.clip_polyline_with_polygon(segment, disk))
 		segments = outside
 	for segment in segments:
+		if segment.size() < 2:
+			continue
 		if brush >= 0:
-			Sketch.ribbon(canvas, segment, ink, width, brush)
+			var right := segment[0].distance_squared_to(path[0]) > segment[-1].distance_squared_to(path[-1])
+			Sketch.ribbon(canvas, segment, ink, width, brush, right)
 		else:
 			canvas.draw_polyline(segment, ink, width, true)
+		# The wave sprites include their own pressure-sensitive pen tips.
+		if brush in [-1, Sketch.Brush.PEN] and ink.a == 1.0:
+			for tip: Vector2 in [segment[0], segment[-1]]:
+				canvas.draw_circle(tip, width * (0.42 if brush >= 0 else 0.5), ink, true, -1, true)
 
 
 static func _strand_path(a: Vector2, b: Vector2, bend: float, offset: float,
@@ -480,9 +485,6 @@ static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2,
 	var brush := Sketch.Brush.PEN if sketch else -1
 	if count == 1 and not use_dots:
 		draw_ink_path(canvas, Path.centerline(a, b, bend), line_ink, width, clips, brush)
-		for end: Vector2 in [a, b]:
-			if not clips.any(func(disk: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(end, disk)):
-				canvas.draw_circle(end, width / 2, line_ink, true, -1, true)
 	else:
 		var strand_width := width if count == 1 else width * (0.68 if use_dots else 0.55)
 		for i in count:

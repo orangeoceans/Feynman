@@ -28,7 +28,7 @@ The cloud pattern keeps changing as a swirl settles. When a line snaps into plac
 
 Particle streaks can travel in any direction from the ends of the diagram. Electrons leave wandering trails, muons leave long straight ones, and photons can produce a pair of tracks after a short gap. During a solution replay, moving charged particles leave wakes in the mist along the lines you drew.
 
-The diagram stays centered while you draw. After a correct check, the sketch releases a burst of vapor as it turns into clean ink. Half a second later, the diagram and palette slide up for the replay and the LaTeX source appears underneath. When the replay ends, the diagram returns to full brightness and the typeset caption and equation appear together. Tap the checkmark during the replay to jump to that view.
+The diagram stays centered while you draw, with the palette aligned to the left. When Check accepts a solution, the drawing controls dissolve into vapor as the sketch turns into clean ink. Half a second later, the diagram starts sliding up. The left-aligned LaTeX source appears at the top of the palette area once the diagram is in place. When the replay ends, the diagram returns to full brightness and the typeset caption and equation appear together. Tap the checkmark during the replay to jump to that view. The circular arrow below Next makes the accepted drawing editable again.
 
 Choose a completed puzzle in the book to review its saved solution and caption during the session. Add `?captions=0` on the web or `-- --no-captions` in Godot to hide the notes, or `?hints=1` / `-- --hints` to show control hints instead. Use `?typeout=0` or `-- --no-typeout` to skip typing and show only the finished caption after the replay.
 
@@ -38,9 +38,17 @@ The background track, *Plutonium Jazz*, loops across puzzles. Press **M** during
 
 Keyboard shortcuts are **Z** for undo, **Y** or **Shift+Z** for redo, **Enter** or **Space** for Check or Next, **R** to reset, and **Esc** to close the book or cancel a gesture.
 
+## Try the 3D boards
+
+Open the book and choose **3D diagrams** from the chapter list to play the four experimental structures. Press **3** to switch between the campaign and your last 3D puzzle. You can also launch with `godot --path . -- --spatial` or `?spatial=1` on the web. The two modes keep separate drafts for the session.
+
+Connect existing rings by dragging or tapping two in succession. Each junction needs two solid lines and one photon. Lines may pass in front of each other but cannot intersect in space. Distant ink appears fainter. You can rotate the structure during the solution replay.
+
+Drag empty space to orbit, scroll to zoom and right-drag to pan. On a touchscreen, pinch to zoom and drag with two fingers to pan. Double-click or double-tap empty space, or press **F**, to restore the view. Use the book or the left and right arrow keys to switch structures.
+
 ## Edit a level
 
-Select the pencil icon at the top of the game or press **F2**. In **Move**, drag a point to reposition it, or tap a point or stroke to edit it. In **Draw**, drag between two points to add a fixed stroke. The preview snaps to the destination as you approach it. You can also tap the start and end in order. Choose **+ Point** and tap the board to place a point and select it for editing.
+Press **F2** to open the editor. In **Move**, drag a point to reposition it, or tap a point or stroke to edit it. In **Draw**, drag between two points to add a fixed stroke. The preview snaps to the destination as you approach it. You can also tap the start and end in order. Choose **+ Point** and tap the board to place a point and select it for editing.
 
 Under **Level tools**, **Insert before** and **Insert after** create a blank level in the selected level's chapter and reuse its brush palette and rules. **Delete level** removes the selected level from the draft lineup. **Undo** reverses lineup changes as well as board edits.
 
@@ -72,7 +80,7 @@ Press **L** during play to open the debug level picker. Search by level number, 
 - `cloud_chamber.gd` controls the simulation rate, grid sizes, airflow, and track settings. The GPU carries the mist and particle trails together through a persistent velocity field. See [Cloud chamber simulation](docs/CLOUD_CHAMBER.md) for the noise, shader pipeline, particle tracks and tuning controls.
 - `solution_replay.gd` collapses ports into continuous paths, times handoffs and exchanges, and uses sketch pulses for loops without a clear ordering. The replay illustrates the diagram, not a physical time history.
 - `tools/figure-notes.tsv` contains figure prose by stable level ID. `tools/build_figure_notes.py` compiles it and the shared equations using pdfLaTeX with shell escape disabled. Run it with PyMuPDF and Pillow to refresh the art and TeX source index. The game uses these checked-in assets offline. The interface and TeX source use bundled Latin Modern fonts, with their license in `assets/fonts`.
-- `tools/build_sketch_ink.py` rasterizes the traced pen profiles into a tintable sprite atlas. During play, `sketch_ink.gd` draws those sprites along the existing diagram paths. The replay lead-in dissolves to the clean rendering.
+- `tools/build_sketch_ink.py` generates two frames of hand-drawn strokes and markers with Pillow. `sketch_ink.gd` fits complete photon waves along each exposed span and stamps individual W and Z slants between corners. The clean replay uses the mathematical paths.
 - The poem sidebar uses Latin Modern Italic. The traced handwriting font is available at `assets/fonts/feynman-handwriting.ttf`. Edit its glyphs in `tools/handwriting_glyphs.tsv` and rebuild with `tools/build_handwriting_font.py`, which uses FontTools, Pillow, NumPy, contourpy, and svgpathtools.
 - `level_editor.gd` and `editor_canvas.gd` author local drafts. `level_pack.gd` validates the shared versioned JSON. Each node's `at` is a two-number array. A stroke can include a fourth number for its signed bend in board coordinates.
 
@@ -80,6 +88,7 @@ Run the graph tests and full mouse and touch playthrough with:
 
 ```sh
 godot --headless --path . --script res://tests/verify.gd
+godot --headless --path . --script res://tests/spatial.gd
 ```
 
 With a display available, check the evolving mist, swipe currents, particle tracks, text and diagram impressions. This test reads the rendered textures, so it needs the graphical renderer.

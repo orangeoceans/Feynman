@@ -313,6 +313,14 @@ func _restore(record: Array) -> void:
 	_refresh()
 
 
+func copy():
+	var drawing = get_script().new(board)
+	drawing._restore([strokes.duplicate(true), nodes.duplicate(true)])
+	drawing._history = _history.duplicate(true)
+	drawing._future = _future.duplicate(true)
+	return drawing
+
+
 func conflict_region() -> Dictionary:
 	return ChapterRules.inspect(board, nodes, edges, true).conflict if board.has("species") else {}
 

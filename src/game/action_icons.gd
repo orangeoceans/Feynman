@@ -5,7 +5,7 @@ const ATLAS := preload("res://assets/ui/action_icons.png")
 const CELL := 108
 const COLUMNS := 3
 
-enum Glyph { TRASH, UNDO, REDO, BOOK, ERASER, PENCIL, CHECK, ARROW, CROSS }
+enum Glyph { TRASH, UNDO, REDO, BOOK, ERASER, CHECK, ARROW, CROSS, RETRY, CHECK_BADGE, NEXT_BADGE, CROSS_BADGE }
 
 
 static func paint(canvas: CanvasItem, center: Vector2, glyph: Glyph, ink: Color, size := 36.0) -> void:

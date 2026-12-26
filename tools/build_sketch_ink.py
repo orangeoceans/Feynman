@@ -7,7 +7,8 @@ from PIL import Image, ImageDraw
 
 
 SIZE = 256
-SCALE = 4
+RESOLUTION = 3
+SCALE = 4 * RESOLUTION
 ROW = 36
 STAMP = 56
 STAMP_Y = 144
@@ -72,6 +73,10 @@ def stamp(draw, index, frame):
                 u += 1.7 * sin(v * 0.13 + index * 0.5)
                 v += 1.5 * sin(u * 0.17)
             outline.append(((x + u * STAMP / 64) * SCALE, (y + v * STAMP / 64) * SCALE))
+        # Round the short straight facets between traced samples.
+        for _ in range(3):
+            outline = [((1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1])
+                       for a, b in zip(outline, outline[1:] + outline[:1]) for t in (0.22, 0.78)]
         draw.polygon(outline, fill=fill)
 
     draw_shape(STAMPS[index])
@@ -84,31 +89,79 @@ def stamp(draw, index, frame):
         draw_shape([(22.5 + u * 0.30, 22.5 + v * 0.30) for u, v in DOT])
 
 
+def pressure(profile, length):
+    """Interpolate the traced nib at subpixel intervals."""
+    knot = 0
+    for i in range(length * SCALE + 1):
+        x = i / SCALE
+        u = x * 255 / length
+        while profile[knot + 1][0] < u:
+            knot += 1
+        a, b = profile[knot:knot + 2]
+        t = (u - a[0]) / (b[0] - a[0])
+        yield x, ((1 - t) * (a[2] - a[1]) + t * (b[2] - b[1])) / 2
+
+
+def dab(draw, x, y, radius):
+    draw.ellipse(((x - radius) * SCALE, (y - radius) * SCALE,
+                  (x + radius) * SCALE, (y + radius) * SCALE), fill=255)
+
+
+def bake_photons():
+    """Pack short and long runs side by side. Each has room for both round pen tips."""
+    halves, pitch, pad, height = 40, 12, 4, 32
+    frame_width = (halves + 1) * pitch + 4 * pad
+    size = (2 * frame_width, halves // 2 * height)
+    mask = Image.new("L", tuple(n * SCALE for n in size))
+    draw = ImageDraw.Draw(mask)
+    profile = PROFILES[0]
+    for frame in range(2):
+        for count in range(1, halves + 1):
+            length = count * pitch
+            left = frame * frame_width + pad
+            if count > halves // 2:
+                left += frame_width - length - 2 * pad
+            middle = (min(count - 1, halves - count) + 0.5) * height
+            for x, radius in pressure(profile, length):
+                taper = sin(pi * x / length)
+                phase = pi * x / pitch + taper * (0.37 * sin(x * 0.065) + 0.13 * sin(x * 0.141))
+                wave = (sin(phase) + 0.10 * sin(phase * 2)) * (1 + 0.21 * sin(x * 0.091 + 0.6))
+                jitter = frame * taper * (0.9 * sin(x * 0.16) + 0.35 * sin(x * 0.51))
+                dab(draw, left + x, middle + 8 * wave + jitter, 0.42 * radius)
+    save_texture(mask, size, OUTPUT.with_name("photons.png"))
+
+
+def save_texture(mask, size, path):
+    texture = Image.new("RGBA", tuple(n * RESOLUTION for n in size), "white")
+    texture.putalpha(mask.resize(texture.size, Image.Resampling.LANCZOS))
+    texture.save(path, optimize=True)
+
+
 def main():
     size = (2 * SIZE, SIZE)
     alpha = Image.new("L", (size[0] * SCALE, size[1] * SCALE))
     draw = ImageDraw.Draw(alpha)
     for frame in range(2):
-        for row, profile in enumerate((STRAIGHT_FRAMES[frame], *PROFILES)):
-            center = ROW * row + ROW / 2
-            sides = []
-            for side in [1, 2]:
-                outline = []
-                for knot in profile:
-                    x = knot[0]
-                    taper = sin(pi * x / (SIZE - 1))
-                    drift = (taper * (2.5 * sin(x * 0.072 + row) + 0.8 * sin(x * 0.15 + side))
-                             if frame and row else 0.0)
-                    y = min(ROW / 2, max(-ROW / 2, knot[side] + drift))
-                    outline.append(((frame * SIZE + x) * SCALE, (center + y) * SCALE))
-                sides.append(outline)
-            draw.polygon(sides[0] + sides[1][::-1], fill=255)
+        left = frame * SIZE
+        pen = STRAIGHT_FRAMES[frame]
+        edges = [(x, top) for x, top, _ in pen] + [(x, bottom) for x, _, bottom in reversed(pen)]
+        draw.polygon([((left + x) * SCALE, (ROW / 2 + y) * SCALE) for x, y in edges], fill=255)
+
+        # Use one slant's worth of pressure changes on each tooth of the zigzag.
+        for x, radius in pressure(PROFILES[1], 256):
+            x -= 46 if frame else 0
+            if 0 <= x <= 48:
+                y = 2.5 * ROW + (frame - 0.5) * sin(pi * x / 48)
+                dab(draw, left + 18 + x, y, radius)
+        # Extend the slash past the gluon seam. Its two colors share the same clip edge.
+        for x, radius in pressure(PROFILES[2], 96):
+            y = 3.5 * ROW + frame * sin(pi * x / 96) * sin(x * 0.15)
+            dab(draw, left + 18 + x, y, 0.91 * radius)
         for index in range(len(STAMPS)):
             stamp(draw, index, frame)
-    texture = Image.new("RGBA", size, "white")
-    texture.putalpha(alpha.resize(texture.size, Image.Resampling.LANCZOS))
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    texture.save(OUTPUT, optimize=True)
+    save_texture(alpha, size, OUTPUT)
+    bake_photons()
 
 
 if __name__ == "__main__":

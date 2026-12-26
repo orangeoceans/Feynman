@@ -5,8 +5,7 @@ const ATLAS := preload("res://assets/figure_notes/ink.png")
 const Lettering := preload("res://src/game/chamber_text.gd")
 const Type := preload("res://src/game/document_type.gd")
 const INDEX := "res://assets/figure_notes/notes.json"
-const CODE_SIZE := 18
-const TYPESET_SCALE := 0.92
+const CODE_SIZE := 17
 # All figure tiles have an empty band between the two prose lines and the math.
 const CAPTION_HEIGHT := 70.0
 
@@ -36,15 +35,15 @@ func draw(text: Lettering, rect: Rect2, ink: Color, accent: Color, progress := 1
 	var size := Vector2(int(_index.tile[0]), int(_index.tile[1]))
 	var columns: int = int(_index.columns)
 	var cell := Vector2(tile % columns, floori(float(tile) / columns))
-	var target := Rect2(Vector2.ZERO, rect.size * TYPESET_SCALE)
-	target.position = rect.get_center() - target.size * 0.5
+	var extent := size * minf(rect.size.x / size.x, rect.size.y / size.y)
+	var target := Rect2(rect.position, extent)
 	text.figure(ATLAS, target, Rect2(cell * size, size), ink, source, CAPTION_HEIGHT)
 
 
 func _draw_source(canvas: CanvasItem, rect: Rect2, ink: Color, remaining: int) -> void:
 	var step := Type.mono.get_string_size("m", HORIZONTAL_ALIGNMENT_LEFT, -1, CODE_SIZE).x
-	var columns := maxi(1, floori((rect.size.x - step * 2) / step))
-	var at := rect.position + Vector2(2, 19)
+	var columns := maxi(1, floori(rect.size.x / step))
+	var at := rect.position + Vector2(0, CODE_SIZE)
 	for row: String in source.split("\n"):
 		for i in maxi(1, ceili(float(row.length()) / columns)):
 			var line := row.substr(i * columns, columns)
@@ -55,7 +54,7 @@ func _draw_source(canvas: CanvasItem, rect: Rect2, ink: Color, remaining: int) -
 				var cursor := at + Vector2(count * step, -14)
 				canvas.draw_line(cursor, cursor + Vector2(0, 16), ink, 1.7, true)
 				return
-			at.y += 22
+			at.y += 21
 		remaining -= 1
 		if remaining < 0:
 			return

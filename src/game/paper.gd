@@ -13,7 +13,6 @@ const Icons := preload("res://src/game/action_icons.gd")
 
 const SIZE := Vector2(1120, 830)
 const FIELD := Board.FIELD
-const NOTE := Rect2(87, 675, 946, 143)
 const RESET := Rect2(225, 36, 60, 64)
 const UNDO := Rect2(289, 36, 60, 64)
 const REDO := Rect2(353, 36, 60, 64)
@@ -23,6 +22,9 @@ const BOOK := Rect2(969, 36, 64, 64)
 const PALETTE := Rect2(87, 603, 849, 64)
 const ERASE := Rect2(867, 606, 66, 58)
 const CHECK := Rect2(954, 603, 79, 64)
+const CHECK_BADGE_SIZE := 48.0
+const RETRY := Rect2(954, 671, 79, 64)
+const NOTE := Rect2(PALETTE.position.x, PALETTE.position.y, CHECK.position.x - PALETTE.position.x - 32, 143)
 const PALETTE_ROW := Rect2(87, 603, 946, 64)
 const TAG_BADGE := Vector2(20, -14)
 const PAPER := Color("#1c2521")
@@ -38,17 +40,22 @@ const SECTIONS := ["Electromagnetism", "Matter and antimatter", "Weak interactio
 	"Strong interactions", "Gluons", "Flavor", "Mixed interactions"]
 
 
-static func toolbar(text: Lettering, chapter: int, number: int, can_reset: bool, can_undo: bool,
-		can_redo: bool, book_visible: bool, debug_level := 0, total := 0) -> void:
-	var canvas := text.canvas
+static func level_number(text: Lettering, chapter: int, number: int) -> void:
 	text.line("level", Type.roman, Vector2(87, 84), "%d.%d" % [chapter + 1, number],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 42, INK)
+
+
+static func edit_header(canvas: Node2D, can_reset: bool, can_undo: bool, can_redo: bool) -> void:
 	Icons.paint(canvas, RESET.get_center(), Icons.Glyph.TRASH, _action_ink(canvas, RESET, can_reset))
 	Icons.paint(canvas, UNDO.get_center(), Icons.Glyph.UNDO, _action_ink(canvas, UNDO, can_undo))
 	Icons.paint(canvas, REDO.get_center(), Icons.Glyph.REDO, _action_ink(canvas, REDO, can_redo))
+
+
+static func navigation(text: Lettering, book_visible: bool, debug_level := 0, total := 0) -> void:
 	if debug_level > 0:
 		_label_button(text, DEBUG_SKIP, "Skip %d" % debug_level, INK if debug_level < total else MUTED)
 	if book_visible:
+		var canvas := text.canvas
 		Icons.paint(canvas, BOOK.get_center(), Icons.Glyph.BOOK, _action_ink(canvas, BOOK, true), 41.0)
 
 
@@ -58,23 +65,14 @@ static func _action_ink(canvas: Node2D, rect: Rect2, enabled: bool) -> Color:
 	return INK if enabled else HALO
 
 
-static func editor_button(canvas: Node2D, test_level: int, text: Lettering) -> void:
-	var font := Type.roman
-	if text != null and test_level > 0:
-		text.line("playtest", font, Vector2(87, 77), "Playtest · Level %d" % test_level,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GRAPHITE)
-	if text != null:
-		text.line("editor", font, Vector2(EDITOR.position.x, 77), "Editor",
-			HORIZONTAL_ALIGNMENT_CENTER, EDITOR.size.x, 21, GRAPHITE)
-	else:
-		Icons.paint(canvas, EDITOR.get_center(), Icons.Glyph.PENCIL, _action_ink(canvas, EDITOR, true), 31.0)
+static func editor_return(text: Lettering) -> void:
+	_label_button(text, EDITOR, "Editor", GRAPHITE)
 
 
 static func tool_rect(i: int, total: int) -> Rect2:
 	var room := ERASE.position.x - PALETTE.position.x - 18
 	var step := minf(100.0, room / total)
-	var center := PALETTE.position.x + 9 + room / 2 + (i - (total - 1) / 2.0) * step
-	return Rect2(center - step / 2, PALETTE.position.y + 4, step, PALETTE.size.y - 8)
+	return Rect2(PALETTE.position.x + i * step, PALETTE.position.y + 4, step, PALETTE.size.y - 8)
 
 
 static func tag_rect(at: Vector2, i: int, total: int) -> Rect2:
@@ -142,8 +140,7 @@ static func _selected(canvas: CanvasItem, at: Vector2) -> void:
 	canvas.draw_line(at + Vector2(-6, 22), at + Vector2(6, 22), INK, 2.2, true)
 
 
-static func controls(canvas: Node2D, board: Dictionary, brush: String, erasing: bool,
-		solved: bool, checkable: bool, flash: float, next: bool, rejected: bool) -> void:
+static func palette(canvas: Node2D, board: Dictionary, brush: String, erasing: bool) -> void:
 	for i in board.tools.size():
 		var rect := tool_rect(i, board.tools.size())
 		var middle := rect.get_center()
@@ -161,20 +158,26 @@ static func controls(canvas: Node2D, board: Dictionary, brush: String, erasing: 
 	var eraser := ERASE.get_center()
 	if erasing:
 		canvas.draw_circle(eraser, 23, Color(INK, 0.16), true, -1, true)
-	Icons.paint(canvas, eraser, Icons.Glyph.ERASER, HALO if solved else INK)
+	Icons.paint(canvas, eraser, Icons.Glyph.ERASER, INK)
 
+
+static func check_button(canvas: Node2D, solved: bool, checkable: bool, flash: float, next: bool, rejected: bool) -> void:
 	var mark := CHECK.get_center()
 	if next:
 		next_arrow(canvas)
 	elif rejected:
-		Icons.paint(canvas, mark, Icons.Glyph.CROSS, INK, 34.0)
+		Icons.paint(canvas, mark, Icons.Glyph.CROSS_BADGE, INK, CHECK_BADGE_SIZE)
 	else:
 		var check_color := INK if solved or checkable else HALO
-		Icons.paint(canvas, mark, Icons.Glyph.CHECK, check_color, 38.0 + 2.0 * flash)
+		Icons.paint(canvas, mark, Icons.Glyph.CHECK_BADGE, check_color, CHECK_BADGE_SIZE + 2.0 * flash)
 
 
 static func next_arrow(canvas: Node2D) -> void:
-	Icons.paint(canvas, CHECK.get_center(), Icons.Glyph.ARROW, INK, 38.0)
+	Icons.paint(canvas, CHECK.get_center(), Icons.Glyph.NEXT_BADGE, INK, CHECK_BADGE_SIZE)
+
+
+static func retry_button(canvas: Node2D) -> void:
+	Icons.paint(canvas, RETRY.get_center(), Icons.Glyph.RETRY, _action_ink(canvas, RETRY, true), 36.0)
 
 
 static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: String,
@@ -356,14 +359,14 @@ static func blocked_drop(canvas: CanvasItem, at: Vector2) -> void:
 	canvas.draw_line(at + Vector2(-9, 9), at + Vector2(9, -9), GRAPHITE, 2.5, true)
 
 
-static func separate_pieces(canvas: CanvasItem, draft: Diagram, pieces: Array, strength: float,
+static func separate_pieces(canvas: CanvasItem, position_of: Callable, pieces: Array, strength: float,
 		open_points: Array[String]) -> void:
 	for i in pieces.size():
 		var tint := Color(GRAPHITE, 0.4 + strength * 0.35)
 		var piece: Array = pieces[i]
-		var anchor: Vector2 = draft.nodes[piece[0]].at
+		var anchor: Vector2 = position_of.call(piece[0])
 		for id: String in piece:
-			var at: Vector2 = draft.nodes[id].at
+			var at: Vector2 = position_of.call(id)
 			if id not in open_points:
 				canvas.draw_circle(at, 23 + strength * 4, tint, false, 1.6, true)
 			if at.y < anchor.y or (is_equal_approx(at.y, anchor.y) and at.x < anchor.x):
@@ -380,12 +383,11 @@ static func separate_pieces(canvas: CanvasItem, draft: Diagram, pieces: Array, s
 			canvas.draw_colored_polygon(mark, PAPER)
 
 
-static func companion(canvas: Node2D, draft: Diagram, index: int, elapsed: float, boson_phase := 0.0) -> String:
+static func companion(canvas: Node2D, draft: Diagram, index: int, elapsed: float, boson_phase := 0.0) -> void:
 	var edge: Array = draft.edges[index]
 	var tint := Color(INK, smoothstep(0.0, 0.14, elapsed))
 	Notation.stroke(canvas, draft.nodes[edge[0]].at, draft.nodes[edge[1]].at, edge[2], tint,
 		draft.board, Notation.STROKE_WIDTH, 8.0, Path.bend(edge), boson_phase)
-	return edge[2]
 
 
 static func placement_hint(canvas: CanvasItem, point: Array) -> void:
