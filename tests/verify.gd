@@ -195,6 +195,7 @@ func _figure_notes() -> void:
 		game._process(game._play_time())
 		_expect(game.diagram_offset.is_zero_approx() and game.replay == null and (game.figure != null) == notes,
 			"the caption and diagram settle together")
+		_expect(game._can_edit_solution(), "Retry is independent of captions and hints " + option)
 		game._open(1)
 		_expect(game.figure == null, "the next puzzle starts without a caption")
 		game._open(0)
@@ -717,7 +718,7 @@ func _weak_boson_notation() -> void:
 		and game.draft.replace(0, P.W, true) and game.draft.analysis.valid,
 		"reversing the W flips whether this exchange balances charge")
 	game._process(0.5)
-	var sampled: float = game.boson_phase
+	var sampled: float = game.session.boson_phase
 	_expect(sampled > 0.0, "a placed W animates during play")
 	game._submit()
 	game._process(0.05)
@@ -726,15 +727,15 @@ func _weak_boson_notation() -> void:
 		P.W, game.draft.board, 0.0, sampled)
 	if track.from == "a":
 		expected.reverse()
-	_expect(game.boson_phase == sampled and track.points == expected,
+	_expect(game.session.boson_phase == sampled and track.points == expected,
 		"the replay follows the zigzag at the exact phase shown on the board")
 	game._open(boards.map(func(board: Dictionary) -> String: return board.id).find("s-quark-loops"))
 	game._process(0.5)
-	sampled = game.boson_phase
+	sampled = game.session.boson_phase
 	_expect(sampled > 0.0, "a colored gluon scrolls during play")
 	game.chamber.still = true
 	game._process(0.5)
-	_expect(game.boson_phase == sampled, "reduced motion keeps gluon stripes still")
+	_expect(game.session.boson_phase == sampled, "reduced motion keeps gluon stripes still")
 	game._open(boards.map(func(board: Dictionary) -> String: return board.id).find("f-w-choice"))
 	_click(Paper.tool_rect(game.draft.board.tools.find(P.W), game.draft.board.tools.size()).get_center(), false)
 	_drag(_point(game, "j"), _point(game, "w"), false)
@@ -820,13 +821,13 @@ func _terminal_markers() -> void:
 	game._open(5)
 	_draw_moves(game, [["tl", "a", B.SOLID]], true)
 	_click(Paper.CHECK.get_center(), true)
-	_expect(game.pieces.size() > 1 and game.unfinished.has("a") and game.unfinished.has("bl")
-		and game.unfinished.has("br") and "tl" not in game.unfinished,
+	_expect(game.session.pieces.size() > 1 and game.session.unfinished.has("a") and game.session.unfinished.has("bl")
+		and game.session.unfinished.has("br") and "tl" not in game.session.unfinished,
 		"Check highlights attached junctions with missing legs and unconnected terminals")
 	game._process(2.0)
-	_expect(game.flash == 0.0 and game.unfinished.has("bl"), "the terminal highlight persists after the flash")
+	_expect(game.session.flash == 0.0 and game.session.unfinished.has("bl"), "the terminal highlight persists after the flash")
 	_draw_moves(game, [["bl", "a", B.SOLID]], true)
-	_expect(game.unfinished.is_empty(), "the next stroke clears the incomplete highlights")
+	_expect(game.session.unfinished.is_empty(), "the next stroke clears the incomplete highlights")
 	game.free()
 
 
@@ -1231,7 +1232,23 @@ func _level_editor() -> void:
 	_expect(Pack.decode(Pack.encode([], "", [reference, reference]), boards).has("error"), "reject repeated IDs in order")
 	_expect(Pack.decode(Pack.encode([], "", [boards.back().id, reference]), boards).has("error"),
 		"reject out-of-order chapters")
+	var custom := boards[0].duplicate(true)
+	custom.id = after
+	game._playtest(0, custom)
+	game.draft.add("lp", "rp", B.SOLID)
+	game._submit()
+	game._finish_replay()
+	_click(Paper.RETRY.get_center(), false)
+	_expect(not game.solved and game.draft.analysis.valid, "Retry edits a custom puzzle without caption art")
+	game._open_editor()
+	var loop: Dictionary = boards.filter(func(b): return b.id == "w-loop-links")[0]
+	game._playtest(0, loop)
+	_drag(_point(game, "b"), _point(game, "d"), false)
+	_drag(_point(game, "a"), _point(game, "c"), false)
+	_expect(game.crossing_time > 0, "playtest rejects a crossing")
+	game._open_editor()
 	game._close_editor()
+	_expect(game.crossing_time == 0 and game.crossing_path.is_empty(), "playtest flash stays in the playtest")
 	_expect(not game.playtesting and game.boards.size() == boards.size() and game.draft == player_draft
 		and game.draft.strokes.size() == 1,
 		"close editor resumes the exact campaign draft")
@@ -1355,31 +1372,31 @@ func _playthrough() -> void:
 		var touch := i % 2 == 1
 		if i == 0:
 			_click(Paper.CHECK.get_center(), touch)
-			_expect(not game.solved and game.flash == 0.0, "Check is inactive on a disconnected board")
+			_expect(not game.solved and game.session.flash == 0.0, "Check is inactive on a disconnected board")
 			_drag(_point(game, "lp"), Vector2(320, 329), touch)
 			_expect(game.draft.strokes.is_empty(), "missing a snap target leaves the fixed board intact")
 		if game.draft.board.id == "o-corner":
 			_expect(game.brush == B.WAVE, "the board initially selects the photon")
 			_drag(_point(game, "j"), _point(game, "b"), touch)
-			_expect(game.flash == 0.0 and "j" in game.draft.analysis.mismatches,
+			_expect(game.session.flash == 0.0 and "j" in game.draft.analysis.mismatches,
 				"wrong join settles in the draft without pulsing before Check")
 			_click(Paper.CHECK.get_center(), touch)
-			_expect(game.flash > 0 and not game.solved and game.draft.strokes.size() == 1,
+			_expect(game.session.flash > 0 and not game.solved and game.draft.strokes.size() == 1,
 				"Check triggers rejection feedback without erasing the stroke")
 			_click(Paper.RESET.get_center(), touch)
-			_expect(game.flash == 0.0 and game.draft.terminal_kind("b").is_empty(),
+			_expect(game.session.flash == 0.0 and game.draft.terminal_kind("b").is_empty(),
 				"Reset dismisses feedback and restores the neutral terminal")
 		if game.draft.board.id == "o-diamond":
 			_draw_moves(game, moves.slice(0, -1), touch)
 			_click(Paper.CHECK.get_center(), touch)
 			var open_ends: Array = ["b", "d"]
-			_expect(not game.solved and game.unfinished == open_ends,
+			_expect(not game.solved and game.session.unfinished == open_ends,
 				"checking an open loop points to the two incomplete rings")
 			await create_timer(1.0).timeout
-			_expect(game.flash == 0.0 and game.unfinished == open_ends,
+			_expect(game.session.flash == 0.0 and game.session.unfinished == open_ends,
 				"unfinished rings stay highlighted after the rejection pulse fades")
 			_click(Paper.RESET.get_center(), touch)
-			_expect(game.unfinished.is_empty() and game.draft.strokes.is_empty(),
+			_expect(game.session.unfinished.is_empty() and game.draft.strokes.is_empty(),
 				"Reset clears the persistent hint and all strokes")
 		_draw_moves(game, moves, touch, Vector2(9, 7))
 		_expect(game.draft.strokes.size() == moves.size(), "all strokes snap on board %d" % (i + 1))
@@ -1850,12 +1867,12 @@ func _review_changes() -> void:
 	game.draft.add("t0", "m0", P.Z)
 	game.draft.add("m1", "b0", B.WAVE)
 	game._submit()
-	_expect(game._play_time() > game.replay.play_time and not game.comparison.is_empty(),
+	_expect(game._play_time() > game.replay.play_time and not game.session.comparison.is_empty(),
 		"a successful comparison board has time to show its alternate")
 	game._process(game._solve_pause() + game.replay.play_time + 0.15)
 	_expect(game.level == index and not game._can_advance(), "the replay stays on the board during its companion")
 	game._submit()
-	_expect(game.level == index and game.comparison.is_empty() and game._can_advance(),
+	_expect(game.level == index and game.session.comparison.is_empty() and game._can_advance(),
 		"Check skips the companion and stays on the solved board")
 	game._submit()
 	_continue_interlude(game, false)
@@ -1891,12 +1908,12 @@ func _interaction_review() -> void:
 	game._move(on_ink + game.diagram_offset)
 	_expect(game._drop_on_ink(), "the preview distinguishes a drop on a stroke from a junction")
 	game._release(on_ink + game.diagram_offset, 2)
-	_expect(game.draft.strokes.size() == 1 and not game.feedback.is_empty() and not game.draft.nodes.has("@1"),
+	_expect(game.draft.strokes.size() == 1 and not game.session.feedback.is_empty() and not game.draft.nodes.has("@1"),
 		"a drop on an existing line cannot create a false junction")
 	_draw_moves(game, [["blp", "brp", B.WAVE]], true)
 	_click(Paper.CHECK.get_center(), true)
-	_expect(game.figure == null and game.feedback.begins_with("2 separate pieces") and game.draft.analysis.mismatches.is_empty()
-		and game.pieces.size() == 2 and game.draft.strokes.size() == 2,
+	_expect(game.figure == null and game.session.feedback.begins_with("2 separate pieces") and game.draft.analysis.mismatches.is_empty()
+		and game.session.pieces.size() == 2 and game.draft.strokes.size() == 2,
 		"straight photon rows are accepted as strokes and explained as two separate pieces")
 	game._start(blank)
 	_draw_moves(game, [["tlp", "brp", B.WAVE]], false)
@@ -1908,7 +1925,7 @@ func _interaction_review() -> void:
 	_expect(game.crossing_time == 0.0 and game.draft.strokes.size() == 1,
 		"the flash fades and the previously drawn stroke remains")
 	_click(Paper.RESET.get_center(), false)
-	_expect(game.feedback.is_empty() and game.pieces.is_empty(), "editing clears the prior diagnosis")
+	_expect(game.session.feedback.is_empty() and game.session.pieces.is_empty(), "editing clears the prior diagnosis")
 
 	game._start(blank)
 	_draw_moves(game, [["tlp", Vector2(406, 238), B.SOLID], ["blp", Vector2(406, 462)],
@@ -1916,19 +1933,19 @@ func _interaction_review() -> void:
 		["@0", "@1", B.WAVE], ["@1", "@3", B.SOLID], ["@3", "@2", B.WAVE], ["@2", "@0", B.SOLID]], true)
 	_click(Paper.CHECK.get_center(), true)
 	_expect(game.draft.analysis.connected and game.draft.analysis.mismatches == ["blp", "trp", "brp", "tlp"]
-		and game.feedback.begins_with("At a loose tip"),
+		and game.session.feedback.begins_with("At a loose tip"),
 		"a wrong continuation marks its tip rather than the legal junction next to it")
 
 	game._start(OldAntimatter.all()["a-p3"])
 	_draw_moves(game, [["tlp", "trp", B.SOLID], ["brp", "blp"]], true)
 	_click(Paper.CHECK.get_center(), true)
-	_expect(game.pieces.size() == 2 and game.draft.analysis.mismatches.is_empty(),
+	_expect(game.session.pieces.size() == 2 and game.draft.analysis.mismatches.is_empty(),
 		"two locally valid directed rails receive the same connectivity feedback")
 	game._start(OldStrongColor.flexible_fork())
 	_draw_moves(game, [["l1p", "l2p", P.CURL], ["r1p", Vector2(709, 346)],
 		["r2p", "@1"], ["r3p", "@1"]], true)
 	_click(Paper.CHECK.get_center(), true)
-	_expect(game.pieces.size() == 2 and game.draft.analysis.flexible_ready.has("@1"),
+	_expect(game.session.pieces.size() == 2 and game.draft.analysis.flexible_ready.has("@1"),
 		"the completed flexible fork and separate curl receive connectivity feedback")
 
 	game._start(OldStrongColor.color_tag())
@@ -2000,13 +2017,13 @@ func _revision_controls() -> void:
 	_draw_moves(game, [["q", "g", "rg"]], true)
 	_click(Paper.CHECK.get_center(), true)
 	_expect(game.draft.analysis.connected and game.draft.analysis.mismatches.is_empty()
-		and game.conflict.get("sites", []) == ["b", "q"] and game.conflict.get("edges", []) == [1]
-		and game.feedback.contains("different colors"), "Level 56 marks the exact shared color conflict")
+		and game.session.conflict.get("sites", []) == ["b", "q"] and game.session.conflict.get("edges", []) == [1]
+		and game.session.feedback.contains("different colors"), "Level 56 marks the exact shared color conflict")
 	_click(at, true)
 	_expect(game.tag_picker and game._status().begins_with("Change"), "a colored terminal reopens its swatches")
 	_click(Paper.tag_rect(at, colors.find("qr"), colors.size()).get_center(), true)
 	_expect(game.draft.analysis.valid and game.draft.strokes == [["anti", "b", "qr"], ["q", "g", "rg"]]
-		and game.conflict.is_empty(), "retagging in place resolves the conflict without discarding the emission")
+		and game.session.conflict.is_empty(), "retagging in place resolves the conflict without discarding the emission")
 	game._undo()
 	_expect(game.draft.strokes == [["anti", "b", "qg"], ["q", "g", "rg"]],
 		"Undo after recoloring restores the former tag and leaves the other stroke alone")
@@ -2229,7 +2246,7 @@ func _puzzle_book() -> void:
 	_expect(game.draft.strokes.size() == 1 and not game.draft.can_redo(), "Redo restores the drawing on touch")
 	_click(Paper.ERASE.get_center(), true)
 	_click(Vector2(560, 350), true)
-	_expect(game.erasing and game.draft.strokes.is_empty(), "the eraser removes a player stroke")
+	_expect(game.session.erasing and game.draft.strokes.is_empty(), "the eraser removes a player stroke")
 	_click(Paper.UNDO.get_center(), false)
 	_expect(game.draft.strokes.size() == 1, "erasing is reversible")
 	_click(Paper.BOOK.get_center(), true)
@@ -2301,7 +2318,7 @@ func _later_playthrough(game, solutions: Dictionary) -> void:
 		if game.draft.board.id == "a-exchange":
 			_draw_moves(game, [["a", "tlp", B.SOLID]] + moves.slice(1), touch)
 			_click(Paper.CHECK.get_center(), touch)
-			_expect(not game.solved and game.draft.analysis.connected and game.rejected
+			_expect(not game.solved and game.draft.analysis.connected and game.session.rejected
 				and game.draft.strokes.size() == moves.size(),
 				"Check marks the reversed arrow on the fully connected exchange")
 			_click(Paper.RESET.get_center(), touch)

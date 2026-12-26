@@ -1,5 +1,6 @@
 extends Node2D
 
+const Session := preload("res://src/game/play_session.gd")
 const Workbench := preload("res://src/spatial/workbench.gd")
 const Chapters := preload("res://src/game/chapters.gd")
 const Boards := preload("res://src/game/boards.gd")
@@ -30,6 +31,25 @@ const POEM_FADE := 0.32
 
 enum Interlude { DISSOLVE, READ, LEAVE }
 
+var session := Session.new()
+var level: int:
+	get: return session.level
+var draft: Diagram:
+	get: return session.draft
+var solved: bool:
+	get: return session.solved
+var replay: Replay:
+	get: return session.replay
+var figure: FigureNote:
+	get: return session.figure
+var brush: String:
+	get: return session.brush
+	set(value): session.brush = value
+var crossing_time: float:
+	get: return session.crossing_time
+var crossing_path: PackedVector2Array:
+	get: return session.crossing_path
+
 var workbench: Workbench
 var boards := Chapters.all()
 var completed: Array = []
@@ -40,10 +60,8 @@ var debug_tools := false
 var show_hints := false
 var show_notes := true
 var typeout := true
-var boson_phase := 0.0
 var _ink_frame := 0
 var _ink_elapsed := 0.0
-var figure: FigureNote
 var chamber: Chamber
 var _last_emitter := ""
 var _options := _launch_options()
@@ -53,13 +71,6 @@ var _next_level := -1
 var _interlude := Interlude.DISSOLVE
 var _interlude_elapsed := 0.0
 var _poem_ready := false
-var level := 0
-var draft: Diagram
-var brush := ""
-var erasing := false
-var solved := false
-var replay: Replay
-var replay_elapsed := 0.0
 # Center the editable field in the space it shares with the solved caption.
 var diagram_offset: Vector2:
 	get:
@@ -73,22 +84,12 @@ var diagram_offset: Vector2:
 @onready var _replay_ink: Node2D = $ReplayDiagram/Ink
 @onready var _replay_sketch: Node2D = $ReplayDiagram/Sketch
 var _replay_board: Diagram
-var comparison := {}
-var flash := 0.0
-var crossing_time := 0.0
-var crossing_path := PackedVector2Array()
-var crossing_gluon := false
-var rejected := false
-var feedback := ""
-var pieces: Array = []
-var unfinished: Array[String] = []
-var conflict := {}
 var editor: LevelEditor
 var level_picker: LevelPicker
 var puzzle_book: PuzzleBook
 var _book_transition: Tween
 var _book_ink := 0.0
-var campaign := {}
+var campaign: Session
 var playtesting := false
 
 var finger := IDLE
@@ -98,7 +99,6 @@ var hover := ""
 var press_at := Vector2.ZERO
 var aiming := false
 var tag_picker := false
-var tag_shortcut := false
 var selected_stroke := -1
 var edit_at := Vector2.ZERO
 
@@ -196,8 +196,7 @@ func _open(index: int) -> void:
 	_next_level = -1
 	poem.hide()
 	self_modulate.a = 1.0
-	level = index
-	_start(boards[level], solutions.get(level))
+	_start(boards[index], solutions.get(index), index)
 
 
 func _advance() -> void:
@@ -239,19 +238,12 @@ func _step_interlude(dt: float) -> void:
 	queue_redraw()
 
 
-func _start(board: Dictionary, solution: Diagram = null) -> void:
+func _start(board: Dictionary, solution: Diagram = null, index := -1) -> void:
 	chamber.clear_diagram()
-	draft = solution if solution != null else Diagram.new(board)
+	var next := Session.new()
+	next.start(level if index < 0 else index, board, show_notes, solution)
+	session = next
 	_last_emitter = ""
-	brush = draft.board.brush
-	erasing = false
-	boson_phase = 0.0
-	solved = solution != null
-	figure = FigureNote.new(board.id) if solved and show_notes else null
-	_clear_feedback()
-	tag_shortcut = false
-	replay = null
-	comparison.clear()
 	_cancel()
 
 
@@ -300,20 +292,20 @@ func _process(dt: float) -> void:
 	_animate_ink(dt)
 	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
 			or draft.edges.any(func(edge: Array) -> bool: return Notation.scrolls(edge[2]))):
-		boson_phase = fposmod(boson_phase + dt * Notation.BOSON_SCROLL_RATE, 1.0)
+		session.boson_phase = fposmod(session.boson_phase + dt * Notation.BOSON_SCROLL_RATE, 1.0)
 		queue_redraw()
-	if flash > 0.0:
-		flash = maxf(0.0, flash - dt * (1.7 if solved else 1.25))
+	if session.flash > 0.0:
+		session.flash = maxf(0.0, session.flash - dt * (1.7 if solved else 1.25))
 		queue_redraw()
 	if crossing_time > 0.0:
-		crossing_time = maxf(0.0, crossing_time - dt)
+		session.crossing_time = maxf(0.0, crossing_time - dt)
 		queue_redraw()
 	if replay != null:
 		var previous := _playback_elapsed()
-		replay_elapsed += dt
+		session.replay_elapsed += dt
 		if _playback_elapsed() > previous:
 			chamber.trace_replay(replay, previous, _playback_elapsed())
-		if replay_elapsed >= _play_time():
+		if session.replay_elapsed >= _play_time():
 			_finish_replay()
 		queue_redraw()
 
@@ -329,11 +321,11 @@ func _animate_ink(dt: float) -> void:
 
 
 func _draw_replay_board() -> void:
-	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true, -1, boson_phase)
+	Paper.diagram(_replay_ink, _replay_board, "", "", Vector2.ZERO, "", "", false, true, -1, session.boson_phase)
 
 
 func _draw_replay_sketch() -> void:
-	Paper.diagram(_replay_sketch, _replay_board, "", "", Vector2.ZERO, "", "", false, false, -1, boson_phase, _ink_frame)
+	Paper.diagram(_replay_sketch, _replay_board, "", "", Vector2.ZERO, "", "", false, false, -1, session.boson_phase, _ink_frame)
 
 
 func _present_ink(board: Diagram, polish: float, opacity: float) -> void:
@@ -375,35 +367,35 @@ func _draw() -> void:
 		draw_set_transform(diagram_offset)
 		Paper.diagram(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
-			solved, selected_stroke, boson_phase, _ink_frame)
+			solved, selected_stroke, session.boson_phase, _ink_frame)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:
 		# Composite the opaque diagram first. Fade it once behind the moving highlights.
 		var playback := _playback_elapsed()
-		var comparing := not comparison.is_empty() and playback >= replay.play_time
-		var board: Diagram = comparison.draft if comparing else draft
+		var comparing := not session.comparison.is_empty() and playback >= replay.play_time
+		var board: Diagram = session.comparison.draft if comparing else draft
 		var story_time := replay.story_at(playback)
 		_present_ink(board, _polish(), 0.24 if comparing else replay.opacity(story_time))
 		if comparing:
-			Paper.companion(self, board, comparison.edge, playback - replay.play_time, boson_phase)
+			Paper.companion(self, board, session.comparison.edge, playback - replay.play_time, session.boson_phase)
 		else:
 			replay.draw(self, story_time)
 	if crossing_time > 0.0:
 		var alpha := smoothstep(0.0, CROSSING_FLASH * 0.75, crossing_time)
 		var tint := Color(Paper.INVALID_INK, alpha)
-		if crossing_gluon:
+		if session.crossing_gluon:
 			Notation.draw_gluon(self, crossing_path, P.CURL, tint)
 		else:
 			draw_polyline(crossing_path, tint, Notation.STROKE_WIDTH, true)
-	if rejected and pieces.is_empty():
-		Paper.rejection(self, draft, maxf(flash, 0.22))
-	if not pieces.is_empty():
-		Paper.separate_pieces(self, func(id): return draft.nodes[id].at, pieces, flash, unfinished)
-	if not unfinished.is_empty():
-		Paper.unfinished(self, draft, unfinished)
-	if not conflict.is_empty():
-		Paper.conflict_region(self, draft, conflict)
+	if session.rejected and session.pieces.is_empty():
+		Paper.rejection(self, draft, maxf(session.flash, 0.22))
+	if not session.pieces.is_empty():
+		Paper.separate_pieces(self, func(id): return draft.nodes[id].at, session.pieces, session.flash, session.unfinished)
+	if not session.unfinished.is_empty():
+		Paper.unfinished(self, draft, session.unfinished)
+	if not session.conflict.is_empty():
+		Paper.conflict_region(self, draft, session.conflict)
 	if selected_stroke >= 0:
 		Paper.stroke_actions(self, edit_at, draft.can_reverse(selected_stroke), labels)
 	if tag_picker:
@@ -422,7 +414,7 @@ func _draw_note(text: Chamber.Lettering) -> void:
 		if replay == null:
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)
 		else:
-			var progress := inverse_lerp(_caption_start(), _play_time(), replay_elapsed)
+			var progress := inverse_lerp(_caption_start(), _play_time(), session.replay_elapsed)
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)
 
 
@@ -431,7 +423,7 @@ func _caption_start() -> float:
 
 
 func _caption_visible() -> bool:
-	return figure != null and figure.tile >= 0 and (replay == null or (typeout and replay_elapsed >= _caption_start()))
+	return figure != null and figure.tile >= 0 and (replay == null or (typeout and session.replay_elapsed >= _caption_start()))
 
 
 func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
@@ -439,7 +431,7 @@ func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
 	if not solved:
 		_draw_edit_controls(canvas, shown_brush, diagram_offset)
 	canvas.draw_set_transform(diagram_offset)
-	Paper.check_button(canvas, solved, _checkable(), flash, _can_advance(), rejected)
+	Paper.check_button(canvas, solved, session.checkable(), session.flash, _can_advance(), session.rejected)
 	canvas.draw_set_transform(Vector2.ZERO)
 	if _can_edit_solution():
 		Paper.retry_button(canvas)
@@ -453,7 +445,7 @@ func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
 
 func _draw_edit_controls(canvas: Node2D, shown_brush: String, offset: Vector2) -> void:
 	canvas.draw_set_transform(offset)
-	Paper.palette(canvas, draft.board, shown_brush, erasing)
+	Paper.palette(canvas, draft.board, shown_brush, session.erasing)
 	canvas.draw_set_transform(Vector2.ZERO)
 	Paper.edit_header(canvas, draft.can_undo() or draft.can_redo(),
 		draft.can_undo(), draft.can_redo())
@@ -461,7 +453,7 @@ func _draw_edit_controls(canvas: Node2D, shown_brush: String, offset: Vector2) -
 
 func _draw_acceptance_ink(canvas: Node2D, offset: Vector2, sketch_frame: int) -> void:
 	canvas.draw_set_transform(offset)
-	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, false, -1, boson_phase, sketch_frame)
+	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, false, -1, session.boson_phase, sketch_frame)
 	_draw_edit_controls(canvas, brush, offset)
 
 
@@ -469,7 +461,7 @@ func _draw_departing_page(canvas: Node2D) -> void:
 	var text := Chamber.Lettering.new()
 	text.canvas = canvas
 	text.enabled = false
-	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, true, -1, boson_phase)
+	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, true, -1, session.boson_phase)
 	_draw_note(text)
 	_draw_controls(text, brush)
 
@@ -477,7 +469,7 @@ func _draw_departing_page(canvas: Node2D) -> void:
 func _status() -> String:
 	if solved:
 		return "Solved"
-	if erasing:
+	if session.erasing:
 		return "Tap a drawn line to erase it"
 	if tag_picker:
 		return "Choose a terminal color" if draft.tag_stroke() < 0 else "Change this terminal’s color"
@@ -498,8 +490,8 @@ func _status() -> String:
 		if brush == P.W or (draft.board.get("directed", false) and P.matter(brush) and not P.neutrino(brush)):
 			return "The arrow points from start to end"
 		return "Choose an end or empty space" if draft.can_place() else "Choose where the stroke ends"
-	if not feedback.is_empty():
-		return feedback
+	if not session.feedback.is_empty():
+		return session.feedback
 	var tag: Array = draft.board.get("tag", [])
 	if not tag.is_empty() and draft.can_attach(tag[0]):
 		return "Tap the + next to the terminal to choose its color"
@@ -595,7 +587,7 @@ func _input(event: InputEvent) -> void:
 			KEY_R: _reset()
 			KEY_SPACE, KEY_ENTER: _submit()
 			KEY_ESCAPE:
-				erasing = false
+				session.erasing = false
 				_cancel()
 
 
@@ -706,8 +698,8 @@ func _press(screen_at: Vector2, id: int) -> void:
 		return
 	if Paper.ERASE.has_point(at):
 		_cancel()
-		erasing = not erasing
-		tag_shortcut = false
+		session.erasing = not session.erasing
+		session.tag_shortcut = false
 		return
 	var tag: Array = draft.board.get("tag", [])
 	var start := draft.nearest(at, SNAP)
@@ -728,17 +720,17 @@ func _press(screen_at: Vector2, id: int) -> void:
 	for i in draft.board.tools.size():
 		if Paper.tool_rect(i, draft.board.tools.size()).has_point(at):
 			brush = draft.board.tools[i]
-			erasing = false
-			tag_shortcut = not tag.is_empty() and brush in P.COLORED_QUARKS
-			if tag_shortcut:
+			session.erasing = false
+			session.tag_shortcut = not tag.is_empty() and brush in P.COLORED_QUARKS
+			if session.tag_shortcut:
 				_cancel()
 			elif selected_stroke >= 0 and draft.replace(selected_stroke, brush):
-				_clear_feedback()
+				session.clear_feedback()
 			queue_redraw()
 			return
-	if erasing:
-		if Paper.FIELD.has_point(at) and draft.remove(draft.editable_stroke_at(at, 22.0, boson_phase)):
-			_clear_feedback()
+	if session.erasing:
+		if Paper.FIELD.has_point(at) and draft.remove(draft.editable_stroke_at(at, 22.0, session.boson_phase)):
+			session.clear_feedback()
 		_cancel()
 		return
 	if taps_tag:
@@ -747,7 +739,7 @@ func _press(screen_at: Vector2, id: int) -> void:
 	if not Paper.FIELD.has_point(at):
 		_cancel()
 		return
-	if not tag_shortcut and (aiming or draft.can_attach(start)):
+	if not session.tag_shortcut and (aiming or draft.can_attach(start)):
 		selected_stroke = -1
 		finger = id
 		press_at = at
@@ -755,7 +747,7 @@ func _press(screen_at: Vector2, id: int) -> void:
 			source = start
 		_move(screen_at)
 	elif start.is_empty():
-		var hit := draft.editable_stroke_at(at, 20.0, boson_phase)
+		var hit := draft.editable_stroke_at(at, 20.0, session.boson_phase)
 		if hit >= 0 and hit == draft.tag_stroke():
 			_open_tag()
 		else:
@@ -770,12 +762,12 @@ func _stroke_action(at: Vector2) -> bool:
 	var reversible := draft.can_reverse(selected_stroke)
 	if Paper.stroke_action_rect(edit_at, 0, reversible).has_point(at):
 		if draft.remove(selected_stroke):
-			_clear_feedback()
+			session.clear_feedback()
 		_cancel()
 		return true
 	if reversible and Paper.stroke_action_rect(edit_at, 1, true).has_point(at):
 		if draft.replace(selected_stroke, draft.strokes[selected_stroke][2], true):
-			_clear_feedback()
+			session.clear_feedback()
 		queue_redraw()
 		return true
 	return false
@@ -783,7 +775,7 @@ func _stroke_action(at: Vector2) -> bool:
 
 func _open_tag() -> void:
 	_cancel()
-	if tag_shortcut:
+	if session.tag_shortcut:
 		_assign_tag(brush)
 	else:
 		tag_picker = true
@@ -799,10 +791,10 @@ func _assign_tag(kind: String) -> void:
 	if draft.set_tag(kind):
 		if placing:
 			chamber.place_line(draft, diagram_offset)
-		_clear_feedback()
-	if tag_shortcut:
+		session.clear_feedback()
+	if session.tag_shortcut:
 		brush = draft.board.brush
-	tag_shortcut = false
+	session.tag_shortcut = false
 	_cancel()
 
 
@@ -857,18 +849,18 @@ func _release(screen_at: Vector2, id: int) -> void:
 		var target := _target()
 		var move := draft.propose(source, target, brush, at)
 		if move.block == Diagram.Block.CROSSING:
-			_clear_feedback()
-			feedback = "Lines can only meet at a shared point."
+			session.clear_feedback()
+			session.feedback = "Lines can only meet at a shared point."
 			var edge := Diagram.Stroke.gesture(draft.nodes[source].at, move.target, brush, move.bend)
-			crossing_path = Notation.trace_path(edge[0], edge[1], brush, draft.board, Diagram.Path.bend(edge), boson_phase)
-			crossing_gluon = P.gluon(brush)
-			crossing_time = CROSSING_FLASH
+			session.crossing_path = Notation.trace_path(edge[0], edge[1], brush, draft.board, Diagram.Path.bend(edge), session.boson_phase)
+			session.crossing_gluon = P.gluon(brush)
+			session.crossing_time = CROSSING_FLASH
 		elif move.block == Diagram.Block.ON_INK:
-			_clear_feedback()
-			feedback = "Place the junction in empty space. Crossing lines don’t join."
+			session.clear_feedback()
+			session.feedback = "Place the junction in empty space. Crossing lines don’t join."
 		elif (not target.is_empty() or _free_target()) and draft.commit(move, Diagram.Stroke.backwards(brush)):
 			chamber.place_line(draft, diagram_offset)
-			_clear_feedback()
+			session.clear_feedback()
 	_cancel()
 
 
@@ -894,32 +886,7 @@ func _undo(redo := false) -> void:
 	_cancel()
 	var changed := draft.redo() if redo else draft.undo()
 	if changed:
-		_clear_feedback()
-
-
-func _clear_feedback() -> void:
-	flash = 0.0
-	crossing_time = 0.0
-	crossing_path.clear()
-	rejected = false
-	feedback = ""
-	pieces.clear()
-	unfinished.clear()
-	conflict = {}
-
-
-func _checkable() -> bool:
-	return draft.analysis.connected or not draft.strokes.is_empty()
-
-
-func _mismatch_note() -> String:
-	if not draft.board.has("species"):
-		var roles: Array = draft.analysis.mismatches.map(func(id: String) -> String: return draft.nodes[id].role)
-		if roles.all(func(role: String) -> bool: return role == Boards.PORT):
-			return "At a loose tip, keep the same kind of line."
-		if roles.all(func(role: String) -> bool: return role == Boards.JUNCTION):
-			return "A junction needs one wave and two matching solid lines."
-	return "Check the line type and direction at the marked points."
+		session.clear_feedback()
 
 
 func _submit() -> void:
@@ -929,7 +896,7 @@ func _submit() -> void:
 			_interlude_elapsed = 0.0
 			_step_interlude(0.0)
 		return
-	if finger != IDLE or not _checkable():
+	if finger != IDLE or not session.checkable():
 		return
 	if solved:
 		if replay != null:
@@ -938,33 +905,10 @@ func _submit() -> void:
 			_advance()
 		return
 	_cancel()
-	_clear_feedback()
-	flash = 1.0
-	if not draft.analysis.valid:
-		rejected = true
-		unfinished.assign(draft.analysis.incomplete)
-		if not draft.analysis.connected:
-			pieces = draft.analysis.components.duplicate()
-			feedback = "%d separate pieces. Make one connected diagram." % pieces.size()
-		elif not draft.analysis.mismatches.is_empty():
-			feedback = _mismatch_note()
-		elif not unfinished.is_empty():
-			feedback = "Finish the open connections at the marked points."
-		else:
-			conflict = draft.conflict_region()
-			if conflict.get("color_only", false):
-				feedback = "The marked points need different colors on the same line."
-			elif not conflict.is_empty():
-				feedback = "The marked points disagree on what can travel between them."
-			else:
-				feedback = "The pieces connect, but the lines don’t form a valid interaction."
+	var offset := diagram_offset
+	if not session.submit(show_notes):
 		return
-	chamber.dissolve_ink(_draw_acceptance_ink.bind(diagram_offset, _ink_frame))
-	solved = true
-	figure = FigureNote.new(draft.board.id) if show_notes else null
-	replay = Replay.new(draft, boson_phase)
-	comparison = draft.companion()
-	replay_elapsed = 0.0
+	chamber.dissolve_ink(_draw_acceptance_ink.bind(offset, _ink_frame))
 	if not playtesting:
 		completed[level] = true
 		solutions[level] = draft
@@ -972,19 +916,16 @@ func _submit() -> void:
 
 
 func _can_advance() -> bool:
-	return solved and replay == null and not playtesting and _next_required() < boards.size()
+	return session.reviewing and not playtesting and _next_required() < boards.size()
 
 
 func _can_edit_solution() -> bool:
-	return solved and replay == null and _caption_visible()
+	return session.reviewing
 
 
 func _edit_solution() -> void:
 	chamber.clear_diagram()
-	draft = draft.copy()
-	solved = false
-	figure = null
-	_clear_feedback()
+	session.retry()
 	_cancel()
 
 
@@ -993,23 +934,22 @@ func _solve_pause() -> float:
 
 
 func _playback_elapsed() -> float:
-	return maxf(0.0, replay_elapsed - _solve_pause())
+	return maxf(0.0, session.replay_elapsed - _solve_pause())
 
 
 func _polish() -> float:
-	return 1.0 if chamber.still else smoothstep(0.0, INK_POLISH, replay_elapsed)
+	return 1.0 if chamber.still else smoothstep(0.0, INK_POLISH, session.replay_elapsed)
 
 
 func _play_time() -> float:
-	return _solve_pause() + replay.play_time + (COMPARE_TIME if not comparison.is_empty() else 0.0)
+	return _solve_pause() + replay.play_time + (COMPARE_TIME if not session.comparison.is_empty() else 0.0)
 
 
 func _finish_replay() -> void:
 	if replay == null:
 		return
 	chamber.restore_diagram(draft)
-	replay = null
-	comparison.clear()
+	session.finish_replay()
 	queue_redraw()
 
 
@@ -1021,12 +961,9 @@ func _open_editor() -> void:
 		editor.configure(boards)
 		editor.closed.connect(_close_editor)
 		editor.test_requested.connect(_playtest)
-	if campaign.is_empty():
-		campaign = {"level": level, "draft": draft, "brush": brush, "erasing": erasing, "solved": solved,
-			"flash": flash, "replay": replay, "replay_elapsed": replay_elapsed,
-			"unfinished": unfinished.duplicate(), "comparison": comparison.duplicate(),
-			"feedback": feedback, "pieces": pieces.duplicate(), "tag_shortcut": tag_shortcut, "conflict": conflict,
-			"rejected": rejected, "figure": figure, "boson_phase": boson_phase}
+	session.clear_crossing()
+	if campaign == null:
+		campaign = session
 		editor.open_campaign_level(boards[level].id, level)
 	_cancel()
 	editor.show()
@@ -1037,30 +974,13 @@ func _playtest(index: int, board: Dictionary) -> void:
 	editor.hide()
 	Input.emulate_mouse_from_touch = false
 	playtesting = true
-	level = index
-	_start(board)
+	_start(board, null, index)
 
 
 func _close_editor() -> void:
 	editor.hide()
 	Input.emulate_mouse_from_touch = false
 	playtesting = false
-	level = campaign.level
-	draft = campaign.draft
-	brush = campaign.brush
-	erasing = campaign.erasing
-	solved = campaign.solved
-	flash = campaign.flash
-	replay = campaign.replay
-	replay_elapsed = campaign.replay_elapsed
-	comparison = campaign.comparison
-	unfinished.assign(campaign.unfinished)
-	feedback = campaign.feedback
-	pieces = campaign.pieces
-	tag_shortcut = campaign.tag_shortcut
-	conflict = campaign.conflict
-	rejected = campaign.rejected
-	figure = campaign.figure
-	boson_phase = campaign.boson_phase
-	campaign.clear()
+	session = campaign
+	campaign = null
 	_cancel()

@@ -189,7 +189,7 @@ func _diagram_impressions() -> void:
 		"the joint burst happens before the diagram moves")
 	game._process(game.SOLVE_PAUSE + 0.01)
 	await _expect_ink(game, edit_ink, [], "the slide does not stamp the controls again")
-	game.replay_elapsed = game._play_time() - 0.01
+	game.session.replay_elapsed = game._play_time() - 0.01
 	game._process(0.02)
 	await _expect_ink(game, points, outline, "full brightness after replay")
 	await _expect_ink(game, points, [], "next step after replay")
@@ -356,7 +356,7 @@ func _replay_fade() -> void:
 		and not game._caption_visible() and not game._replay_sketch.visible,
 		"the clean diagram lifts without the palette and before the caption appears")
 	# Sample just before the moving markers appear on the terminals.
-	game.replay_elapsed = game.SOLVE_PAUSE + game.replay.playback_at(Replay.LEAD * 0.95)
+	game.session.replay_elapsed = game.SOLVE_PAUSE + game.replay.playback_at(Replay.LEAD * 0.95)
 	game.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -366,7 +366,7 @@ func _replay_fade() -> void:
 		and absi(frame.get_pixelv(terminal).r8 - line) <= 1,
 		"the replay fades a line, its junction and its terminal to the same brightness")
 	var source_at: float = game.SOLVE_PAUSE + game.replay.playback_at(Replay.LEAD + 0.15)
-	game._process(source_at - game.replay_elapsed)
+	game._process(source_at - game.session.replay_elapsed)
 	await _expect_ink(game, edit_ink, [], "the LaTeX source does not stamp the controls a second time")
 	frame = view.get_texture().get_image()
 	_expect(_has_caption_pixels(frame, game) and not game.chamber.lettering._current.has("tile"),
@@ -377,7 +377,7 @@ func _replay_fade() -> void:
 		_expect(not _has_light_pixels(frame, region), "vaporized edit controls are hidden during the caption")
 	var check := Rect2i(Vector2i(game.to_global(Paper.CHECK.get_center())) - Vector2i(15, 15), Vector2i(30, 30))
 	_expect(_has_light_pixels(frame, check), "Check stays visible during the caption")
-	game.replay_elapsed = game._play_time() - 0.01
+	game.session.replay_elapsed = game._play_time() - 0.01
 	game.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw
