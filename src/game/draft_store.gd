@@ -23,15 +23,18 @@ func _init(boards: Array, path: String) -> void:
 	if path.is_empty():
 		return
 	# Keep damaged files intact. On restart prefer the latest working recovery.
+	var backups := [path + ".bak"]
 	while FileAccess.file_exists(destination):
 		var error := apply(FileAccess.get_file_as_string(destination))
 		if error.is_empty():
 			return
 		warning = "Unreadable draft preserved. Saving new edits separately."
 		destination += ".recovered"
-	var backup := path + ".bak"
-	if FileAccess.file_exists(backup) and apply(FileAccess.get_file_as_string(backup)).is_empty():
-		warning = "Loaded the last good backup. " + warning
+		backups.push_front(destination + ".bak")
+	for backup: String in backups:
+		if FileAccess.file_exists(backup) and apply(FileAccess.get_file_as_string(backup)).is_empty():
+			warning = "Loaded the last good backup. " + warning
+			return
 
 
 func level(id: String) -> Dictionary:

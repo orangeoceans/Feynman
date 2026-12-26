@@ -1076,6 +1076,10 @@ func _draft_recovery() -> void:
 	_expect(store.apply(Pack.encode([local, first], "", lineup)).is_empty() and store.save().is_empty(),
 		"explicit lineup replaces defaults")
 	var patch := Pack.encode([OldOpening.all()["o-loop"]])
+	var malformed: Dictionary = JSON.parse_string(patch)
+	malformed.order = null
+	_expect(not store.apply(JSON.stringify(malformed)).is_empty() and store.order == lineup,
+		"an invalid order cannot turn a legacy patch into a replacement")
 	for attempt in 2:
 		_expect(store.apply(patch).is_empty() and store.save().is_empty(), "merge legacy patch")
 		store = Store.new(boards, path)
@@ -1092,9 +1096,23 @@ func _draft_recovery() -> void:
 	_expect(store.apply(Pack.encode([local], "", [local.id])).is_empty() and store.save().is_empty()
 		and FileAccess.get_file_as_string(path) == "{" and Store.new(boards, path).order == [local.id],
 		"new edits persist separately and take precedence over the older backup")
-	store.destination = path + "/missing/fail.json"
-	_expect(not store.save().is_empty(), "a failed write reaches the editor")
-	for suffix in ["", ".bak", ".recovered"]:
+	_expect(store.save().is_empty(), "backup the working recovery")
+	file = FileAccess.open(path + ".recovered", FileAccess.WRITE)
+	file.store_string("{")
+	file.close()
+	var editor := preload("res://src/game/level_editor.gd").new()
+	root.add_child(editor)
+	editor.save_path = path
+	editor.configure(boards)
+	editor.open_level(0)
+	_expect(editor.order == [local.id] and editor.warning.visible and not editor.warning.text.is_empty(),
+		"prefer the newest recovery backup and retain a visible warning after opening a puzzle")
+	editor.save_path = path + "/missing/fail.json"
+	editor._insert_level(1)
+	_expect(not editor.save_error.is_empty() and editor.message.text == editor.save_error,
+		"a failed write reaches the editor without a success message")
+	editor.free()
+	for suffix in ["", ".bak", ".recovered", ".recovered.bak"]:
 		DirAccess.remove_absolute(path + suffix)
 
 

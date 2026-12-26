@@ -115,7 +115,7 @@ static func decode(raw: String, originals: Array) -> Dictionary:
 
 static func _migrate_retired(pack: Dictionary, index: Dictionary) -> void:
 	var order: Variant = pack.get("order")
-	if order != null and (not order is Array or order.size() > MAX_LEVELS):
+	if pack.has("order") and (not order is Array or order.size() > MAX_LEVELS):
 		return
 	if pack.levels.size() > MAX_LEVELS:
 		return
