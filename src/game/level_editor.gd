@@ -1,6 +1,7 @@
 extends PanelContainer
 ## Drafts are keyed by stable campaign ID. Only Playtest hands a board to the game.
 
+const Store := preload("res://src/game/draft_store.gd")
 const Pack := preload("res://src/game/level_pack.gd")
 const Canvas := preload("res://src/game/editor_canvas.gd")
 const Paper := preload("res://src/game/paper.gd")
@@ -16,12 +17,18 @@ const CONNECT := 2
 signal closed
 signal test_requested(index: int, board: Dictionary)
 
-var originals: Array
-var defaults := {}
-var order: Array = []
-var edits := {}
-var history: Array[Dictionary] = []
-var save_path := PATH
+var drafts: Store
+var order: Array:
+	get: return drafts.order
+var edits: Dictionary:
+	get: return drafts.edits
+var save_path := PATH:
+	set(value):
+		save_path = value
+		if drafts != null:
+			drafts.destination = value
+var warning := Label.new()
+var save_error := ""
 var index := -1
 var board: Dictionary
 var selected := ""
@@ -124,6 +131,9 @@ func _ready() -> void:
 	message.add_theme_color_override("font_color", Paper.GRAPHITE)
 	message.custom_minimum_size.y = 22
 	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	warning.add_theme_font_size_override("font_size", 16)
+	warning.hide()
+	root.add_child(warning)
 	root.add_child(message)
 
 
@@ -158,29 +168,18 @@ func _set_mode(value: int) -> void:
 
 
 func configure(levels: Array) -> void:
-	originals = levels
-	for level: Dictionary in originals:
-		defaults[level.id] = level
-	order = defaults.keys()
-	if not save_path.is_empty() and FileAccess.file_exists(save_path):
-		var result := Pack.decode(FileAccess.get_file_as_string(save_path), originals)
-		if result.has("levels"):
-			_install(result)
-		else:
-			message.text = "Saved draft could not be read. " + result.error
+	drafts = Store.new(levels, save_path)
+	warning.text = drafts.warning
+	warning.visible = not warning.text.is_empty()
 	_rebuild_picker()
 
 
 func _rebuild_picker() -> void:
 	picker.clear()
 	for i in order.size():
-		var level := _level(order[i])
-		var label: String = level.id.substr(2).replace("-", " ").capitalize() if defaults.has(level.id) else "New level"
+		var level := drafts.level(order[i])
+		var label: String = level.id.substr(2).replace("-", " ").capitalize() if drafts.defaults.has(level.id) else "New level"
 		picker.add_item("%02d  ·  %s / %s" % [i + 1, CHAPTERS[level.chapter], label])
-
-
-func _level(id: String) -> Dictionary:
-	return edits.get(id, defaults.get(id, {}))
 
 
 func open_campaign_level(id: String, fallback: int) -> void:
@@ -192,11 +191,13 @@ func open_level(value: int) -> void:
 	_release()
 	index = value
 	picker.select(index)
-	board = _level(order[index]).duplicate(true)
+	board = drafts.level(order[index]).duplicate(true)
 	tool_kind = particle_kinds.find(board.brush)
 	mode = ADD if board.nodes.is_empty() else SELECT
 	_select("", -1)
-	message.text = "Draft saved on this device." if edits.has(board.id) else "Original level"
+	message.text = "Local draft" if edits.has(board.id) else "Original level"
+	if not save_error.is_empty():
+		message.text = save_error
 	if exchange.visible:
 		_write_current_json()
 
@@ -205,18 +206,9 @@ func _insert_level(offset: int) -> void:
 	if order.size() >= Pack.MAX_LEVELS:
 		return
 	_release()
-	_remember()
-	var at := index + offset
-	var new_level := board.duplicate(true)
-	var id := "draft-" + Crypto.new().generate_random_bytes(8).hex_encode()
-	new_level.merge({"id": id, "nodes": {}, "fixed": [], "guide": []}, true)
-	new_level.erase("tag")
-	new_level.erase("place_hint")
-	new_level.erase("bends")
-	edits[id] = new_level
-	order.insert(at, id)
+	drafts.insert(index, offset, board)
 	_rebuild_picker()
-	open_level(at)
+	open_level(index + offset)
 	_save()
 
 
@@ -224,14 +216,11 @@ func _delete_level() -> void:
 	if order.size() <= 1:
 		return
 	_release()
-	_remember()
 	var removed := index
-	edits.erase(board.id)
-	order.remove_at(index)
+	drafts.remove(index)
 	_rebuild_picker()
 	open_level(mini(removed, order.size() - 1))
-	_save()
-	message.text = "Level %d deleted from your draft. Undo to restore it." % (removed + 1)
+	_save("Level %d deleted from your draft. Undo to restore it." % (removed + 1))
 
 
 func _row(parent: Node) -> HBoxContainer:
@@ -338,11 +327,11 @@ func _refresh() -> void:
 	erase.text = "Remove stroke" if edge >= 0 else "Remove point"
 	for value: int in mode_buttons:
 		mode_buttons[value].set_pressed_no_signal(value == mode)
-	undo.disabled = history.is_empty()
+	undo.disabled = drafts.history.is_empty()
 	level_menu.set_item_disabled(0, order.size() >= Pack.MAX_LEVELS)
 	level_menu.set_item_disabled(1, order.size() >= Pack.MAX_LEVELS)
 	level_menu.set_item_disabled(2, order.size() <= 1)
-	level_menu.set_item_disabled(3, not defaults.has(board.id) or not edits.has(board.id))
+	level_menu.set_item_disabled(3, not drafts.defaults.has(board.id) or not edits.has(board.id))
 	if mode == ADD:
 		info.text = "Tap an empty spot to place a %s." % Pack.ROLES[add_role]
 	elif mode == CONNECT:
@@ -574,60 +563,35 @@ func _erase() -> void:
 	_record(before)
 
 
-func _remember() -> void:
-	history.append({"order": order.duplicate(), "edits": edits.duplicate(), "index": index})
-	if history.size() > 48:
-		history.pop_front()
-
-
-func _store(after: Dictionary) -> void:
-	if after == defaults.get(after.id, {}):
-		edits.erase(after.id)
-	else:
-		edits[after.id] = after.duplicate(true)
-
-
 func _record(before: Dictionary) -> void:
 	if before != board:
-		_remember()
-		_store(board)
+		drafts.remember(index)
+		drafts.store(board)
 		_save()
 	_refresh()
 
 
 func _undo() -> void:
 	_release()
-	if history.is_empty():
+	if drafts.history.is_empty():
 		return
-	var previous: Dictionary = history.pop_back()
-	order = previous.order
-	edits = previous.edits
+	var previous := drafts.undo()
 	_rebuild_picker()
-	open_level(previous.index)
-	_save()
-	message.text = "Edit undone."
+	open_level(previous)
+	_save("Edit undone.")
 
 
 func _restore() -> void:
 	var before := board
-	board = defaults[board.id].duplicate(true)
+	board = drafts.defaults[board.id].duplicate(true)
 	selected = ""
 	edge = -1
 	_record(before)
 
 
-func _save() -> void:
-	message.text = "Draft saved on this device."
-	if save_path.is_empty():
-		return
-	var file := FileAccess.open(save_path, FileAccess.WRITE)
-	if file == null:
-		message.text = "Could not save locally. Copy your edits from Level JSON."
-	else:
-		file.store_string(Pack.encode(edits.values(), "", order if order != defaults.keys() else null))
-		file.close()
-		if OS.has_feature("web"):
-			JavaScriptBridge.force_fs_sync()
+func _save(success := "Draft saved on this device.") -> void:
+	save_error = drafts.save()
+	message.text = success if save_error.is_empty() else save_error
 
 
 func _build_exchange() -> void:
@@ -659,7 +623,7 @@ func _open_exchange() -> void:
 
 
 func _write_current_json() -> void:
-	if defaults.has(board.id):
+	if drafts.defaults.has(board.id):
 		_write_json([board])
 	else:
 		_write_json(edits.values(), order)
@@ -697,33 +661,18 @@ func _receive_paste(args: Array) -> void:
 
 
 func _apply_json() -> void:
-	var result := Pack.decode(json.text, originals)
-	if result.has("error"):
-		message.text = result.error
+	var error := drafts.apply(json.text, index)
+	if not error.is_empty():
+		message.text = error
 		return
-	if not result.has("order") and result.levels.keys().any(func(id: String): return id not in order):
-		message.text = "That level was deleted. Import a full lineup or undo the deletion first."
-		return
-	_remember()
-	var id: String = board.id
-	_install(result)
 	_rebuild_picker()
-	open_campaign_level(id, index)
-	_save()
-	message.text = "Applied %d level(s) to your local drafts." % result.levels.size()
-
-
-func _install(result: Dictionary) -> void:
-	if result.has("order"):
-		order = result.order
-		edits = {}
-	for after: Dictionary in result.levels.values():
-		_store(after)
+	open_campaign_level(board.id, index)
+	_save("Imported levels saved on this device.")
 
 
 func _play() -> void:
 	_release()
-	var result := Pack.decode(Pack.encode([board], "", [board.id]), originals)
+	var result := Pack.decode(Pack.encode([board], "", [board.id]), drafts.originals)
 	if result.has("error"):
 		message.text = result.error
 		return

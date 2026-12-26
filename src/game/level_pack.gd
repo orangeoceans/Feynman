@@ -59,6 +59,7 @@ static func decode(raw: String, originals: Array) -> Dictionary:
 	var index := {}
 	for base: Dictionary in originals:
 		index[base.id] = base.chapter
+	var replace: bool = pack.has("order")
 	_migrate_retired(pack, index)
 	var order: Variant = pack.get("order")
 	if pack.has("order") and (not order is Array or order.is_empty() or order.size() > MAX_LEVELS):
@@ -98,7 +99,7 @@ static func decode(raw: String, originals: Array) -> Dictionary:
 	for id in levels:
 		if not seen.has(id):
 			return {"error": "A level record is missing from the level order."}
-	return {"levels": levels, "order": order}
+	return {"levels": levels, "order": order, "replace": replace, "migrated": pack.get("migrated", [])}
 
 
 static func _migrate_retired(pack: Dictionary, index: Dictionary) -> void:
@@ -133,6 +134,7 @@ static func _migrate_retired(pack: Dictionary, index: Dictionary) -> void:
 			board.id = "draft-" + id.sha256_text().left(16)
 			replacements[id] = board.id
 	if order == null and not replacements.is_empty():
+		pack.migrated = replacements.values()
 		order = index.keys()
 		var draft_chapters := {}
 		for id: String in replacements:

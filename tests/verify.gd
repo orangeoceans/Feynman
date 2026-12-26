@@ -66,6 +66,7 @@ func _run() -> void:
 	_debug_controls()
 	_level_picker()
 	_puzzle_book()
+	_draft_recovery()
 	_level_editor()
 	await _playthrough()
 	print("%d/%d checks passed" % [checks - failures, checks])
@@ -1031,6 +1032,41 @@ func _same_level_record(expected: Dictionary, actual: Dictionary) -> bool:
 	return restored == expected
 
 
+func _draft_recovery() -> void:
+	const Store := preload("res://src/game/draft_store.gd")
+	var boards := Chapters.all()
+	var path := ProjectSettings.globalize_path("user://review-%s.json" % Time.get_ticks_usec())
+	var local := boards[0].duplicate(true)
+	local.id = "draft-1234567890abcdef"
+	var first := boards[0].duplicate(true)
+	first.nodes.lp.at.x += 5
+	var lineup := [first.id, local.id, boards[13].id]
+	var store := Store.new(boards, path)
+	_expect(store.apply(Pack.encode([local, first], "", lineup)).is_empty() and store.save().is_empty(),
+		"explicit lineup replaces defaults")
+	var patch := Pack.encode([OldOpening.all()["o-loop"]])
+	for attempt in 2:
+		_expect(store.apply(patch).is_empty() and store.save().is_empty(), "merge legacy patch")
+		store = Store.new(boards, path)
+		_expect(store.order.size() == 4 and store.order.slice(0, 2) == lineup.slice(0, 2)
+			and store.order.back() == lineup.back() and store.level(first.id) == first
+			and store.level(store.order[2]).chapter == 0, "preserve edits, deletions and chapter boundary after reload")
+	_expect(store.apply(Pack.encode([local], "", [local.id])).is_empty() and store.save().is_empty()
+		and Store.new(boards, path).order == [local.id], "explicit order still replaces a patched lineup")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{")
+	file.close()
+	store = Store.new(boards, path)
+	_expect(not store.warning.is_empty() and store.order.size() == 4, "unreadable primary opens the previous backup")
+	_expect(store.apply(Pack.encode([local], "", [local.id])).is_empty() and store.save().is_empty()
+		and FileAccess.get_file_as_string(path) == "{" and Store.new(boards, path).order == [local.id],
+		"new edits persist separately and take precedence over the older backup")
+	store.destination = path + "/missing/fail.json"
+	_expect(not store.save().is_empty(), "a failed write reaches the editor")
+	for suffix in ["", ".bak", ".recovered"]:
+		DirAccess.remove_absolute(path + suffix)
+
+
 func _level_editor() -> void:
 	var boards := Chapters.all()
 	var encoded := Pack.encode(boards)
@@ -1179,7 +1215,8 @@ func _level_editor() -> void:
 	_expect(not game.playtesting and game.boards.size() == boards.size() and game.draft == player_draft
 		and game.draft.strokes.size() == 1,
 		"close editor resumes the exact campaign draft")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(editor.save_path))
+	for suffix in ["", ".bak"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(editor.save_path + suffix))
 	game.free()
 
 
