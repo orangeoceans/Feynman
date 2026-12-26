@@ -1,5 +1,6 @@
 extends Node2D
 
+const LiveInk := preload("res://src/game/live_ink.gd")
 const Session := preload("res://src/game/play_session.gd")
 const Workbench := preload("res://src/spatial/workbench.gd")
 const Chapters := preload("res://src/game/chapters.gd")
@@ -31,6 +32,7 @@ const POEM_FADE := 0.32
 
 enum Interlude { DISSOLVE, READ, LEAVE }
 
+var _live := LiveInk.new()
 var session := Session.new()
 var level: int:
 	get: return session.level
@@ -96,6 +98,7 @@ var finger := IDLE
 var source := ""
 var pointer := Vector2.ZERO
 var hover := ""
+var _hover_button := -1
 var press_at := Vector2.ZERO
 var aiming := false
 var tag_picker := false
@@ -110,6 +113,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	add_child(_live)
 	debug_tools = debug_tools or "--debug" in _options or "debug=1" in _options
 	show_hints = show_hints or "--hints" in _options or "hints=1" in _options
 	show_notes = not show_hints and "captions=0" not in _options and "--no-captions" not in _options
@@ -293,7 +297,10 @@ func _process(dt: float) -> void:
 	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
 			or draft.edges.any(func(edge: Array) -> bool: return Notation.scrolls(edge[2]))):
 		session.boson_phase = fposmod(session.boson_phase + dt * Notation.BOSON_SCROLL_RATE, 1.0)
-		queue_redraw()
+		if _live.visible:
+			_live.animate(session.boson_phase)
+		if not _live.visible or not source.is_empty():
+			queue_redraw()
 	if session.flash > 0.0:
 		session.flash = maxf(0.0, session.flash - dt * (1.7 if solved else 1.25))
 		queue_redraw()
@@ -343,6 +350,8 @@ func _present_ink(board: Diagram, polish: float, opacity: float) -> void:
 func _draw() -> void:
 	var playing := not _spatial() and is_instance_valid(draft) and not (is_instance_valid(editor) and editor.visible)
 	var reading := puzzle_book != null and puzzle_book.visible
+	_live.visible = playing and not reading and replay == null and _next_level < 0 \
+		and not Paper.ink_plan(draft, solved).crossing
 	_replay_group.visible = playing and (_book_ink > 0.0 if reading else replay != null)
 	if not playing:
 		return
@@ -365,9 +374,16 @@ func _draw() -> void:
 	if replay == null:
 		_replay_board = null
 		draw_set_transform(diagram_offset)
-		Paper.diagram(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
+		set_meta(Paper.Sketch.FRAME_KEY, _ink_frame)
+		if _live.visible:
+			_live.position = diagram_offset
+			_live.present(draft, solved, _ink_frame, session.boson_phase)
+		else:
+			# Authored crossings require interleaved drawing order.
+			Paper.draw_edges(self, draft, solved, not solved, session.boson_phase)
+		Paper.overlay(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
-			solved, selected_stroke, session.boson_phase, _ink_frame)
+			solved, selected_stroke, session.boson_phase, not solved)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:
@@ -817,9 +833,13 @@ func _next_required() -> int:
 
 func _move(at: Vector2) -> void:
 	pointer = at - diagram_offset
-	var nearest := draft.nearest(pointer, SNAP)
-	hover = nearest if not solved and draft.can_attach(nearest) else ""
-	queue_redraw()
+	var nearest := "" if solved else draft.nearest(pointer, SNAP)
+	var next := nearest if draft.can_attach(nearest) else ""
+	var button := Paper.hover_button(at)
+	if not source.is_empty() or next != hover or button != _hover_button:
+		hover = next
+		_hover_button = button
+		queue_redraw()
 
 
 func _target() -> String:

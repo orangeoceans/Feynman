@@ -463,10 +463,14 @@ func _sketch_frames() -> void:
 	game._open(2)
 	game.draft.add("j", "p", B.WAVE)
 	var first := await _ink_pixels(view)
+	var redraws := []
+	for layer in game._live._frames:
+		layer.draw.connect(func(): redraws.append(true))
 	game._animate_ink(game.INK_FRAME_TIME)
 	var second := await _ink_pixels(view)
 	game._animate_ink(game.INK_FRAME_TIME)
 	var repeated := await _ink_pixels(view)
+	_expect(redraws.is_empty(), "alternating sketch frames reuses both sets of canvas commands")
 	_expect(first[0] != second[0] and first[1] == second[1] and first == repeated,
 		"the diagram alternates between two repeatable frames while the rest of the board stays steady")
 
@@ -482,6 +486,16 @@ func _sketch_frames() -> void:
 	game._animate_ink(game.INK_FRAME_TIME)
 	var next := await _ink_pixels(view)
 	_expect(clean == next, "the solved diagram stays steady")
+
+	game._open(game.boards.find_custom(func(b): return b.id == "s-quark-loops"))
+	var initial := await _ink_pixels(view)
+	redraws.clear()
+	game._live.animate(0.45)
+	var moving := await _ink_pixels(view)
+	game._live.animate(0.0)
+	var restored := await _ink_pixels(view)
+	_expect(initial[0] != moving[0] and initial == restored and redraws.is_empty(),
+		"gluon stripes scroll independently of the retained diagram and return to their starting phase")
 	view.queue_free()
 
 

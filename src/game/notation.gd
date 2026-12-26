@@ -11,6 +11,7 @@ const QUARK_RADIUS := 19.0
 const STROKE_WIDTH := 5.0
 const BADGE_RADIUS_SCALE := 3.6
 const WAVE_STEPS := 28
+const DISK_STEPS := 32
 const EM_INK := Color("#ffd45c")
 const WEAK_INK := Color("#a783c6")
 const BOSON_SCROLL_RATE := 0.26
@@ -246,11 +247,16 @@ static func direction_marks(path: PackedVector2Array, kind: String, ink: Color,
 static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: String, ink: Color,
 		width := STROKE_WIDTH, amplitude := 8.0, phase := 0.0, packets: Array[Vector2] = [],
 		sketch := false) -> void:
+	paint_gluon(canvas, gluon_geometry(path, kind, ink, width, amplitude), phase, packets, sketch)
+
+
+static func gluon_geometry(path: PackedVector2Array, kind: String, ink: Color, width: float,
+		amplitude: float) -> Dictionary:
 	var lengths := _lengths(path)
 	var length := lengths[-1]
 	# Fractional junction coordinates can leave a subpixel preview at drag start.
 	if length < 1.0:
-		return
+		return {}
 	var reach := minf(amplitude * 1.55, length * 0.23)
 	var weight := minf(width, reach * 0.68)
 	var inset := minf(length * 0.30, minf(27.0, maxf(reach * 1.45, length * 0.13)))
@@ -258,21 +264,41 @@ static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: Strin
 	var pitch := span / maxi(1, roundi(span / (reach * 1.3)))
 	var colored := kind in P.COLOR_CURLS
 	var badges := _gluon_marks(path, lengths, kind, ink, width)
-	var midpoint := length * 0.5
-	var center := _point_at(path, lengths, midpoint)
-	var clearance: float = absf(badges[0].distance - midpoint) + badges[0].radius + weight
-	var disks := badges.map(func(badge: Dictionary) -> PackedVector2Array:
-		return _disk(badge.center, badge.radius + weight * 0.5))
+	var radius: float = badges[0].radius + weight * 0.5
+	var disks := badges.map(func(badge: Dictionary) -> PackedVector2Array: return _disk(badge.center, radius))
+	var slash := _slash(reach, weight)
+	# The widest part of a slash is the flat seam. Only clip near a disk's edge.
+	var margin := slash[0].length()
+	return {"path": path, "lengths": lengths, "length": length, "ink": ink, "weight": weight,
+		"inset": inset, "reach": reach, "pitch": pitch, "colored": colored, "badges": badges,
+		"disks": disks, "slash": slash, "outer": radius + margin,
+		"inner": maxf(0.0, radius * cos(PI / DISK_STEPS) - margin)}
+
+
+static func paint_gluon(canvas: CanvasItem, shape: Dictionary, phase: float,
+		packets: Array[Vector2], sketch: bool, static_only := false) -> void:
+	if shape.is_empty():
+		return
+	var path: PackedVector2Array = shape.path
+	var lengths: PackedFloat32Array = shape.lengths
+	var length: float = shape.length
+	var reach: float = shape.reach
+	var weight: float = shape.weight
+	var pitch: float = shape.pitch
+	var inset: float = shape.inset
+	var ink: Color = shape.ink
+	var badges: Array = shape.badges
+	var colored: bool = shape.colored
 	var probe := minf(reach * 0.4, inset)
 	var coverage: Array[Vector2] = [Vector2(0.0, length)]
 	if not packets.is_empty():
 		coverage = packets
 	for packet: Vector2 in coverage:
 		_gluon_stub(canvas, path, lengths, Vector2(maxf(0.0, packet.x), minf(inset, packet.y)),
-			ink, weight, disks, sketch)
+			ink, weight, shape, sketch)
 		_gluon_stub(canvas, path, lengths, Vector2(maxf(length - inset, packet.x), minf(length, packet.y)),
-			ink, weight, disks, sketch)
-	for side in 2:
+			ink, weight, shape, sketch)
+	for side in (0 if static_only else 2):
 		# Each half follows its color flow. Extend the pattern into a short fade at each end.
 		var shift := fposmod(phase if side == 0 else -phase, 1.0) * pitch if colored else 0.0
 		var start := inset + shift
@@ -286,11 +312,14 @@ static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: Strin
 				var at := _point_at(path, lengths, distance)
 				var half := minf(probe, minf(distance, length - distance))
 				var axis := _tangent(path, lengths, distance, half)
-				var clips := disks if at.distance_to(center) < clearance + reach * 1.3 else []
-				_gluon_stripe(canvas, at, axis, -1.0 if side == 0 else 1.0, reach, weight, tint, clips, sketch)
+				_gluon_stripe(canvas, at, -axis if side == 0 else axis, tint, shape, sketch)
 			distance += pitch
 	for i in badges.size():
-		var badge := badges[i]
+		var badge: Dictionary = badges[i]
+		if packets.is_empty():
+			_draw_mark(canvas, badge, sketch)
+			continue
+		badge = badge.duplicate()
 		var tint: Color = badge.ink
 		tint.a *= _packet_alpha(packets, i, badge.distance, reach * 0.6)
 		if tint.a > 0.0:
@@ -316,18 +345,29 @@ static func _gluon_marks(path: PackedVector2Array, lengths: PackedFloat32Array,
 	return badges
 
 
-static func _gluon_stripe(canvas: CanvasItem, at: Vector2, axis: Vector2, side: float,
-		reach: float, width: float, ink: Color, clips: Array, sketch: bool) -> void:
+static func _slash(reach: float, width: float) -> PackedVector2Array:
+	var slope := Vector2(0.76, -1.0)
+	var edge := slope.normalized().orthogonal() * (width * 0.5)
+	var seam := Vector2.RIGHT * (width * 0.5 * slope.length())
+	var polygon := PackedVector2Array([seam, -seam])
+	for i in 9:
+		polygon.append(slope * reach + edge.rotated(PI * i / 8.0))
+	return polygon
+
+
+static func _gluon_stripe(canvas: CanvasItem, at: Vector2, axis: Vector2, ink: Color,
+		shape: Dictionary, sketch: bool) -> void:
 	if axis.is_zero_approx():
 		return
-	var slope := (axis * 0.76 + axis.orthogonal()) * side
-	var edge := slope.normalized().orthogonal() * (width * 0.5)
-	# The flat end runs along the track, so the two colors share a boundary.
-	var seam := -axis * side * (width * 0.5 * slope.length())
-	var tip := at + slope * reach
-	var stripe := PackedVector2Array([at - seam, at + seam])
-	for i in 9:
-		stripe.append(tip + edge.rotated(PI * i / 8.0))
+	var tip: Vector2 = at + (axis * 0.76 + axis.orthogonal()) * shape.reach
+	var clips := []
+	for i in shape.badges.size():
+		var center: Vector2 = shape.badges[i].center
+		if maxf(at.distance_to(center), tip.distance_to(center)) < shape.inner:
+			return
+		if Geometry2D.get_closest_point_to_segment(center, at, tip).distance_to(center) < shape.outer:
+			clips.append(shape.disks[i])
+	var stripe: PackedVector2Array = Transform2D(axis, -axis.orthogonal(), at) * shape.slash
 	var pieces: Array[PackedVector2Array] = [stripe]
 	for disk: PackedVector2Array in clips:
 		var outside: Array[PackedVector2Array] = []
@@ -338,7 +378,7 @@ static func _gluon_stripe(canvas: CanvasItem, at: Vector2, axis: Vector2, side: 
 		# A stripe grazing a badge can leave a zero-area fragment.
 		if clips.is_empty() or not Geometry2D.triangulate_polygon(piece).is_empty():
 			if sketch:
-				Sketch.stripe(canvas, piece, at, tip, width, ink)
+				Sketch.stripe(canvas, piece, at, tip, shape.weight, ink)
 			else:
 				canvas.draw_colored_polygon(piece, ink)
 
@@ -352,13 +392,17 @@ static func _packet_alpha(packets: Array[Vector2], side: int, distance: float, f
 
 
 static func _gluon_stub(canvas: CanvasItem, path: PackedVector2Array, lengths: PackedFloat32Array,
-		span: Vector2, ink: Color, width: float, clips: Array, sketch: bool) -> void:
+		span: Vector2, ink: Color, width: float, shape: Dictionary, sketch: bool) -> void:
 	if span.y <= span.x:
 		return
 	var stub := PackedVector2Array([_point_at(path, lengths, span.x)])
 	for i in range(lengths.bsearch(span.x, false), lengths.bsearch(span.y)):
 		stub.append(path[i])
 	stub.append(_point_at(path, lengths, span.y))
+	var clips := []
+	for i in shape.badges.size():
+		if Path.distance_squared(shape.badges[i].center, stub) < shape.outer * shape.outer:
+			clips.append(shape.disks[i])
 	draw_ink_path(canvas, stub, ink, width, clips, Sketch.Brush.PEN if sketch else -1)
 
 
@@ -388,8 +432,8 @@ static func _tangent(path: PackedVector2Array, lengths: PackedFloat32Array, dist
 
 static func _disk(center: Vector2, radius: float, angle := 0.0) -> PackedVector2Array:
 	var disk := PackedVector2Array()
-	for i in 32:
-		disk.append(center + Vector2.from_angle(angle + TAU * i / 32) * radius)
+	for i in DISK_STEPS:
+		disk.append(center + Vector2.from_angle(angle + TAU * i / DISK_STEPS) * radius)
 	return disk
 
 

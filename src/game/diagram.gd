@@ -21,6 +21,7 @@ class Proposal:
 
 const POINT_CLEARANCE := 2.5
 var revision := 0
+var ink_plans := {}
 var _pending: Proposal
 var _patterns: Dictionary
 var board: Dictionary
@@ -43,6 +44,7 @@ func _init(data: Dictionary) -> void:
 
 func _refresh() -> void:
 	revision += 1
+	ink_plans.clear()
 	_pending = null
 	edges = board.fixed + strokes
 	analysis = (ChapterRules.inspect(board, nodes, edges, _patterns) if board.has("species")

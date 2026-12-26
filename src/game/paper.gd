@@ -59,6 +59,14 @@ static func navigation(text: Lettering, book_visible: bool, debug_level := 0, to
 		Icons.paint(canvas, BOOK.get_center(), Icons.Glyph.BOOK, _action_ink(canvas, BOOK, true), 41.0)
 
 
+static func hover_button(at: Vector2) -> int:
+	const BUTTONS := [RESET, UNDO, REDO, BOOK, RETRY]
+	for i in BUTTONS.size():
+		if BUTTONS[i].has_point(at):
+			return i
+	return -1
+
+
 static func _action_ink(canvas: Node2D, rect: Rect2, enabled: bool) -> Color:
 	if enabled and rect.has_point(canvas.get_local_mouse_position()):
 		canvas.draw_circle(rect.get_center(), 25, Color(INK, 0.12), true, -1, true)
@@ -186,6 +194,49 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 	var sketch := sketch_ink and not settled
 	if sketch:
 		canvas.set_meta(Sketch.FRAME_KEY, sketch_frame)
+	draw_edges(canvas, draft, settled, sketch, boson_phase)
+	overlay(canvas, draft, brush, source, pointer, snap, hover, free_target, settled, selected, boson_phase, sketch)
+
+
+# Build once per revision and reveal state. Keep individual authored edges for picking.
+static func ink_plan(draft: Diagram, settled: bool) -> Dictionary:
+	if draft.ink_plans.has(settled):
+		return draft.ink_plans[settled]
+	var kinds: Array = range(draft.edges.size()).map(func(i: int) -> String: return draft.stroke_kind(i, settled))
+	var neutrino_flow: Variant = draft.analysis.get("reversed_neutrinos") if draft.analysis.valid else null
+	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds,
+		draft.board, INK, Notation.STROKE_WIDTH, neutrino_flow)
+	var earlier: Array[PackedVector2Array] = []
+	var lines := []
+	var animated := []
+	var crossing := false
+	for i in draft.edges.size():
+		var path := draft.centerlines[i]
+		var kind: String = kinds[i]
+		if kind == Board.TRIANGLE and not draft.board.get("directed", false) and path.size() == 2:
+			path = _muon_span(draft, i)
+		if path.is_empty():
+			continue
+		var gaps := _crossings(path, earlier)
+		crossing = crossing or not gaps.is_empty()
+		earlier.append(path)
+		if P.gluon(kind) and not arrows.gluons.has(i):
+			continue
+		var line := {"path": path, "kind": kind, "gaps": gaps, "clips": arrows.clips.get(i, []),
+			"bend": Path.bend(draft.edges[i]), "joins": draft.bundle_joins(i, settled)}
+		if P.gluon(kind):
+			var run: Dictionary = arrows.gluons[i]
+			line.gluon = Notation.gluon_geometry(run.path, run.kind, INK, Notation.STROKE_WIDTH, 8.0)
+		if Notation.scrolls(kind):
+			animated.append(line)
+		lines.append(line)
+	var plan := {"lines": lines, "animated": animated, "marks": arrows.marks, "crossing": crossing}
+	draft.ink_plans[settled] = plan
+	return plan
+
+
+static func draw_edges(canvas: Node2D, draft: Diagram, settled: bool, sketch: bool,
+		boson_phase: float, split := false) -> void:
 	var guide: Array = draft.board.guide
 	if not guide.is_empty() and draft.strokes.is_empty():
 		var a: Vector2 = draft.nodes[guide[0]].at
@@ -199,34 +250,29 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 	if not tag.is_empty() and draft.can_attach(tag[0]):
 		Notation.stroke(canvas, draft.nodes[tag[0]].at, draft.nodes[tag[1]].at,
 			P.QUARK, MUTED, draft.board, Notation.STROKE_WIDTH, 8.0, 0.0, 0.0, PackedVector2Array(), null, sketch)
-	var kinds: Array = range(draft.edges.size()).map(func(i: int) -> String: return draft.stroke_kind(i, settled))
-	var neutrino_flow: Variant = draft.analysis.get("reversed_neutrinos") if draft.analysis.valid else null
-	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds,
-		draft.board, INK, Notation.STROKE_WIDTH, neutrino_flow)
-	var earlier: Array[PackedVector2Array] = []
-	for i in draft.edges.size():
-		var edge: Array = draft.edges[i]
-		var path := draft.centerlines[i]
-		var kind: String = kinds[i]
-		if kind == Board.TRIANGLE and not draft.board.get("directed", false) and path.size() == 2:
-			path = _muon_span(draft, i)
-		if not path.is_empty():
-			_clear_crossings(canvas, path, earlier)
-		if selected >= 0 and i == draft.board.fixed.size() + selected:
-			var width := 34.0 if P.gluon(kind) else 27.0
-			canvas.draw_polyline(draft.centerlines[i], Color(ACCENT, 0.21), width, true)
-		if path.is_empty():
-			continue
-		if P.gluon(kind):
-			if arrows.gluons.has(i):
-				var run: Dictionary = arrows.gluons[i]
-				Notation.draw_gluon(canvas, run.path, run.kind, INK, Notation.STROKE_WIDTH, 8.0, boson_phase, [], sketch)
-		else:
-			var joins := draft.bundle_joins(i, settled) if path == draft.centerlines[i] else PackedVector2Array()
-			Notation.stroke(canvas, path[0], path[-1], kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0,
-				Path.bend(edge), boson_phase, joins, arrows.clips.get(i, []), sketch)
-		earlier.append(path)
-	Notation.draw_marks(canvas, arrows.marks, sketch)
+	var plan := ink_plan(draft, settled)
+	for line: Dictionary in plan.lines:
+		for point: Vector2 in line.gaps:
+			canvas.draw_circle(point, 18, PAPER, true, -1, true)
+		if line.has("gluon"):
+			Notation.paint_gluon(canvas, line.gluon, boson_phase, [], sketch, split and Notation.scrolls(line.kind))
+		elif not split or line.kind != P.W:
+			draw_line_ink(canvas, draft, line, boson_phase, sketch)
+	Notation.draw_marks(canvas, plan.marks, sketch)
+
+
+static func draw_line_ink(canvas: Node2D, draft: Diagram, line: Dictionary, phase: float, sketch: bool) -> void:
+	Notation.stroke(canvas, line.path[0], line.path[-1], line.kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0,
+		line.bend, phase, line.joins, line.clips, sketch)
+
+
+static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: String, pointer: Vector2,
+		snap: String, hover: String, free_target: bool, settled: bool, selected: int, boson_phase: float, sketch: bool) -> void:
+	var tag: Array = draft.board.get("tag", [])
+	if selected >= 0:
+		var i: int = draft.board.fixed.size() + selected
+		var width := 34.0 if P.gluon(draft.edges[i][2]) else 27.0
+		canvas.draw_polyline(draft.centerlines[i], Color(ACCENT, 0.21), width, true)
 	if not source.is_empty():
 		var target: Vector2 = pointer if snap.is_empty() else draft.nodes[snap].at
 		var start: Vector2 = draft.nodes[source].at
@@ -343,14 +389,16 @@ static func _tag_badge(canvas: CanvasItem, at: Vector2, empty: bool) -> void:
 			canvas.draw_circle(badge + Vector2(x, 0), 1.25, INK, true, -1, true)
 
 
-static func _clear_crossings(canvas: CanvasItem, path: PackedVector2Array, earlier: Array[PackedVector2Array]) -> void:
+static func _crossings(path: PackedVector2Array, earlier: Array[PackedVector2Array]) -> PackedVector2Array:
+	var gaps := PackedVector2Array()
 	for prior: PackedVector2Array in earlier:
 		for i in range(1, path.size()):
 			for j in range(1, prior.size()):
 				var at: Variant = Geometry2D.segment_intersects_segment(path[i - 1], path[i], prior[j - 1], prior[j])
 				if at is Vector2 and minf(minf(at.distance_to(path[0]), at.distance_to(path[-1])),
 						minf(at.distance_to(prior[0]), at.distance_to(prior[-1]))) > 21:
-					canvas.draw_circle(at, 18, PAPER, true, -1, true)
+					gaps.append(at)
+	return gaps
 
 
 static func blocked_drop(canvas: CanvasItem, at: Vector2) -> void:
