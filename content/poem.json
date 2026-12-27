@@ -1,0 +1,248 @@
+{
+  "stanza_spacing": 24,
+  "fade_out_seconds": 0.32,
+  "defaults": {
+    "font": "italic",
+    "font_size": 27,
+    "line_spacing": 4,
+    "align": "left",
+    "delay_seconds": 0.5,
+    "fade_in_seconds": 0.35,
+    "vapor": true
+  },
+  "stanzas": [
+    {
+      "lines": [
+        "Let there be a vibration in the void,",
+        "A wave without water, a wind without air.",
+        "Interwoven threads of nothing at all."
+      ]
+    },
+    {
+      "lines": [
+        "A student prays before her God.",
+        "“I have a question, My Lord, that I am afraid to ask.”"
+      ]
+    },
+    {
+      "lines": [
+        "Her God stirs. “Arise, my pupil, have no fear.",
+        "For I am not your Lord,"
+      ]
+    },
+    {
+      "lines": [
+        "I am your PHYS411 graduate quantum field theory professor.”"
+      ]
+    },
+    {
+      "lines": [
+        "The student raises her head to meet His gaze,",
+        "“My Lord, you say that there is no aether,",
+        "Nor any other medium permeating the cosmos,",
+        "And yet, that all particles are vibrations, excitations –",
+        "How can there be excitations when there is nothing to excite?”"
+      ]
+    },
+    {
+      "lines": [
+        "Her God nods, “They are excitations of quantum fields.”"
+      ]
+    },
+    {
+      "lines": [
+        "The student pleads, “But what is a quantum field if not a medium?”"
+      ]
+    },
+    {
+      "lines": [
+        "Her God smiles, “The difference between a quantum field and a medium,",
+        "Is that a quantum field is Lorentz covariant, and a medium is not."
+      ]
+    },
+    {
+      "lines": [
+        "Perhaps the field expresses a relation,",
+        "An interaction between objects, besides which nothing else exists."
+      ]
+    },
+    {
+      "lines": [
+        "Let there be a magnet, and a second magnet nearby.",
+        "Suppose that the first magnet wiggles.",
+        "Surely the second magnet wiggles in response,",
+        "Pulled around by the motion of the first,"
+      ]
+    },
+    {
+      "lines": [
+        "Not instantaneously, but a short time after."
+      ]
+    },
+    {
+      "lines": [
+        "Suppose the reaction time grows with distance, at a fixed rate.",
+        "We may call this rate the speed of light."
+      ]
+    },
+    {
+      "lines": [
+        "What is a delayed reaction to a remote force, in one sense,",
+        "Can be described as an invisible wave,",
+        "Caused by one magnet and wiggling the other:"
+      ]
+    },
+    {
+      "lines": [
+        "Falling leaves making ripples in a pond,",
+        "But only as an intuitive crutch."
+      ]
+    },
+    {
+      "lines": [
+        "Thus light, which we perceive as a real phenomenon,",
+        "Is perhaps no more than electrons in our surroundings,",
+        "Causing the electrons in our eyes to wiggle,",
+        "Acting from a distance, between which,",
+        "There need not be anything at all."
+      ]
+    },
+    {
+      "lines": [
+        "If light is a mathematical convenience,",
+        "Then so too is the speed of light,",
+        "Which is in the end not the speed of a particular thing,",
+        "And which after all does not behave like the speed of any particular thing,"
+      ]
+    },
+    {
+      "lines": [
+        "But merely describes the delay at which things happen,",
+        "Which hence describes the relation of space and time,",
+        "A legal fiction of Spacetime’s internal structure."
+      ]
+    },
+    {
+      "lines": [
+        "It is more true than false that c is a unitless number."
+      ]
+    },
+    {
+      "lines": [
+        "“But that doesn’t tell me why a quantum field is not a thing,",
+        "And why there is nothing besides quantum fields,",
+        "And why, after all, there is anything at all!”",
+        "The student protests, dissatisfied with her God."
+      ]
+    },
+    {
+      "lines": [
+        "Her God pauses to drink some coffee, then continues."
+      ]
+    },
+    {
+      "lines": [
+        "Light is evil, because it forces us to imagine that there is anything at all.",
+        "The math would be so much simpler otherwise."
+      ]
+    },
+    {
+      "lines": [
+        "Let there be photons.",
+        "Trace the innumerable angles in their paths."
+      ]
+    },
+    {
+      "lines": [
+        "If they strike our eyes in a certain way, we perceive an object,",
+        "Even though we registered only a pattern of light."
+      ]
+    },
+    {
+      "lines": [
+        "What is the convoluted path of a photon, in one sense,",
+        "Can be described as the photon reflecting off of an object,"
+      ]
+    },
+    {
+      "lines": [
+        "Or that a photon’s change in direction affects a quantum field where the change occurred,"
+      ]
+    },
+    {
+      "lines": [
+        "Or that the past photon and the future photon are connected by a specific excitation in a quantum field."
+      ]
+    },
+    {
+      "lines": [
+        "Photon or electron?",
+        "Which is real, and which is the legal fiction?"
+      ]
+    },
+    {
+      "lines": [
+        "Both can be described by the same mathematical model,",
+        "In which both are excitations in quantum fields,"
+      ]
+    },
+    {
+      "lines": [
+        "Which has, despite our best efforts, not been contradicted by any phenomenal evidence."
+      ]
+    },
+    {
+      "lines": [
+        "Perhaps both are fictions?"
+      ]
+    },
+    {
+      "lines": [
+        "All we can say is that their relationship is structured by c –",
+        "In other words, that they obey the primacy of Spacetime."
+      ]
+    },
+    {
+      "lines": [
+        "Lumiferous aether supposes that light is relative to aether,",
+        "And hence that space and time are subservient to aether,"
+      ]
+    },
+    {
+      "lines": [
+        "That the real thing is aether,"
+      ]
+    },
+    {
+      "lines": [
+        "Instead of Spacetime itself, which selfishly claims,",
+        "That there can be no other God before it."
+      ]
+    },
+    {
+      "lines": [
+        "“Monotheism,” says the professor, “Is the true meaning of Lorentz covariance.”"
+      ]
+    },
+    {
+      "lines": [
+        "The student looks puzzled. “But how do we know that Spacetime is the real thing?”"
+      ]
+    },
+    {
+      "lines": [
+        "“Because,” says the professor, “of GPS.”"
+      ]
+    },
+    {
+      "lines": [
+        "A realization hits the student. “Oh, and GPS works…”"
+      ]
+    },
+    {
+      "lines": [
+        "“Thanks to the United States Space Force.”"
+      ]
+    }
+  ]
+}

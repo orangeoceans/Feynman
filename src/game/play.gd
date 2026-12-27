@@ -1,5 +1,6 @@
 extends Node2D
 
+const Palette := preload("res://src/game/palette.gd")
 const LiveInk := preload("res://src/game/live_ink.gd")
 const Session := preload("res://src/game/play_session.gd")
 const Workbench := preload("res://src/spatial/workbench.gd")
@@ -27,11 +28,10 @@ const INK_POLISH := 0.13
 const INK_FRAME_TIME := 0.18
 const PAGE_DISSOLVE := 0.46
 const SOLVE_PAUSE := 0.5
-const POEM_PAUSE := 0.5
-const POEM_FADE := 0.32
 
 enum Interlude { DISSOLVE, READ, LEAVE }
 
+var _palette := Palette.new()
 var _live := LiveInk.new()
 var session := Session.new()
 var level: int:
@@ -114,6 +114,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	add_child(_live)
+	add_child(_palette)
 	debug_tools = debug_tools or "--debug" in _options or "debug=1" in _options
 	show_hints = show_hints or "--hints" in _options or "hints=1" in _options
 	show_notes = not show_hints and "captions=0" not in _options and "--no-captions" not in _options
@@ -220,21 +221,21 @@ func _step_interlude(dt: float) -> void:
 				self_modulate.a = 1.0
 				poem.modulate.a = 1.0
 				poem.present()
-				_poem_ready = _poem_levels.has(level) or poem.revealed >= poem.sections.size()
+				_poem_ready = _poem_levels.has(level) or not poem.has_next
 			else:
 				self_modulate.a = 1.0 - smoothstep(0.0, PAGE_DISSOLVE, _interlude_elapsed)
 		Interlude.READ:
-			if not _poem_ready and _interlude_elapsed >= POEM_PAUSE:
+			if not _poem_ready and _interlude_elapsed >= poem.next_delay:
 				_poem_levels[level] = true
 				poem.reveal(not chamber.still)
 				_poem_ready = true
 			else:
 				return
 		Interlude.LEAVE:
-			if chamber.still or _interlude_elapsed >= POEM_FADE:
+			if chamber.still or _interlude_elapsed >= poem.fade_out_seconds:
 				_open(_next_level)
 			else:
-				poem.modulate.a = 1.0 - smoothstep(0.0, POEM_FADE, _interlude_elapsed)
+				poem.modulate.a = 1.0 - smoothstep(0.0, poem.fade_out_seconds, _interlude_elapsed)
 	queue_redraw()
 
 
@@ -348,6 +349,7 @@ func _draw() -> void:
 	var reading := puzzle_book != null and puzzle_book.visible
 	_live.visible = playing and not reading and replay == null and _next_level < 0 \
 		and not Paper.ink_plan(draft, solved).crossing
+	_palette.visible = playing and not reading and not solved and _next_level < 0
 	_replay_group.visible = playing and (_book_ink > 0.0 if reading else replay != null)
 	if not playing:
 		return
@@ -456,9 +458,15 @@ func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
 
 
 func _draw_edit_controls(canvas: Node2D, shown_brush: String, offset: Vector2) -> void:
-	canvas.draw_set_transform(offset)
-	Paper.palette(canvas, draft.board, shown_brush, session.erasing)
-	canvas.draw_set_transform(Vector2.ZERO)
+	if canvas == self:
+		_palette.present(draft.board, shown_brush, session.erasing, offset)
+	else:
+		# The chamber takes a one-shot impression on its own canvas.
+		var active := "" if session.erasing else shown_brush
+		canvas.draw_set_transform(offset)
+		Paper.palette_controls(canvas, draft.board, active)
+		Paper.inactive_tools(canvas, draft.board, active, Paper.MUTED)
+		canvas.draw_set_transform(Vector2.ZERO)
 	Paper.edit_header(canvas, draft.can_undo() or draft.can_redo(),
 		draft.can_undo(), draft.can_redo())
 

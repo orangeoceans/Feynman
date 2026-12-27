@@ -124,5 +124,11 @@ func stanza(label: Label, clip: Rect2) -> void:
 		if at.y >= clip.position.y and at.y + height <= clip.end.y:
 			var span := paragraph.get_line_range(i)
 			var text := label.text.substr(span.x, span.y - span.x).strip_edges(false, true)
-			_stamp(font, at - canvas.global_position + Vector2(0, font.get_ascent(size)), text, size)
+			var offset := Vector2(0, font.get_ascent(size))
+			match label.horizontal_alignment:
+				HORIZONTAL_ALIGNMENT_CENTER:
+					offset.x = (label.size.x - paragraph.get_line_width(i)) * 0.5
+				HORIZONTAL_ALIGNMENT_RIGHT:
+					offset.x = label.size.x - paragraph.get_line_width(i)
+			_stamp(font, at - canvas.global_position + offset, text, size)
 		at.y += height + label.get_theme_constant("line_spacing")

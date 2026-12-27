@@ -70,7 +70,8 @@ func _picking() -> void:
 	board.orbit = Vector2.ZERO
 	for pair in [["a", Vector3(-90, 0, -30)], ["b", Vector3(90, 0, -30)],
 			["c", Vector3(0, -90, 30)], ["d", Vector3(0, 90, 30)]]:
-		Workbench.Structure._point(board, pair[0], pair[1])
+		board.nodes[pair[0]] = {"at": Vector2(pair[1].x, pair[1].y), "xyz": pair[1],
+			"role": Paper.Board.JUNCTION, "kind": ""}
 	var drawing := Workbench.Structure.new(board)
 	_expect(drawing.add("c", "d", S) and drawing.add("a", "b", S), "projected crossing is legal")
 	view.build(drawing, false)

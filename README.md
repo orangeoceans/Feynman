@@ -72,16 +72,45 @@ Add `?debug=1` to the web URL or launch Godot with `godot --path . -- --debug` t
 
 Press **L** during play to open the debug level picker. Search by level number, puzzle name, or chapter and press **Enter** to jump to the selected board. Press **Esc** to close the picker.
 
+## Editing the game content
+
+The [content directory](content) holds the editable JSON. Restart the game after changing levels or poetry.
+
+- [chapters.json](content/chapters.json) sets chapter order and the labels in the book and editor. Each chapter ID selects a file under `content/levels/`.
+- [levels/opening.json](content/levels/opening.json) shows the 2D format. The order of the `levels` array determines puzzle order. Each record uses the editor's level fields. Keep the ID stable for captions and existing drafts. The loader assigns the chapter number.
+- [levels/spatial.json](content/levels/spatial.json) holds the separate 3D puzzles. Their points use three coordinates and `orbit` sets the starting camera angles in radians.
+- [captions.json](content/captions.json) maps puzzle IDs to prose and an equation key in [lagrangians.json](content/lagrangians.json). After editing either file, run `python3 tools/build_figure_notes.py` with pdfLaTeX, PyMuPDF and Pillow installed. Include the regenerated `assets/figure_notes/ink.png` and `notes.json` with the change. The game reads those offline.
+
+### Poem display
+
+[poem.json](content/poem.json) contains one entry per stanza. Each item in `lines` starts a new line. Long lines wrap automatically. The first stanza is already visible when the poem opens. Each first advance from a puzzle reveals one more stanza until the poem is complete.
+
+Use `defaults` for shared settings. A stanza can override individual settings in its own `display` object. For example, this stanza would wait a second, appear centered and fade in without depositing vapor.
+
+```json
+{
+  "lines": ["A student prays before her God.", "“I have a question, My Lord, that I am afraid to ask.”"],
+  "display": {
+    "delay_seconds": 1,
+    "align": "center",
+    "fade_in_seconds": 0.6,
+    "vapor": false
+  }
+}
+```
+
+Other stanza settings are `font` (`italic`, `roman` or `mono`), `font_size` and `line_spacing`. Alignment accepts `left`, `center` or `right`. Set `fade_in_seconds` to zero for an instant reveal. Reduced motion skips fades and vapor. The top-level `stanza_spacing` and `fade_out_seconds` control the gap between stanzas and the transition back to the puzzle.
+
 ## Develop
 
-- `opening_levels.gd`, `antimatter_levels.gd`, `strong_levels.gd`, and `chapters.gd` define the puzzles, including fixed edges and brushes.
+- `chapters.gd` loads and validates the ordered campaign. Each play session gets a separate copy.
 - `rules.gd` and `chapter_rules.gd` validate the graph without using its geometry. `particles.gd` defines the particle kinds and allowed interactions.
 - `diagram.gd` owns draft edits and undo. `play.gd` handles input and progression. `paper.gd` and `notation.gd` draw the boards using the curve geometry in `stroke_path.gd`.
 - `cloud_chamber.gd` controls the simulation rate, grid sizes, airflow, and track settings. The GPU carries the mist and particle trails together through a persistent velocity field. See [Cloud chamber simulation](docs/CLOUD_CHAMBER.md) for the noise, shader pipeline, particle tracks and tuning controls.
 - `solution_replay.gd` collapses ports into continuous paths, times handoffs and exchanges, and uses sketch pulses for loops without a clear ordering. The replay illustrates the diagram, not a physical time history.
-- `tools/figure-notes.tsv` contains figure prose by stable level ID. `tools/build_figure_notes.py` compiles it and the shared equations using pdfLaTeX with shell escape disabled. Run it with PyMuPDF and Pillow to refresh the art and TeX source index. The game uses these checked-in assets offline. The interface and TeX source use bundled Latin Modern fonts, with their license in `assets/fonts`.
+- The interface and TeX source use bundled Latin Modern fonts, with their license in `assets/fonts`.
 - `tools/build_sketch_ink.py` generates two frames of hand-drawn strokes and markers with Pillow. `sketch_ink.gd` fits complete photon waves along each exposed span and stamps individual W and Z slants between corners. The clean replay uses the mathematical paths.
-- The poem sidebar uses Latin Modern Italic. The traced handwriting font is available at `assets/fonts/feynman-handwriting.ttf`. Edit its glyphs in `tools/handwriting_glyphs.tsv` and rebuild with `tools/build_handwriting_font.py`, which uses FontTools, Pillow, NumPy, contourpy, and svgpathtools.
+- The poem uses Latin Modern Italic by default. The traced handwriting font is available at `assets/fonts/feynman-handwriting.ttf`. Edit its glyphs in `tools/handwriting_glyphs.tsv` and rebuild with `tools/build_handwriting_font.py`, which uses FontTools, Pillow, NumPy, contourpy, and svgpathtools.
 - `level_editor.gd` and `editor_canvas.gd` author local drafts. `level_pack.gd` validates the shared versioned JSON. Each node's `at` is a two-number array. A stroke can include a fourth number for its signed bend in board coordinates.
 
 Run the graph tests and full mouse and touch playthrough with:

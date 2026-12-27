@@ -4,6 +4,7 @@ extends Node2D
 signal closed
 signal book_requested
 
+const Palette := preload("res://src/game/palette.gd")
 const Structure := preload("res://src/spatial/structure.gd")
 const Model := preload("res://src/spatial/model.gd")
 const Chapters := preload("res://src/game/chapters.gd")
@@ -18,6 +19,7 @@ const TAP := 10.0
 
 enum Gesture { NONE, DRAW, ERASE, ORBIT, PAN, PINCH }
 
+var _palette := Palette.new()
 var labels := Paper.Lettering.new()
 var view := Model.new()
 var boards := Structure.levels()
@@ -47,6 +49,7 @@ func _ready() -> void:
 	labels.canvas = self
 	labels.enabled = false
 	add_child(view)
+	add_child(_palette)
 	view.highlights.draw.connect(_draw_handles)
 	open(0)
 
@@ -302,10 +305,10 @@ func _release(at: Vector2, id: int) -> void:
 func _draw() -> void:
 	view.highlights.queue_redraw()
 	var solved := completed.has(level)
+	_palette.visible = not solved
 	if not solved:
 		Paper.edit_header(self, draft.can_undo() or draft.can_redo(), draft.can_undo(), draft.can_redo())
-		draw_set_transform(BAR)
-		Paper.palette(self, draft.board, brush, erasing)
+		_palette.present(draft.board, brush, erasing, BAR)
 	draw_set_transform(BAR)
 	Paper.check_button(self, solved, true, 0, solved and replay == null, rejected)
 	if solved and replay == null:

@@ -1,0 +1,144 @@
+{
+  "levels": [
+    {
+      "title": "Pavilion",
+      "orbit": [-0.56, -0.46],
+      "nodes": {
+        "a0": {"at": [-208, 128, -135], "role": "junction", "kind": ""},
+        "a1": {"at": [208, 128, -135], "role": "junction", "kind": ""},
+        "a2": {"at": [208, 128, 135], "role": "junction", "kind": ""},
+        "a3": {"at": [-208, 128, 135], "role": "junction", "kind": ""},
+        "b0": {"at": [-208, -128, -135], "role": "junction", "kind": ""},
+        "b1": {"at": [208, -128, -135], "role": "junction", "kind": ""},
+        "b2": {"at": [208, -128, 135], "role": "junction", "kind": ""},
+        "b3": {"at": [-208, -128, 135], "role": "junction", "kind": ""}
+      },
+      "fixed": [
+        ["a0", "a1", "solid"],
+        ["a1", "a2", "solid"],
+        ["a2", "a3", "solid"],
+        ["a3", "a0", "solid"],
+        ["b0", "b1", "solid"],
+        ["b1", "b2", "solid"],
+        ["b2", "b3", "solid"],
+        ["b3", "b0", "solid"],
+        ["a0", "b0", "wave"]
+      ],
+      "tools": ["wave"],
+      "brush": "wave",
+      "free_junctions": 0,
+      "guide": []
+    },
+    {
+      "title": "Crossbeams",
+      "orbit": [-0.48, -0.29],
+      "nodes": {
+        "a0": {"at": [-288, 98, -124], "role": "terminal", "kind": "circle"},
+        "a1": {"at": [-124, 98, -124], "role": "junction", "kind": ""},
+        "a2": {"at": [124, 98, -124], "role": "junction", "kind": ""},
+        "a3": {"at": [288, 98, -124], "role": "terminal", "kind": "circle"},
+        "b0": {"at": [-288, 98, 124], "role": "terminal", "kind": "circle"},
+        "b1": {"at": [-124, 98, 124], "role": "junction", "kind": ""},
+        "b2": {"at": [124, 98, 124], "role": "junction", "kind": ""},
+        "b3": {"at": [288, 98, 124], "role": "terminal", "kind": "circle"},
+        "c0": {"at": [-124, -98, -288], "role": "terminal", "kind": "circle"},
+        "c1": {"at": [-124, -98, -124], "role": "junction", "kind": ""},
+        "c2": {"at": [-124, -98, 124], "role": "junction", "kind": ""},
+        "c3": {"at": [-124, -98, 288], "role": "terminal", "kind": "circle"},
+        "d0": {"at": [124, -98, -288], "role": "terminal", "kind": "circle"},
+        "d1": {"at": [124, -98, -124], "role": "junction", "kind": ""},
+        "d2": {"at": [124, -98, 124], "role": "junction", "kind": ""},
+        "d3": {"at": [124, -98, 288], "role": "terminal", "kind": "circle"}
+      },
+      "fixed": [
+        ["a0", "a1", "solid"],
+        ["a1", "a2", "solid"],
+        ["a2", "a3", "solid"],
+        ["b0", "b1", "solid"],
+        ["b2", "b3", "solid"],
+        ["c0", "c1", "solid"],
+        ["c2", "c3", "solid"],
+        ["d0", "d1", "solid"],
+        ["d1", "d2", "solid"],
+        ["d2", "d3", "solid"],
+        ["a2", "d1", "wave"]
+      ],
+      "tools": ["solid", "wave"],
+      "brush": "wave",
+      "free_junctions": 0,
+      "guide": []
+    },
+    {
+      "title": "Lantern",
+      "orbit": [-0.405, -0.5],
+      "nodes": {
+        "a0": {"at": [224, 120, 0], "role": "junction", "kind": ""},
+        "a1": {"at": [111.99999, 120, 193.9897], "role": "junction", "kind": ""},
+        "a2": {"at": [-112.000015, 120, 193.98969], "role": "junction", "kind": ""},
+        "a3": {"at": [-224, 120, -1.9582701e-05], "role": "junction", "kind": ""},
+        "a4": {"at": [-111.99998, 120, -193.9897], "role": "junction", "kind": ""},
+        "a5": {"at": [111.99998, 120, -193.9897], "role": "junction", "kind": ""},
+        "b0": {"at": [193.98969, -120, 112], "role": "junction", "kind": ""},
+        "b1": {"at": [-9.791351e-06, -120, 224], "role": "junction", "kind": ""},
+        "b2": {"at": [-193.98969, -120, 112.000015], "role": "junction", "kind": ""},
+        "b3": {"at": [-193.98969, -120, -111.99999], "role": "junction", "kind": ""},
+        "b4": {"at": [2.6711732e-06, -120, -224], "role": "junction", "kind": ""},
+        "b5": {"at": [193.98967, -120, -112.00004], "role": "junction", "kind": ""}
+      },
+      "fixed": [
+        ["a0", "a1", "solid"],
+        ["a2", "a3", "solid"],
+        ["a4", "a5", "solid"],
+        ["b1", "b2", "solid"],
+        ["b3", "b4", "solid"],
+        ["b5", "b0", "solid"],
+        ["a0", "b0", "wave"],
+        ["a3", "b3", "wave"]
+      ],
+      "tools": ["solid", "wave"],
+      "brush": "solid",
+      "free_junctions": 0,
+      "guide": []
+    },
+    {
+      "title": "Tower",
+      "orbit": [-0.735, -0.37],
+      "nodes": {
+        "a0": {"at": [-158.08, 174, -102.6], "role": "junction", "kind": ""},
+        "a1": {"at": [158.08, 174, -102.6], "role": "junction", "kind": ""},
+        "a2": {"at": [158.08, 174, 102.6], "role": "junction", "kind": ""},
+        "a3": {"at": [-158.08, 174, 102.6], "role": "junction", "kind": ""},
+        "b0": {"at": [-123.036575, 0, -123.036575], "role": "junction", "kind": ""},
+        "b1": {"at": [-7.605782e-06, 0, -174], "role": "junction", "kind": ""},
+        "b2": {"at": [123.036575, 0, -123.036575], "role": "junction", "kind": ""},
+        "b3": {"at": [174, 0, 0], "role": "junction", "kind": ""},
+        "b4": {"at": [123.036575, 0, 123.036575], "role": "junction", "kind": ""},
+        "b5": {"at": [-7.605782e-06, 0, 174], "role": "junction", "kind": ""},
+        "b6": {"at": [-123.036575, 0, 123.036575], "role": "junction", "kind": ""},
+        "b7": {"at": [-174, 0, -1.5211564e-05], "role": "junction", "kind": ""},
+        "c0": {"at": [-208, -174, -135], "role": "junction", "kind": ""},
+        "c1": {"at": [208, -174, -135], "role": "junction", "kind": ""},
+        "c2": {"at": [208, -174, 135], "role": "junction", "kind": ""},
+        "c3": {"at": [-208, -174, 135], "role": "junction", "kind": ""}
+      },
+      "fixed": [
+        ["a0", "a1", "solid"],
+        ["a2", "a3", "solid"],
+        ["b0", "b1", "solid"],
+        ["b1", "b2", "solid"],
+        ["b3", "b4", "solid"],
+        ["b4", "b5", "solid"],
+        ["b5", "b6", "solid"],
+        ["b7", "b0", "solid"],
+        ["c1", "c2", "solid"],
+        ["c3", "c0", "solid"],
+        ["a0", "b0", "wave"],
+        ["b5", "c2", "wave"]
+      ],
+      "tools": ["solid", "wave"],
+      "brush": "wave",
+      "free_junctions": 0,
+      "guide": []
+    }
+  ]
+}

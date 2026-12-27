@@ -205,8 +205,15 @@ func _figure_notes() -> void:
 		game.free()
 	var boards := Chapters.all()
 	var caption_tiles := {}
+	var captions := Chapters.Content.read("captions")
+	var laws := Chapters.Content.read("lagrangians")
+	_expect(captions.size() == boards.size(), "one caption source per campaign board")
 	for i in boards.size():
 		var note := FigureNote.new(boards[i].id)
+		var caption: Dictionary = captions.get(boards[i].id, {})
+		_expect(not caption.is_empty() and laws.has(caption.lagrangian)
+			and note.source == caption.text + "\n\\[" + laws[caption.lagrangian] + "\\]",
+			"compiled caption matches the current JSON for " + boards[i].id)
 		_expect(note.tile >= 0 and not caption_tiles.has(note.tile) and not note.source.contains("\\textbf{Figure")
 			and note.source.contains("\\mathcal{L}"),
 			"figure %d has editable TeX and the matching compiled Lagrangian" % (i + 1))
@@ -2122,9 +2129,13 @@ func _poem_progress() -> void:
 	root.add_child(game)
 	_expect(not game.poem.visible and game.position.is_equal_approx((root.get_visible_rect().size - Paper.SIZE) * 0.5),
 		"the opening board is centered and the poem is hidden")
+	_expect(is_equal_approx(game.poem.next_delay, 0.5) and is_equal_approx(game.poem.fade_out_seconds, 0.32)
+		and game.poem.stanzas[0].font_size == 27 and game.poem.stanzas[0].vapor,
+		"the poem preserves its original reveal and display settings")
 	var font: Font = game.poem.poetry.get_child(0).get_theme_font("font")
 	_expect(font == preload("res://src/game/document_type.gd").italic
-		and Array(game.poem.sections).all(func(stanza: String) -> bool:
+		and game.poem.stanzas.all(func(section: Dictionary) -> bool:
+			var stanza: String = section.text
 			for i in stanza.length():
 				if stanza[i] != "\n" and not font.has_char(stanza.unicode_at(i)):
 					return false
@@ -2137,12 +2148,12 @@ func _poem_progress() -> void:
 	_expect(game.level == 0 and not game.poem.visible, "the old board stays in place during the dissolve")
 	game._process(game.PAGE_DISSOLVE)
 	_expect(game.poem.visible and game.poem.revealed == 1
-		and game.poem.poetry.get_child(0).text == game.poem.sections[0], "the first stanza appears after the dissolve")
+		and game.poem.poetry.get_child(0).text == game.poem.stanzas[0].text, "the first stanza appears after the dissolve")
 	game._submit()
-	game._process(game.POEM_PAUSE - 0.01)
+	game._process(game.poem.next_delay - 0.01)
 	_expect(game.poem.revealed == 1, "the next stanza waits half a second even if the player presses Enter early")
 	game._process(0.01)
-	_expect(game.poem.revealed == 2 and game.poem.poetry.get_child(1).text == game.poem.sections[1]
+	_expect(game.poem.revealed == 2 and game.poem.poetry.get_child(1).text == game.poem.stanzas[1].text
 		and game.poem.poetry.get_child(1).modulate.a == 0.0, "the second stanza begins to appear beneath the first")
 	game._process(6.0)
 	_expect(game.level == 0 and game.poem.visible, "the poem waits for the reader")
@@ -2153,13 +2164,13 @@ func _poem_progress() -> void:
 	game._submit()
 	game._process(game.PAGE_DISSOLVE)
 	_expect(game.poem.revealed == 2, "returning to the poem shows all previously revealed stanzas")
-	game._process(game.POEM_PAUSE)
-	_expect(game.poem.revealed == 3 and game.poem.poetry.get_child(0).text == game.poem.sections[0],
+	game._process(game.poem.next_delay)
+	_expect(game.poem.revealed == 3 and game.poem.poetry.get_child(0).text == game.poem.stanzas[0].text,
 		"the third stanza extends the whole poem without replacing earlier text")
 	game._open(0)
 	game._submit()
 	game._process(game.PAGE_DISSOLVE)
-	game._process(game.POEM_PAUSE)
+	game._process(game.poem.next_delay)
 	_expect(game.poem.revealed == 3, "replaying a cleared level keeps the full poem without revealing another stanza")
 	game.free()
 
@@ -2364,9 +2375,9 @@ func _later_playthrough(game, solutions: Dictionary) -> void:
 
 func _continue_interlude(game, touch: bool) -> void:
 	game._process(game.PAGE_DISSOLVE)
-	game._process(game.POEM_PAUSE)
+	game._process(game.poem.next_delay)
 	_click(Paper.CHECK.get_center(), touch)
-	game._process(game.POEM_FADE)
+	game._process(game.poem.fade_out_seconds)
 
 
 func _draw_moves(game, moves: Array, touch: bool, snap_offset := Vector2.ZERO) -> void:

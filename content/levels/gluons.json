@@ -1,0 +1,285 @@
+{
+  "levels": [
+    {
+      "id": "c-split",
+      "tools": ["rg", "rb", "gb"],
+      "brush": "rg",
+      "nodes": {
+        "a": {"at": [540, 350], "role": "junction", "kind": ""},
+        "l": {"at": [140, 350], "role": "terminal", "kind": "curl"},
+        "tr": {"at": [967, 164], "role": "terminal", "kind": "gr", "outgoing": false},
+        "br": {"at": [967, 536], "role": "terminal", "kind": "rb", "outgoing": false}
+      },
+      "fixed": [
+        ["a", "tr", "gr"],
+        ["a", "br", "rb"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["qr", "qg", "qb"],
+      "forces": ["wave"],
+      "directed": true,
+      "color": true
+    },
+    {
+      "id": "c-four-gluons",
+      "tools": ["rg", "rb", "gb"],
+      "brush": "rg",
+      "nodes": {
+        "a": {"at": [560, 350], "role": "junction", "kind": "", "capacity": 4},
+        "bl": {"at": [164, 534], "role": "terminal", "kind": "gr", "outgoing": true},
+        "tr": {"at": [956, 166], "role": "terminal", "kind": "gr", "outgoing": false},
+        "tl": {"at": [164, 166], "role": "terminal", "kind": "curl"},
+        "br": {"at": [956, 534], "role": "terminal", "kind": "curl"}
+      },
+      "fixed": [
+        ["bl", "a", "gr"],
+        ["a", "tr", "gr"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["qr", "qg", "qb"],
+      "forces": ["wave"],
+      "directed": true,
+      "color": true
+    },
+    {
+      "id": "c-double-arc",
+      "tools": ["rg", "rb", "gb"],
+      "brush": "rg",
+      "nodes": {
+        "a": {"at": [380, 350], "role": "junction", "kind": "", "capacity": 4},
+        "b": {"at": [740, 350], "role": "junction", "kind": "", "capacity": 4},
+        "tl": {"at": [155, 174], "role": "terminal", "kind": "curl"},
+        "bl": {"at": [155, 526], "role": "terminal", "kind": "curl"},
+        "tr": {"at": [965, 174], "role": "terminal", "kind": "curl"},
+        "br": {"at": [965, 526], "role": "terminal", "kind": "curl"}
+      },
+      "fixed": [
+        ["a", "b", "rg", 180],
+        ["a", "b", "gb", -180]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["qr", "qg", "qb"],
+      "forces": ["wave"],
+      "directed": true,
+      "color": true,
+      "parallel_lines": true
+    },
+    {
+      "id": "c-fusion",
+      "tools": ["qr", "qg", "qb", "rg", "rb", "gb"],
+      "brush": "qr",
+      "nodes": {
+        "t": {"at": [333, 201], "role": "junction", "kind": ""},
+        "b": {"at": [333, 499], "role": "junction", "kind": ""},
+        "a": {"at": [700, 350], "role": "junction", "kind": ""},
+        "tl": {"at": [144, 201], "role": "terminal", "kind": "qg", "outgoing": false},
+        "bl": {"at": [144, 499], "role": "terminal", "kind": "qb", "outgoing": true},
+        "p": {"at": [814, 350], "role": "port", "kind": ""},
+        "r": {"at": [1000, 350], "role": "terminal", "kind": "bg", "outgoing": false}
+      },
+      "fixed": [
+        ["t", "tl", "qg"],
+        ["bl", "b", "qb"],
+        ["p", "r", "bg"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["qr", "qg", "qb"],
+      "forces": ["wave"],
+      "directed": true,
+      "color": true
+    },
+    {
+      "id": "c-diamond",
+      "tools": ["qr", "qg", "qb", "rg", "rb", "gb"],
+      "brush": "qr",
+      "nodes": {
+        "t": {"at": [560, 138], "role": "junction", "kind": "", "capacity": 4},
+        "b": {"at": [560, 562], "role": "junction", "kind": "", "capacity": 4},
+        "l": {"at": [284, 350], "role": "junction", "kind": "", "capacity": 4},
+        "r": {"at": [836, 350], "role": "junction", "kind": "", "capacity": 4},
+        "ql": {"at": [464, 350], "role": "junction", "kind": ""},
+        "qt": {"at": [560, 254], "role": "junction", "kind": ""},
+        "qr": {"at": [656, 350.00003], "role": "junction", "kind": ""},
+        "qb": {"at": [560, 446], "role": "junction", "kind": ""},
+        "tl": {"at": [104, 138], "role": "terminal", "kind": "curl"},
+        "tr": {"at": [1016, 138], "role": "terminal", "kind": "curl"},
+        "bl": {"at": [104, 562], "role": "terminal", "kind": "curl"},
+        "br": {"at": [1016, 562], "role": "terminal", "kind": "curl"},
+        "ml": {"at": [104, 350], "role": "terminal", "kind": "curl"},
+        "mr": {"at": [1016, 350], "role": "terminal", "kind": "curl"}
+      },
+      "fixed": [
+        ["l", "ql", "br"],
+        ["r", "qr", "rb"],
+        ["qt", "qb", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["qr", "qg", "qb"],
+      "forces": ["wave"],
+      "directed": true,
+      "color": true,
+      "bends": [
+        ["ql", "qt", "qr", 28.117749006091433],
+        ["ql", "qt", "qg", 28.117749006091433],
+        ["ql", "qt", "qb", 28.117749006091433],
+        ["qt", "qr", "qr", 28.117749006091433],
+        ["qt", "qr", "qg", 28.117749006091433],
+        ["qt", "qr", "qb", 28.117749006091433],
+        ["qr", "qb", "qr", 28.117749006091433],
+        ["qr", "qb", "qg", 28.117749006091433],
+        ["qr", "qb", "qb", 28.117749006091433],
+        ["qb", "ql", "qr", 28.117749006091433],
+        ["qb", "ql", "qg", 28.117749006091433],
+        ["qb", "ql", "qb", 28.117749006091433]
+      ]
+    },
+    {
+      "id": "c-weave",
+      "tools": ["rg", "rb", "gb"],
+      "brush": "rg",
+      "nodes": {
+        "a1": {"at": [232, 123], "role": "junction", "kind": ""},
+        "a2": {"at": [396, 123], "role": "junction", "kind": ""},
+        "a3": {"at": [560, 123], "role": "junction", "kind": ""},
+        "a4": {"at": [724, 123], "role": "junction", "kind": ""},
+        "a5": {"at": [888, 123], "role": "junction", "kind": ""},
+        "b1": {"at": [232, 273], "role": "junction", "kind": ""},
+        "b2": {"at": [396, 273], "role": "junction", "kind": ""},
+        "b3": {"at": [560, 273], "role": "junction", "kind": ""},
+        "b4": {"at": [724, 273], "role": "junction", "kind": ""},
+        "b5": {"at": [888, 273], "role": "junction", "kind": ""},
+        "c1": {"at": [232, 423], "role": "junction", "kind": ""},
+        "c2": {"at": [396, 423], "role": "junction", "kind": ""},
+        "c3": {"at": [560, 423], "role": "junction", "kind": ""},
+        "c4": {"at": [724, 423], "role": "junction", "kind": ""},
+        "c5": {"at": [888, 423], "role": "junction", "kind": ""},
+        "d1": {"at": [232, 573], "role": "junction", "kind": ""},
+        "d2": {"at": [396, 573], "role": "junction", "kind": ""},
+        "d3": {"at": [560, 573], "role": "junction", "kind": ""},
+        "d4": {"at": [724, 573], "role": "junction", "kind": ""},
+        "d5": {"at": [888, 573], "role": "junction", "kind": ""},
+        "tl": {"at": [95, 227], "role": "terminal", "kind": "rg", "outgoing": false},
+        "tr": {"at": [1025, 227], "role": "terminal", "kind": "gb", "outgoing": false},
+        "bl": {"at": [95, 469], "role": "terminal", "kind": "gr", "outgoing": false},
+        "br": {"at": [1025, 469], "role": "terminal", "kind": "bg", "outgoing": false}
+      },
+      "fixed": [
+        ["a1", "tl", "rg"],
+        ["a5", "tr", "gb"],
+        ["d1", "bl", "gr"],
+        ["d5", "br", "bg"],
+        ["a3", "b3", "br"],
+        ["b2", "c2", "gb"],
+        ["c5", "c4", "rg"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": [],
+      "forces": [],
+      "directed": true,
+      "color": true
+    },
+    {
+      "id": "c-switchyard",
+      "tools": ["rg", "rb", "gb"],
+      "brush": "rg",
+      "nodes": {
+        "tl": {"at": [320, 144], "role": "junction", "kind": ""},
+        "t": {"at": [560, 144], "role": "junction", "kind": ""},
+        "tr": {"at": [800, 144], "role": "junction", "kind": ""},
+        "l": {"at": [320, 350], "role": "junction", "kind": "", "capacity": 4},
+        "hub": {"at": [560, 350], "role": "junction", "kind": "", "capacity": 4},
+        "r": {"at": [800, 350], "role": "junction", "kind": "", "capacity": 4},
+        "bl": {"at": [320, 556], "role": "junction", "kind": ""},
+        "b": {"at": [560, 556], "role": "junction", "kind": ""},
+        "br": {"at": [800, 556], "role": "junction", "kind": ""},
+        "lt": {"at": [105, 203], "role": "terminal", "kind": "gb", "outgoing": false},
+        "rt": {"at": [1015, 203], "role": "terminal", "kind": "br", "outgoing": false},
+        "midl": {"at": [105, 350], "role": "terminal", "kind": "curl"},
+        "midr": {"at": [1015, 350], "role": "terminal", "kind": "curl"},
+        "lb": {"at": [105, 497], "role": "terminal", "kind": "gb", "outgoing": false},
+        "rb": {"at": [1015, 497], "role": "terminal", "kind": "rg", "outgoing": false}
+      },
+      "fixed": [
+        ["tl", "lt", "gb"],
+        ["tr", "rt", "br"],
+        ["bl", "lb", "gb"],
+        ["br", "rb", "rg"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["qr", "qg", "qb"],
+      "forces": ["wave"],
+      "directed": true,
+      "color": true
+    },
+    {
+      "id": "c-coupled-rings",
+      "tools": ["rg", "rb", "gb"],
+      "brush": "rg",
+      "nodes": {
+        "lt": {"at": [268, 324], "role": "junction", "kind": ""},
+        "lu": {"at": [450, 350], "role": "junction", "kind": "", "capacity": 4},
+        "ld": {"at": [424, 532], "role": "junction", "kind": ""},
+        "lb": {"at": [242, 506], "role": "junction", "kind": ""},
+        "ru": {"at": [696, 168], "role": "junction", "kind": ""},
+        "rt": {"at": [878, 194], "role": "junction", "kind": ""},
+        "rb": {"at": [852, 376], "role": "junction", "kind": ""},
+        "rd": {"at": [670, 350], "role": "junction", "kind": "", "capacity": 4},
+        "atl": {"at": [104, 143], "role": "terminal", "kind": "bg", "outgoing": false},
+        "abl": {"at": [99, 574], "role": "terminal", "kind": "gb", "outgoing": false},
+        "atr": {"at": [1021, 126], "role": "terminal", "kind": "gr", "outgoing": false},
+        "abr": {"at": [1016, 557], "role": "terminal", "kind": "rg", "outgoing": false}
+      },
+      "fixed": [
+        ["lt", "atl", "bg"],
+        ["lb", "abl", "gb"],
+        ["rt", "atr", "gr"],
+        ["rb", "abr", "rg"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["qr", "qg", "qb"],
+      "forces": ["wave"],
+      "directed": true,
+      "color": true,
+      "bends": [
+        ["lt", "lu", "rg", 38.07611844574882],
+        ["lt", "lu", "rb", 38.07611844574882],
+        ["lt", "lu", "gb", 38.07611844574882],
+        ["lu", "ld", "rg", 38.07611844574882],
+        ["lu", "ld", "rb", 38.07611844574882],
+        ["lu", "ld", "gb", 38.07611844574882],
+        ["ld", "lb", "rg", 38.07611844574882],
+        ["ld", "lb", "rb", 38.07611844574882],
+        ["ld", "lb", "gb", 38.07611844574882],
+        ["lb", "lt", "rg", 38.07611844574882],
+        ["lb", "lt", "rb", 38.07611844574882],
+        ["lb", "lt", "gb", 38.07611844574882],
+        ["ru", "rt", "rg", 38.07611844574882],
+        ["ru", "rt", "rb", 38.07611844574882],
+        ["ru", "rt", "gb", 38.07611844574882],
+        ["rt", "rb", "rg", 38.07611844574882],
+        ["rt", "rb", "rb", 38.07611844574882],
+        ["rt", "rb", "gb", 38.07611844574882],
+        ["rb", "rd", "rg", 38.07611844574882],
+        ["rb", "rd", "rb", 38.07611844574882],
+        ["rb", "rd", "gb", 38.07611844574882],
+        ["rd", "ru", "rg", 38.07611844574882],
+        ["rd", "ru", "rb", 38.07611844574882],
+        ["rd", "ru", "gb", 38.07611844574882],
+        ["lu", "ru", "rg", 65],
+        ["ld", "rd", "rg", -65],
+        ["lu", "ru", "rb", 65],
+        ["ld", "rd", "rb", -65],
+        ["lu", "ru", "gb", 65],
+        ["ld", "rd", "gb", -65]
+      ]
+    }
+  ]
+}

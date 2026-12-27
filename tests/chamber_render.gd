@@ -223,7 +223,7 @@ func _diagram_impressions() -> void:
 	_expect(is_equal_approx(vapor.get_shader_parameter("half_life"), chamber.density_half_life * 0.85)
 		and is_equal_approx(vapor.get_shader_parameter("ambient_scale"), 0.86),
 		"the poem clears the previous burst faster and replenishes less mist")
-	game._process(game.POEM_PAUSE)
+	game._process(game.poem.next_delay)
 	var printed := false
 	for i in 5:
 		await process_frame
@@ -233,7 +233,7 @@ func _diagram_impressions() -> void:
 	_expect(chamber._button_wisps[chamber.front].visible, "the poem's Next badge also emits vapor")
 	await _poem_scrolling(game)
 	game._submit()
-	game._process(game.POEM_FADE)
+	game._process(game.poem.fade_out_seconds)
 	_expect(game.draft.board.id == "w-exchange" and not game.poem.visible, "continuing opens the next required puzzle")
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -257,6 +257,38 @@ func _edit_control_points(tools: int, offset: Vector2) -> Dictionary:
 		"undo": Paper.UNDO.get_center(),
 		"redo": Paper.REDO.get_center(),
 	}
+
+
+func _stanza_settings() -> void:
+	const Poem := preload("res://src/game/poem_interlude.gd")
+	var data := Poem.Content.read("poem")
+	data.stanzas = [{"lines": ["A"]}, {"lines": ["B", "C"], "display": {
+		"align": "right", "font": "roman", "font_size": 32, "line_spacing": 8,
+		"delay_seconds": 1.25, "fade_in_seconds": 0.0, "vapor": false}},
+		{"lines": ["D"], "display": {"align": "center"}}]
+	var poem := Poem.new(data)
+	var text := Chamber.Lettering.new()
+	text.canvas = Node2D.new()
+	root.add_child(text.canvas)
+	poem.stanza_shown.connect(text.stanza)
+	root.add_child(poem)
+	_expect(poem.next_delay == 1.25, "the next stanza sets its reveal delay")
+	poem.reveal(true)
+	for i in 3:
+		await process_frame
+	var label: Label = poem.poetry.get_child(1)
+	_expect(label.text == "B\nC" and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT
+		and label.get_theme_font("font") == Type.roman and label.get_theme_font_size("font_size") == 32
+		and label.get_theme_constant("line_spacing") == 8 and label.modulate.a == 1.0
+		and text.pending.is_empty(), "a stanza can change layout and appear without fading or vapor")
+	_expect(poem.next_delay == data.defaults.delay_seconds, "the next stanza uses the default delay")
+	poem.reveal(true)
+	for i in 3:
+		await process_frame
+	_expect(not poem.has_next and text.pending.size() == 1 and poem.poetry.get_child(2).get_theme_font("font")
+		== Type.italic, "centered ink emits vapor and prior overrides do not leak")
+	poem.queue_free()
+	text.canvas.queue_free()
 
 
 func _poem_scrolling(game: Node2D) -> void:
@@ -449,6 +481,34 @@ func _photon_tips() -> void:
 	view.queue_free()
 
 
+func _palette_opacity() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(Paper.PALETTE.size * 2)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var palette := preload("res://src/game/palette.gd").new()
+	palette.scale = Vector2.ONE * 2.0
+	view.add_child(palette)
+	var board := B.make([B.SOLID, B.WAVE, P.W, P.Z, P.DASH], B.SOLID)
+	var center := Vector2i((Paper.tool_rect(1, board.tools.size()).get_center() - Paper.PALETTE.position) * 2)
+	for brush in [B.SOLID, B.WAVE]:
+		palette.present(board, brush, false, -Paper.PALETTE.position * 2)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var pixels := view.get_texture().get_image()
+		var dot := pixels.get_pixelv(center).r8
+		if brush == B.WAVE:
+			_expect(dot >= 250, "selecting the photon restores its full brightness")
+			continue
+		var brightest := 0
+		for y in range(0, view.size.y):
+			for x in range(center.x - 65, center.x + 65):
+				brightest = maxi(brightest, pixels.get_pixel(x, y).r8)
+		_expect(dot > 145 and dot < 185 and brightest <= dot + 2,
+			"inactive photon strokes never stack opacity at the badge")
+	view.queue_free()
+
+
 func _sketch_frames() -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(1560, 830)
@@ -611,9 +671,11 @@ func _run() -> void:
 	_profiles(diagram)
 	await _source_motion(control, swipe)
 	await _diagram_impressions()
+	await _stanza_settings()
 	await _replay_fade()
 	await _spatial_fade()
 	await _photon_tips()
+	await _palette_opacity()
 	await _sketch_frames()
 	await _book_dissolve()
 	print("Chamber render checks completed with %d failures" % failures)

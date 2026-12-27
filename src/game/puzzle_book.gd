@@ -39,7 +39,7 @@ func _ready() -> void:
 	_chapter.custom_minimum_size = Vector2(270, 48)
 	for chapter: String in Chapters.titles:
 		_chapter.add_item(chapter)
-	_chapter.add_item("3D diagrams")
+	_chapter.add_item(Chapters.catalog.spatial.title)
 	_chapter.item_selected.connect(_show_chapter)
 	header.add_child(_chapter)
 	var spacer := Control.new()

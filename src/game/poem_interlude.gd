@@ -4,10 +4,18 @@ signal stanza_shown(label: Label, clip: Rect2)
 
 const Paper := preload("res://src/game/paper.gd")
 const Type := preload("res://src/game/document_type.gd")
-const SOURCE := "res://assets/poem/feynman.txt"
+const Content := preload("res://src/game/content.gd")
+const ALIGN := {"left": HORIZONTAL_ALIGNMENT_LEFT, "center": HORIZONTAL_ALIGNMENT_CENTER,
+	"right": HORIZONTAL_ALIGNMENT_RIGHT}
 const TEXT_AREA := Rect2(147, 76, 826, 512)
 
-var sections := FileAccess.get_file_as_string(SOURCE).strip_edges().split("\n\n", false)
+var stanzas: Array[Dictionary] = []
+var stanza_spacing: int
+var fade_out_seconds: float
+var has_next: bool:
+	get: return revealed < stanzas.size()
+var next_delay: float:
+	get: return stanzas[revealed].delay_seconds if has_next else 0.0
 var scroll := ScrollContainer.new()
 var poetry := VBoxContainer.new()
 var revealed: int:
@@ -15,6 +23,15 @@ var revealed: int:
 		return poetry.get_child_count()
 var _touch := -1
 var _touch_offset := 0.0
+
+
+func _init(data: Dictionary = Content.read("poem")) -> void:
+	stanza_spacing = int(data.stanza_spacing)
+	fade_out_seconds = data.fade_out_seconds
+	for entry: Dictionary in data.stanzas:
+		var stanza: Dictionary = data.defaults.merged(entry.get("display", {}), true)
+		stanza.text = "\n".join(entry.lines)
+		stanzas.append(stanza)
 
 
 func _ready() -> void:
@@ -33,7 +50,7 @@ func _ready() -> void:
 	scroll.add_child(margin)
 	poetry.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	poetry.alignment = BoxContainer.ALIGNMENT_CENTER
-	poetry.add_theme_constant_override("separation", 24)
+	poetry.add_theme_constant_override("separation", stanza_spacing)
 	margin.add_child(poetry)
 	reveal(false)
 
@@ -46,30 +63,34 @@ func present() -> void:
 
 
 func reveal(animate: bool) -> void:
-	if revealed >= sections.size():
+	if not has_next:
 		return
+	var section := stanzas[revealed]
+	var fonts := {"italic": Type.italic, "roman": Type.roman, "mono": Type.mono}
 	var stanza := Label.new()
-	stanza.text = sections[revealed]
+	stanza.text = section.text
+	stanza.horizontal_alignment = ALIGN[section.align]
 	stanza.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stanza.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stanza.add_theme_font_override("font", Type.italic)
-	stanza.add_theme_font_size_override("font_size", 27)
+	stanza.add_theme_font_override("font", fonts[section.font])
+	stanza.add_theme_font_size_override("font_size", int(section.font_size))
 	stanza.add_theme_color_override("font_color", Paper.INK)
-	stanza.add_theme_constant_override("line_spacing", 4)
+	stanza.add_theme_constant_override("line_spacing", int(section.line_spacing))
 	var bar := scroll.get_v_scroll_bar()
 	var previous_scroll := scroll.scroll_vertical
 	var follow := is_visible_in_tree() and bar.value >= bar.max_value - bar.page - 2.0
-	stanza.modulate.a = 0.0 if animate else 1.0
 	poetry.add_child(stanza)
-	if animate:
-		stanza.create_tween().tween_property(stanza, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE)
-	if not follow and not animate:
+	if animate and section.fade_in_seconds > 0.0:
+		stanza.modulate.a = 0.0
+		stanza.create_tween().tween_property(stanza, "modulate:a", 1.0, section.fade_in_seconds).set_trans(Tween.TRANS_SINE)
+	var vapor: bool = animate and section.vapor
+	if not follow and not vapor:
 		return
 	# Wrapping and scroll limits settle on the next layout pass.
 	await get_tree().process_frame
 	if follow and _touch < 0 and scroll.scroll_vertical >= previous_scroll - 2:
 		scroll.scroll_vertical = ceili(bar.max_value)
-	if animate:
+	if vapor:
 		await get_tree().process_frame
 		stanza_shown.emit(stanza, scroll.get_global_rect())
 

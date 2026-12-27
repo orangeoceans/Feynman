@@ -12,41 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "assets/figure_notes"
 WIDTH, HEIGHT, COLUMNS = 1000, 160, 4
 
-QED = r"-e\, A_\mu J_{\rm em}^{\mu}"
-CHARGED = r"-\frac{g}{\sqrt{2}}\bigl(W^+_\mu J_+^\mu+\mathrm{h.c.}\bigr)"
-NEUTRAL = r"-\frac{g}{\cos\theta_W}Z_\mu J_Z^\mu"
-GLUON = r"-\tfrac14 G^a_{\mu\nu}G^{a\,\mu\nu}"
-MATTER = r"\bar q\,i\gamma^\mu D_\mu q"
-LAWS = {
-    "electron": r"\mathcal{L}_{e}=\bar\psi_e(i\gamma^\mu\partial_\mu-m_e)\psi_e",
-    "photon": r"\mathcal{L}_{\gamma}=-\tfrac14 F_{\mu\nu}F^{\mu\nu}",
-    "qed": r"\mathcal{L}_{\rm int}=" + QED
-    + r",\qquad J_{\rm em}^{\mu}=\sum_f Q_f\bar f\gamma^\mu f",
-    "neutrino": r"\mathcal{L}_{\nu}\simeq i\bar\nu_{\ell L}\gamma^\mu\partial_\mu\nu_{\ell L}",
-    "charged": r"\mathcal{L}_{\rm CC}=" + CHARGED
-    + r",\qquad J_+^\mu=\sum_\ell\bar\nu_\ell\gamma^\mu P_L\ell",
-    "neutral": r"\mathcal{L}_{\rm NC}=" + NEUTRAL,
-    "weak": r"\mathcal{L}_{\rm weak}\supset " + CHARGED + NEUTRAL,
-    "ew": r"\mathcal{L}_{\rm EW}\supset " + QED + CHARGED + NEUTRAL,
-    "ew_gauge": r"\mathcal{L}_{\rm EW}\supset "
-    r"-\tfrac14[(W^a_{\mu\nu})^2+(B_{\mu\nu})^2]" + QED + CHARGED,
-    "wwz": r"\mathcal{L}_{\rm EW}\supset -\tfrac14[(W^a_{\mu\nu})^2+(B_{\mu\nu})^2]"
-    r",\qquad g_{WWZ}=g\cos\theta_W",
-    "yang_mills": r"\mathcal{L}_{\rm YM}=" + GLUON
-    + r",\quad G^a_{\mu\nu}=\partial_\mu G^a_\nu-\partial_\nu G^a_\mu+g_s f^{abc}G^b_\mu G^c_\nu",
-    "qcd": r"\mathcal{L}_{\rm QCD}\supset " + MATTER + GLUON,
-    "qcd_qed": r"\mathcal{L}\supset " + MATTER + GLUON + QED,
-    "mixed": r"\mathcal{L}_{\rm int}\supset " + QED
-    + r"-g_s G^a_\mu\bar q\gamma^\mu T^a q",
-    "quark_free": r"\mathcal{L}_{\rm free}=\sum_f\bar q_f(i\gamma^\mu\partial_\mu-m_f)q_f",
-    "qcd_weak": r"\mathcal{L}_{\rm int}\supset " + CHARGED
-    + r"-g_s G^a_\mu\bar q\gamma^\mu T^a q",
-    "qcd_ew": r"\mathcal{L}_{\rm int}\supset " + QED + CHARGED + NEUTRAL
-    + r"-g_s G^a_\mu\bar q\gamma^\mu T^a q",
-    "flavor": r"\mathcal{L}_{\rm CC}=" + CHARGED
-    + r",\quad J_+^\mu=\bar u_i\gamma^\mu P_L V_{ij}d_j+\bar\nu_\ell\gamma^\mu P_L\ell",
-}
-
 HEADER = r"""
 \documentclass[11pt]{article}
 \usepackage{amsmath}
@@ -64,15 +29,32 @@ HEADER = r"""
 """
 
 
+def unique_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError(f"Repeated field or ID: {key}")
+        fields[key] = value
+    return fields
+
+
+def content(name):
+    return json.loads((ROOT / "content" / f"{name}.json").read_text(encoding="utf-8"),
+                      object_pairs_hook=unique_fields)
+
+
 def main():
-    rows = [line.split(" | ", 2) for line in (ROOT / "tools/figure-notes.tsv").read_text().splitlines()
-            if line and not line.startswith("#")]
-    if len({key for key, _, _ in rows}) != len(rows):
-        raise SystemExit("Repeated figure ID")
+    captions = content("captions")
+    laws = content("lagrangians")
+    keys = list(captions)
     metadata = {}
     tex = [HEADER]
-    for i, (key, law, prose) in enumerate(rows):
-        equation = LAWS[law]
+    for i, (key, entry) in enumerate(captions.items()):
+        prose = entry["text"]
+        law = entry["lagrangian"]
+        if law not in laws:
+            raise SystemExit(f"Unknown Lagrangian {law} for {key}")
+        equation = laws[law]
         tex.append(rf"\figurepage{{{prose}}}{{{equation}}}")
         metadata[key] = [i, prose + "\n" + rf"\[{equation}\]"]
 
@@ -85,8 +67,8 @@ def main():
         if result.returncode:
             raise SystemExit(result.stdout + result.stderr)
         with fitz.open(temp / "notes.pdf") as doc:
-            if len(doc) != len(rows):
-                raise SystemExit(f"Expected {len(rows)} figure pages, got {len(doc)}")
+            if len(doc) != len(captions):
+                raise SystemExit(f"Expected {len(captions)} figure pages, got {len(doc)}")
             atlas = Image.new("RGBA", (WIDTH*COLUMNS, HEIGHT*((len(doc)+COLUMNS-1)//COLUMNS)))
             clipped = []
             for i, page in enumerate(doc):
@@ -95,7 +77,7 @@ def main():
                 ink = ImageOps.invert(Image.frombytes("L", (gray.width, gray.height), gray.samples))
                 bounds = ink.getbbox()
                 if bounds is None or bounds[2] >= WIDTH or bounds[3] > HEIGHT:
-                    clipped.append(f"Figure {i+1} ({rows[i][0]}) exceeds the notes area: {bounds}")
+                    clipped.append(f"Figure {i+1} ({keys[i]}) exceeds the notes area: {bounds}")
                     continue
                 tile = Image.new("RGBA", (WIDTH, HEIGHT), "white")
                 tile.putalpha(ink.crop((0, 0, WIDTH, HEIGHT)))

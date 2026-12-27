@@ -1,0 +1,311 @@
+{
+  "levels": [
+    {
+      "id": "o-solid-continuation",
+      "tools": ["solid"],
+      "brush": "solid",
+      "nodes": {
+        "l": {"at": [250, 350], "role": "terminal", "kind": "circle"},
+        "lp": {"at": [400, 350], "role": "port", "kind": ""},
+        "rp": {"at": [720, 350], "role": "port", "kind": ""},
+        "r": {"at": [870, 350], "role": "terminal", "kind": "circle"}
+      },
+      "fixed": [
+        ["l", "lp", "circle"],
+        ["rp", "r", "circle"]
+      ],
+      "free_junctions": 0,
+      "guide": ["lp", "rp"],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-wave-continuation",
+      "tools": ["wave"],
+      "brush": "wave",
+      "nodes": {
+        "l": {"at": [250, 350], "role": "terminal", "kind": "wave"},
+        "lp": {"at": [400, 350], "role": "port", "kind": ""},
+        "rp": {"at": [720, 350], "role": "port", "kind": ""},
+        "r": {"at": [870, 350], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["l", "lp", "wave"],
+        ["rp", "r", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-photon-stub",
+      "tools": ["wave"],
+      "brush": "wave",
+      "nodes": {
+        "j": {"at": [560, 241], "role": "junction", "kind": ""},
+        "jl": {"at": [164, 241], "role": "terminal", "kind": "circle"},
+        "jr": {"at": [956, 241], "role": "terminal", "kind": "circle"},
+        "p": {"at": [560, 406], "role": "port", "kind": ""},
+        "pt": {"at": [560, 546], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["jl", "j", "circle"],
+        ["j", "jr", "circle"],
+        ["p", "pt", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": ["j", "p"],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-corner",
+      "tools": ["solid", "wave"],
+      "brush": "wave",
+      "nodes": {
+        "j": {"at": [475, 352], "role": "junction", "kind": ""},
+        "t": {"at": [245, 204], "role": "terminal", "kind": "circle"},
+        "p": {"at": [880, 352], "role": "terminal", "kind": "wave"},
+        "b": {"at": [245, 497], "role": "terminal", "kind": "circle"}
+      },
+      "fixed": [
+        ["j", "t", "circle"],
+        ["j", "p", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-emission",
+      "tools": ["wave"],
+      "brush": "wave",
+      "nodes": {
+        "j": {"at": [560, 241], "role": "junction", "kind": ""},
+        "jl": {"at": [164, 241], "role": "terminal", "kind": "circle"},
+        "jr": {"at": [956, 241], "role": "terminal", "kind": "circle"},
+        "p": {"at": [560, 494], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["jl", "j", "circle"],
+        ["j", "jr", "circle"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-annihilation",
+      "tools": ["solid"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [427, 350], "role": "junction", "kind": ""},
+        "b": {"at": [693, 350], "role": "junction", "kind": ""},
+        "tl": {"at": [190, 211], "role": "terminal", "kind": "circle"},
+        "bl": {"at": [190, 489], "role": "terminal", "kind": "circle"},
+        "tr": {"at": [930, 211], "role": "terminal", "kind": "circle"},
+        "br": {"at": [930, 489], "role": "terminal", "kind": "circle"}
+      },
+      "fixed": [
+        ["a", "b", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-staircase",
+      "tools": ["solid", "wave"],
+      "brush": "wave",
+      "nodes": {
+        "a": {"at": [420, 505], "role": "junction", "kind": ""},
+        "b": {"at": [420, 371], "role": "junction", "kind": ""},
+        "c": {"at": [675, 371], "role": "junction", "kind": ""},
+        "d": {"at": [675, 237], "role": "junction", "kind": ""},
+        "l": {"at": [170, 505], "role": "terminal", "kind": "circle"},
+        "r": {"at": [932, 141], "role": "terminal", "kind": "wave"},
+        "pa": {"at": [632, 522], "role": "terminal", "kind": "wave"},
+        "pb": {"at": [221, 261], "role": "terminal", "kind": "wave"},
+        "pc": {"at": [897, 371], "role": "terminal", "kind": "wave"},
+        "e": {"at": [931, 237], "role": "terminal", "kind": "circle"}
+      },
+      "fixed": [
+        ["a", "b", "solid"],
+        ["b", "c", "solid"],
+        ["c", "d", "solid"],
+        ["a", "l", "circle"],
+        ["d", "r", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-box",
+      "tools": ["solid", "wave"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [395, 221], "role": "junction", "kind": ""},
+        "b": {"at": [675, 221], "role": "junction", "kind": ""},
+        "c": {"at": [675, 479], "role": "junction", "kind": ""},
+        "d": {"at": [395, 479], "role": "junction", "kind": ""},
+        "lt": {"at": [153, 221], "role": "terminal", "kind": "wave"},
+        "lb": {"at": [153, 479], "role": "terminal", "kind": "wave"},
+        "rt": {"at": [946, 221], "role": "terminal", "kind": "wave"},
+        "rb": {"at": [946, 479], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["a", "d", "solid"],
+        ["b", "c", "solid"],
+        ["a", "lt", "wave"],
+        ["d", "lb", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-five-vertex",
+      "tools": ["solid", "wave"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [350, 343], "role": "junction", "kind": ""},
+        "b": {"at": [525, 198], "role": "junction", "kind": ""},
+        "c": {"at": [678, 291], "role": "junction", "kind": ""},
+        "d": {"at": [785, 385], "role": "junction", "kind": ""},
+        "e": {"at": [635, 501], "role": "junction", "kind": ""},
+        "l": {"at": [144, 343], "role": "terminal", "kind": "wave"},
+        "t": {"at": [746, 160], "role": "terminal", "kind": "wave"},
+        "r": {"at": [984, 385], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["a", "l", "wave"],
+        ["b", "t", "wave"],
+        ["d", "r", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-diamond",
+      "tools": ["solid", "wave"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [336, 351], "role": "junction", "kind": ""},
+        "b": {"at": [560, 168], "role": "junction", "kind": ""},
+        "c": {"at": [784, 351], "role": "junction", "kind": ""},
+        "d": {"at": [560, 534], "role": "junction", "kind": ""},
+        "l": {"at": [144, 351], "role": "terminal", "kind": "wave"},
+        "r": {"at": [976, 351], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["a", "l", "wave"],
+        ["c", "r", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-three-rings",
+      "tools": ["wave"],
+      "brush": "wave",
+      "nodes": {
+        "ll": {"at": [221, 425], "role": "junction", "kind": ""},
+        "lt": {"at": [332, 314], "role": "junction", "kind": ""},
+        "lr": {"at": [443, 425], "role": "junction", "kind": ""},
+        "lb": {"at": [332, 536], "role": "junction", "kind": ""},
+        "ul": {"at": [453, 244], "role": "junction", "kind": ""},
+        "ut": {"at": [557, 140], "role": "junction", "kind": ""},
+        "ur": {"at": [661, 244], "role": "junction", "kind": ""},
+        "ub": {"at": [557, 348], "role": "junction", "kind": ""},
+        "rr": {"at": [922, 414], "role": "junction", "kind": ""},
+        "rl": {"at": [720, 414], "role": "junction", "kind": ""},
+        "l": {"at": [106, 425], "role": "terminal", "kind": "wave"},
+        "r": {"at": [1014, 414], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["ll", "lt", "solid", 32.511147288293216],
+        ["lt", "lr", "solid", 32.511147288293216],
+        ["lr", "lb", "solid", 32.511147288293216],
+        ["lb", "ll", "solid", 32.511147288293216],
+        ["ul", "ut", "solid", 30.460894756599053],
+        ["ut", "ur", "solid", 30.460894756599053],
+        ["ur", "ub", "solid", 30.460894756599053],
+        ["ub", "ul", "solid", 30.460894756599053],
+        ["rl", "rr", "solid", 101],
+        ["rl", "rr", "solid", -101]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-arc",
+      "tools": ["solid"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [391, 420], "role": "junction", "kind": ""},
+        "b": {"at": [729, 420], "role": "junction", "kind": ""},
+        "l": {"at": [155, 420], "role": "terminal", "kind": "circle"},
+        "r": {"at": [965, 420], "role": "terminal", "kind": "circle"}
+      },
+      "fixed": [
+        ["a", "b", "wave"],
+        ["a", "l", "circle"],
+        ["b", "r", "circle"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "bends": [
+        ["a", "b", "solid", 165]
+      ],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    },
+    {
+      "id": "o-nested",
+      "tools": ["solid", "wave"],
+      "brush": "solid",
+      "nodes": {
+        "ol": {"at": [362, 350], "role": "junction", "kind": ""},
+        "ot": {"at": [560, 152], "role": "junction", "kind": ""},
+        "or": {"at": [758, 350], "role": "junction", "kind": ""},
+        "ob": {"at": [560, 548], "role": "junction", "kind": ""},
+        "il": {"at": [460, 350], "role": "junction", "kind": ""},
+        "it": {"at": [560, 250], "role": "junction", "kind": ""},
+        "ir": {"at": [660, 350], "role": "junction", "kind": ""},
+        "ib": {"at": [560, 450], "role": "junction", "kind": ""},
+        "l": {"at": [147, 350], "role": "terminal", "kind": "wave"},
+        "r": {"at": [973, 350], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["ol", "ot", "solid", 57.99285732506358],
+        ["ot", "or", "solid", 57.99285732506358],
+        ["or", "ob", "solid", 57.99285732506358],
+        ["ob", "ol", "solid", 57.99285732506358],
+        ["il", "ir", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "bends": [
+        ["il", "it", "solid", 29.28932188134524],
+        ["it", "ir", "solid", 29.28932188134524],
+        ["ir", "ib", "solid", 29.28932188134524],
+        ["ib", "il", "solid", 29.28932188134524]
+      ],
+      "parallel_lines": true,
+      "replay_policy": "electromagnetism"
+    }
+  ]
+}

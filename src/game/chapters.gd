@@ -1,33 +1,38 @@
 extends RefCounted
-## Ordered campaign catalog. Each builder returns fresh boards with stable IDs.
+## Each session receives fresh copies of the validated campaign.
 
-const Opening := preload("res://src/game/opening_levels.gd")
-const Antimatter := preload("res://src/game/antimatter_levels.gd")
-const Strong := preload("res://src/game/strong_levels.gd")
-const Mixed := preload("res://src/game/mixed_levels.gd")
-const Flavor := preload("res://src/game/flavor_levels.gd")
-const Weak := preload("res://src/game/weak_levels.gd")
+const Content := preload("res://src/game/content.gd")
+const Pack := preload("res://src/game/level_pack.gd")
 
-static var catalog := [
-	{"title": "Electromagnetism", "short": "Opening", "build": Opening.all},
-	{"title": "Matter and antimatter", "short": "Antiparticles", "build": Antimatter.all},
-	{"title": "Weak interactions", "short": "Weak", "build": Weak.all},
-	{"title": "Strong interactions", "short": "Strong", "build": Strong.strong},
-	{"title": "Gluons", "short": "Gluons", "build": Strong.gluons},
-	{"title": "Flavor", "short": "Flavor", "build": Flavor.all},
-	{"title": "Mixed interactions", "short": "Mixed Interactions", "build": Mixed.all},
-]
-static var titles := catalog.map(func(entry): return entry.title)
-static var short_names := catalog.map(func(entry): return entry.short)
+static var catalog := Content.read("chapters")
+static var titles: Array = catalog.campaign.map(func(entry): return entry.title)
+static var short_names: Array = catalog.campaign.map(func(entry): return entry.short)
+static var _campaign := _load_campaign()
 
 
 static func all() -> Array[Dictionary]:
+	return _campaign.duplicate(true)
+
+
+static func _load_campaign() -> Array[Dictionary]:
 	var boards: Array[Dictionary] = []
 	var seen := {}
-	for chapter in catalog.size():
-		for board: Dictionary in catalog[chapter].build.call():
-			assert(not board.id.is_empty() and not seen.has(board.id), "Duplicate or missing ID: " + board.id)
-			seen[board.id] = true
+	for chapter in catalog.campaign.size():
+		var name: String = catalog.campaign[chapter].id
+		var records: Array = Content.read("levels/" + name).get("levels", [])
+		if records.is_empty():
+			push_error("No levels in chapter " + name)
+			return []
+		for board: Dictionary in records:
+			var id: String = board.get("id", "")
+			if id.is_empty() or seen.has(id):
+				push_error("Missing or duplicate level ID in %s: %s" % [name, id])
+				return []
+			var problem := Pack.prepare(board)
+			if not problem.is_empty():
+				push_error("%s/%s: %s" % [name, id, problem])
+				return []
+			seen[id] = true
 			board.chapter = chapter
 			boards.append(board)
 	return boards

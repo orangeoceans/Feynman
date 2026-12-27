@@ -146,23 +146,30 @@ static func _selected(canvas: CanvasItem, at: Vector2) -> void:
 	canvas.draw_line(at + Vector2(-6, 22), at + Vector2(6, 22), INK, 2.2, true)
 
 
-static func palette(canvas: Node2D, board: Dictionary, brush: String, erasing: bool) -> void:
-	for i in board.tools.size():
-		var rect := tool_rect(i, board.tools.size())
-		var middle := rect.get_center()
-		var kind: String = board.tools[i]
-		var active := not erasing and kind == brush
-		if active and board.tools.size() > 1:
-			_selected(canvas, middle)
-		if board.has("tag") and kind in P.COLORED_QUARKS:
-			Notation.terminal(canvas, middle, kind, INK if active else MUTED, PAPER, board)
-		else:
-			var reach := Vector2(40 if kind in P.COLOR_CURLS else 26, 0)
-			Notation.stroke(canvas, middle - reach, middle + reach,
-				kind, INK if active else MUTED, board, 4.0, 5.5)
+static func _tool(canvas: Node2D, board: Dictionary, i: int, ink: Color) -> void:
+	var middle := tool_rect(i, board.tools.size()).get_center()
+	var kind: String = board.tools[i]
+	if board.has("tag") and kind in P.COLORED_QUARKS:
+		Notation.terminal(canvas, middle, kind, ink, PAPER, board)
+	else:
+		var reach := Vector2(40 if kind in P.COLOR_CURLS else 26, 0)
+		Notation.stroke(canvas, middle - reach, middle + reach, kind, ink, board, 4.0, 5.5)
 
+
+static func inactive_tools(canvas: Node2D, board: Dictionary, active: String, ink: Color) -> void:
+	for i in board.tools.size():
+		if board.tools[i] != active:
+			_tool(canvas, board, i, ink)
+
+
+static func palette_controls(canvas: Node2D, board: Dictionary, active: String) -> void:
+	var index: int = board.tools.find(active)
+	if index >= 0:
+		_tool(canvas, board, index, INK)
+		if board.tools.size() > 1:
+			_selected(canvas, tool_rect(index, board.tools.size()).get_center())
 	var eraser := ERASE.get_center()
-	if erasing:
+	if active.is_empty():
 		canvas.draw_circle(eraser, 23, Color(INK, 0.16), true, -1, true)
 	Icons.paint(canvas, eraser, Icons.Glyph.ERASER, INK)
 

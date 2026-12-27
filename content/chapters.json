@@ -1,0 +1,12 @@
+{
+  "campaign": [
+    {"id": "opening", "title": "Electromagnetism", "short": "Opening"},
+    {"id": "antimatter", "title": "Matter and antimatter", "short": "Antiparticles"},
+    {"id": "weak", "title": "Weak interactions", "short": "Weak"},
+    {"id": "strong", "title": "Strong interactions", "short": "Strong"},
+    {"id": "gluons", "title": "Gluons", "short": "Gluons"},
+    {"id": "flavor", "title": "Flavor", "short": "Flavor"},
+    {"id": "mixed", "title": "Mixed interactions", "short": "Mixed Interactions"}
+  ],
+  "spatial": {"id": "spatial", "title": "3D diagrams"}
+}

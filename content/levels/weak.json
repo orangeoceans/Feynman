@@ -1,0 +1,612 @@
+{
+  "levels": [
+    {
+      "id": "w-first-w",
+      "tools": ["w"],
+      "brush": "w",
+      "nodes": {
+        "a": {"at": [509, 345], "role": "junction", "kind": ""},
+        "e": {"at": [158, 379], "role": "terminal", "kind": "circle", "outgoing": true},
+        "n": {"at": [875, 145], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "w": {"at": [871, 505], "role": "terminal", "kind": "w", "outgoing": true}
+      },
+      "fixed": [
+        ["e", "a", "circle"],
+        ["a", "n", "nu_e"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-exchange",
+      "tools": ["w"],
+      "brush": "w",
+      "nodes": {
+        "a": {"at": [410, 350], "role": "junction", "kind": ""},
+        "b": {"at": [716, 350], "role": "junction", "kind": ""},
+        "tl": {"at": [162, 155], "role": "terminal", "kind": "circle", "outgoing": true},
+        "bl": {"at": [151, 533], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "tr": {"at": [954, 155], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "br": {"at": [963, 541], "role": "terminal", "kind": "circle", "outgoing": false}
+      },
+      "fixed": [
+        ["tl", "a", "circle"],
+        ["a", "bl", "nu_e"],
+        ["tr", "b", "nu_e"],
+        ["b", "br", "circle"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-outgoing-neutrino",
+      "tools": ["solid", "dash"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [486, 239], "role": "junction", "kind": ""},
+        "e": {"at": [167, 239], "role": "terminal", "kind": "circle", "outgoing": true},
+        "w": {"at": [486, 535], "role": "terminal", "kind": "w", "outgoing": true},
+        "n": {"at": [927, 239], "role": "terminal", "kind": "nu_e", "outgoing": false}
+      },
+      "fixed": [
+        ["e", "a", "circle"],
+        ["w", "a", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-four-ends",
+      "tools": ["solid", "dash"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [560, 213], "role": "junction", "kind": ""},
+        "b": {"at": [560, 487], "role": "junction", "kind": ""},
+        "tl": {"at": [164, 213], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "tr": {"at": [956, 213], "role": "terminal", "kind": "circle", "outgoing": false},
+        "bl": {"at": [164, 487], "role": "terminal", "kind": "circle", "outgoing": true},
+        "br": {"at": [956, 487], "role": "terminal", "kind": "nu_e", "outgoing": false}
+      },
+      "fixed": [
+        ["a", "b", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-diagonal-neutrino",
+      "tools": ["solid", "dash"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [399, 230], "role": "junction", "kind": ""},
+        "b": {"at": [719, 465], "role": "junction", "kind": ""},
+        "tl": {"at": [158, 230], "role": "terminal", "kind": "w", "outgoing": false},
+        "tr": {"at": [963, 205], "role": "terminal", "kind": "circle", "outgoing": false},
+        "bl": {"at": [156, 496], "role": "terminal", "kind": "circle", "outgoing": true},
+        "br": {"at": [967, 465], "role": "terminal", "kind": "w", "outgoing": true}
+      },
+      "fixed": [
+        ["a", "tl", "w"],
+        ["br", "b", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-two-paths",
+      "tools": ["solid", "dash"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [398, 360], "role": "junction", "kind": ""},
+        "b": {"at": [730, 360], "role": "junction", "kind": ""},
+        "l": {"at": [149, 360], "role": "terminal", "kind": "w", "outgoing": true},
+        "r": {"at": [970, 360], "role": "terminal", "kind": "w", "outgoing": false}
+      },
+      "fixed": [
+        ["l", "a", "w"],
+        ["b", "r", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"],
+      "parallel_lines": true,
+      "bends": [
+        ["a", "b", "dash", 115],
+        ["b", "a", "solid", 2]
+      ]
+    },
+    {
+      "id": "w-photon-neutrinos",
+      "tools": ["solid", "dash", "w"],
+      "brush": "solid",
+      "nodes": {
+        "source": {"at": [337, 350], "role": "junction", "kind": ""},
+        "a": {"at": [555, 350], "role": "junction", "kind": ""},
+        "b": {"at": [756, 175], "role": "junction", "kind": ""},
+        "c": {"at": [756, 521], "role": "junction", "kind": ""},
+        "tl": {"at": [147, 194], "role": "terminal", "kind": "circle", "outgoing": true},
+        "bl": {"at": [147, 506], "role": "terminal", "kind": "circle", "outgoing": false},
+        "tr": {"at": [987, 175], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "br": {"at": [987, 521], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "p": {"at": [866, 175], "role": "port", "kind": ""},
+        "q": {"at": [866, 521], "role": "port", "kind": ""}
+      },
+      "fixed": [
+        ["tl", "source", "circle"],
+        ["source", "bl", "circle"],
+        ["source", "a", "wave"],
+        ["tr", "p", "nu_e"],
+        ["q", "br", "nu_e"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-double-exchange",
+      "tools": ["solid", "dash", "wave", "w"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [351, 350], "role": "junction", "kind": ""},
+        "b": {"at": [456, 167], "role": "junction", "kind": ""},
+        "c": {"at": [666, 167], "role": "junction", "kind": ""},
+        "d": {"at": [771, 350], "role": "junction", "kind": ""},
+        "e": {"at": [666, 533], "role": "junction", "kind": ""},
+        "g": {"at": [456, 533], "role": "junction", "kind": ""},
+        "l": {"at": [133, 350], "role": "terminal", "kind": "wave"},
+        "r": {"at": [987, 350], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["b", "c", "nu_e", 28]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"],
+      "bends": [
+        ["a", "b", "solid", 28],
+        ["c", "d", "solid", 28],
+        ["d", "e", "solid", 28],
+        ["e", "g", "dash", 28],
+        ["g", "a", "solid", 28]
+      ]
+    },
+    {
+      "id": "w-charged-after-w",
+      "tools": ["solid", "dash"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [407, 232], "role": "junction", "kind": ""},
+        "b": {"at": [702, 463], "role": "junction", "kind": ""},
+        "tl": {"at": [150, 232], "role": "terminal", "kind": "w", "outgoing": false},
+        "tr": {"at": [961, 202], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "bl": {"at": [149, 463], "role": "terminal", "kind": "circle", "outgoing": false},
+        "br": {"at": [968, 463], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["a", "tl", "w"],
+        ["b", "br", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-radiation-network",
+      "tools": ["solid", "dash", "wave", "w"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [344, 204], "role": "junction", "kind": ""},
+        "b": {"at": [588, 204], "role": "junction", "kind": ""},
+        "c": {"at": [777, 204], "role": "junction", "kind": ""},
+        "d": {"at": [498, 351], "role": "junction", "kind": ""},
+        "e": {"at": [498, 501], "role": "junction", "kind": ""},
+        "f": {"at": [777, 501], "role": "junction", "kind": ""},
+        "tl": {"at": [137, 204], "role": "terminal", "kind": "w", "outgoing": false},
+        "tr": {"at": [980, 204], "role": "terminal", "kind": "circle", "outgoing": true},
+        "bl": {"at": [137, 501], "role": "terminal", "kind": "circle", "outgoing": false},
+        "br": {"at": [980, 501], "role": "terminal", "kind": "w", "outgoing": true}
+      },
+      "fixed": [
+        ["a", "tl", "w"],
+        ["br", "f", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-gauge-rails",
+      "tools": ["wave"],
+      "brush": "wave",
+      "nodes": {
+        "a": {"at": [560, 215], "role": "junction", "kind": ""},
+        "b": {"at": [560, 481], "role": "junction", "kind": ""},
+        "tl": {"at": [143, 215], "role": "terminal", "kind": "w", "outgoing": false},
+        "tr": {"at": [975, 215], "role": "terminal", "kind": "w", "outgoing": true},
+        "bl": {"at": [143, 481], "role": "terminal", "kind": "w", "outgoing": false},
+        "br": {"at": [975, 481], "role": "terminal", "kind": "w", "outgoing": true}
+      },
+      "fixed": [
+        ["a", "tl", "w"],
+        ["tr", "a", "w"],
+        ["b", "bl", "w"],
+        ["br", "b", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-annihilation",
+      "tools": ["w", "solid", "wave"],
+      "brush": "w",
+      "nodes": {
+        "a": {"at": [381, 348], "role": "junction", "kind": ""},
+        "b": {"at": [738, 348], "role": "junction", "kind": ""},
+        "tl": {"at": [164, 153], "role": "terminal", "kind": "w", "outgoing": false},
+        "tr": {"at": [963, 145], "role": "terminal", "kind": "circle", "outgoing": true},
+        "bl": {"at": [151, 544], "role": "terminal", "kind": "w", "outgoing": true},
+        "br": {"at": [969, 541], "role": "terminal", "kind": "circle", "outgoing": false}
+      },
+      "fixed": [
+        ["a", "tl", "w"],
+        ["tr", "b", "circle"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-diamond",
+      "tools": ["w", "wave"],
+      "brush": "w",
+      "nodes": {
+        "a": {"at": [335, 348], "role": "junction", "kind": ""},
+        "b": {"at": [559, 151], "role": "junction", "kind": ""},
+        "c": {"at": [790, 348], "role": "junction", "kind": ""},
+        "d": {"at": [559, 545], "role": "junction", "kind": ""},
+        "l": {"at": [134, 348], "role": "terminal", "kind": "wave"},
+        "r": {"at": [992, 348], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["b", "a", "w"],
+        ["d", "c", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-loop-links",
+      "tools": ["solid", "dash", "wave", "w"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [426, 171], "role": "junction", "kind": ""},
+        "b": {"at": [697, 171], "role": "junction", "kind": ""},
+        "c": {"at": [697, 529], "role": "junction", "kind": ""},
+        "d": {"at": [426, 529], "role": "junction", "kind": ""},
+        "i": {"at": [426, 350], "role": "junction", "kind": ""},
+        "j": {"at": [697, 350], "role": "junction", "kind": ""},
+        "p": {"at": [271, 350], "role": "junction", "kind": ""},
+        "q": {"at": [852, 350], "role": "junction", "kind": ""},
+        "l": {"at": [117, 350], "role": "terminal", "kind": "wave"},
+        "r": {"at": [1007, 350], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["a", "i", "circle"],
+        ["d", "c", "nu_e"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"]
+    },
+    {
+      "id": "w-nested",
+      "tools": ["solid", "dash", "wave", "w"],
+      "brush": "solid",
+      "nodes": {
+        "l": {"at": [346, 350], "role": "junction", "kind": ""},
+        "t": {"at": [560, 136], "role": "junction", "kind": ""},
+        "r": {"at": [774, 350], "role": "junction", "kind": ""},
+        "b": {"at": [560, 564], "role": "junction", "kind": ""},
+        "p": {"at": [452, 350], "role": "junction", "kind": ""},
+        "u": {"at": [560, 242], "role": "junction", "kind": ""},
+        "q": {"at": [668, 350], "role": "junction", "kind": ""},
+        "v": {"at": [560, 458], "role": "junction", "kind": ""},
+        "in": {"at": [113, 350], "role": "terminal", "kind": "wave"},
+        "out": {"at": [1007, 350], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["r", "t", "w", -63]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w"],
+      "bends": [
+        ["l", "t", "solid", 63],
+        ["b", "r", "w", -63],
+        ["b", "l", "solid", 63],
+        ["u", "p", "w", -32],
+        ["p", "v", "w", -32],
+        ["u", "q", "solid", 32],
+        ["q", "v", "solid", 32]
+      ]
+    },
+    {
+      "id": "w-z-first",
+      "tools": ["z", "w"],
+      "brush": "z",
+      "nodes": {
+        "a": {"at": [460, 350], "role": "junction", "kind": ""},
+        "tl": {"at": [164, 218], "role": "terminal", "kind": "circle", "outgoing": true},
+        "bl": {"at": [164, 482], "role": "terminal", "kind": "circle", "outgoing": false},
+        "r": {"at": [956, 350], "role": "terminal", "kind": "z"}
+      },
+      "fixed": [
+        ["tl", "a", "circle"],
+        ["a", "bl", "circle"]
+      ],
+      "free_junctions": 0,
+      "guide": ["a", "r"],
+      "species": ["circle"],
+      "forces": ["w", "z"],
+      "directed": true
+    },
+    {
+      "id": "w-z-gauge-rails",
+      "tools": ["z", "w"],
+      "brush": "z",
+      "nodes": {
+        "tl": {"at": [412, 238], "role": "junction", "kind": ""},
+        "tr": {"at": [708, 238], "role": "junction", "kind": ""},
+        "bl": {"at": [412, 460], "role": "junction", "kind": ""},
+        "br": {"at": [708, 460], "role": "junction", "kind": ""},
+        "l1": {"at": [164, 238], "role": "terminal", "kind": "w", "outgoing": false},
+        "r1": {"at": [956, 238], "role": "terminal", "kind": "w", "outgoing": true},
+        "l2": {"at": [164, 460], "role": "terminal", "kind": "w", "outgoing": true},
+        "r2": {"at": [956, 460], "role": "terminal", "kind": "w", "outgoing": false}
+      },
+      "fixed": [
+        ["tl", "l1", "w"],
+        ["r1", "tr", "w"],
+        ["l2", "bl", "w"],
+        ["br", "r2", "w"],
+        ["tr", "tl", "w"],
+        ["bl", "br", "w"],
+        ["tl", "bl", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": [],
+      "forces": ["wave", "w", "z"],
+      "directed": true,
+      "w_charge": true
+    },
+    {
+      "id": "w-z-neutrino-rails",
+      "tools": ["wave", "w", "z"],
+      "brush": "wave",
+      "nodes": {
+        "top": {"at": [560, 238], "role": "junction", "kind": ""},
+        "topl": {"at": [164, 238], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "topr": {"at": [956, 238], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "bottom": {"at": [560, 460], "role": "junction", "kind": ""},
+        "bottoml": {"at": [164, 460], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "bottomr": {"at": [956, 460], "role": "terminal", "kind": "nu_e", "outgoing": false}
+      },
+      "fixed": [
+        ["topl", "top", "nu_e"],
+        ["top", "topr", "nu_e"],
+        ["bottoml", "bottom", "nu_e"],
+        ["bottom", "bottomr", "nu_e"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["nu_e"],
+      "forces": ["wave", "w", "z"],
+      "directed": true
+    },
+    {
+      "id": "w-photon-vertex",
+      "tools": ["wave", "w", "z"],
+      "brush": "z",
+      "nodes": {
+        "j": {"at": [560, 250], "role": "junction", "kind": ""},
+        "l": {"at": [164, 250], "role": "terminal", "kind": "w"},
+        "r": {"at": [956, 250], "role": "terminal", "kind": "w"},
+        "p": {"at": [560, 515], "role": "terminal", "kind": "wave", "outgoing": false}
+      },
+      "fixed": [
+        ["j", "p", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": [],
+      "forces": ["wave", "w", "z"],
+      "directed": true,
+      "w_charge": true
+    },
+    {
+      "id": "w-z-gauge-loop",
+      "tools": ["solid", "dash", "w", "z"],
+      "brush": "solid",
+      "nodes": {
+        "a": {"at": [306, 350], "role": "junction", "kind": ""},
+        "left": {"at": [448, 350], "role": "junction", "kind": ""},
+        "t": {"at": [560, 186], "role": "junction", "kind": ""},
+        "right": {"at": [672, 350], "role": "junction", "kind": ""},
+        "d": {"at": [560, 514], "role": "junction", "kind": ""},
+        "b": {"at": [814, 350], "role": "junction", "kind": ""},
+        "tl": {"at": [140, 218], "role": "terminal", "kind": "circle", "outgoing": true},
+        "br": {"at": [980, 482], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "bl": {"at": [140, 482], "role": "terminal", "kind": "circle", "outgoing": false},
+        "tr": {"at": [980, 218], "role": "terminal", "kind": "nu_e", "outgoing": true}
+      },
+      "fixed": [
+        ["tl", "a", "circle"],
+        ["b", "br", "nu_e"],
+        ["t", "d", "wave"],
+        ["t", "left", "w"],
+        ["d", "right", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "w", "z"],
+      "directed": true,
+      "w_charge": true
+    },
+    {
+      "id": "w-z-neutrino-loop",
+      "tools": ["dash", "z"],
+      "brush": "dash",
+      "nodes": {
+        "a": {"at": [450, 350], "role": "junction", "kind": ""},
+        "t": {"at": [670, 228], "role": "junction", "kind": ""},
+        "b": {"at": [670, 472], "role": "junction", "kind": ""},
+        "l": {"at": [164, 350], "role": "terminal", "kind": "z"},
+        "tr": {"at": [956, 228], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "br": {"at": [956, 472], "role": "terminal", "kind": "nu_e", "outgoing": false}
+      },
+      "fixed": [
+        ["tr", "t", "nu_e"],
+        ["b", "br", "nu_e"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["nu_e"],
+      "forces": ["z"],
+      "directed": true
+    },
+    {
+      "id": "w-radiation-choice",
+      "tools": ["wave", "z"],
+      "brush": "wave",
+      "nodes": {
+        "a": {"at": [370, 232], "role": "junction", "kind": ""},
+        "b": {"at": [370, 468], "role": "junction", "kind": ""},
+        "c": {"at": [750, 232], "role": "junction", "kind": ""},
+        "d": {"at": [750, 468], "role": "junction", "kind": ""},
+        "tl": {"at": [164, 232], "role": "terminal", "kind": "circle", "outgoing": true},
+        "tr": {"at": [956, 232], "role": "terminal", "kind": "circle", "outgoing": false},
+        "bl": {"at": [164, 468], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "br": {"at": [956, 468], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "zr": {"at": [145, 350], "role": "terminal", "kind": "z", "outgoing": true, "radiation_exit": true},
+        "zrp": {"at": [295, 350], "role": "port", "kind": ""},
+        "pr": {"at": [975, 350], "role": "terminal", "kind": "wave", "outgoing": true, "radiation_exit": true},
+        "prp": {"at": [825, 350], "role": "port", "kind": ""}
+      },
+      "fixed": [
+        ["tl", "a", "circle"],
+        ["c", "tr", "circle"],
+        ["bl", "b", "nu_e"],
+        ["d", "br", "nu_e"],
+        ["a", "c", "circle"],
+        ["b", "d", "nu_e"],
+        ["zr", "zrp", "z"],
+        ["pr", "prp", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "z"],
+      "directed": false,
+      "show_arrows": true
+    },
+    {
+      "id": "w-z-finale",
+      "tools": ["solid", "dash", "z"],
+      "brush": "solid",
+      "nodes": {
+        "n_in": {"at": [284, 146], "role": "junction", "kind": ""},
+        "n_t": {"at": [444, 146], "role": "junction", "kind": ""},
+        "n_tr": {"at": [604, 146], "role": "junction", "kind": ""},
+        "box_tl": {"at": [764, 146], "role": "junction", "kind": ""},
+        "box_tr": {"at": [924, 146], "role": "junction", "kind": ""},
+        "e_in": {"at": [284, 274], "role": "junction", "kind": ""},
+        "e_t": {"at": [444, 274], "role": "junction", "kind": ""},
+        "n_m": {"at": [604, 274], "role": "junction", "kind": ""},
+        "box_bl": {"at": [764, 274], "role": "junction", "kind": ""},
+        "box_br": {"at": [924, 274], "role": "junction", "kind": ""},
+        "loop_tl": {"at": [124, 402], "role": "junction", "kind": ""},
+        "loop_tr": {"at": [284, 402], "role": "junction", "kind": ""},
+        "e_m": {"at": [444, 402], "role": "junction", "kind": ""},
+        "n_r": {"at": [604, 402], "role": "junction", "kind": ""},
+        "n_out": {"at": [764, 402], "role": "junction", "kind": ""},
+        "loop_bl": {"at": [124, 530], "role": "junction", "kind": ""},
+        "loop_br": {"at": [284, 530], "role": "junction", "kind": ""},
+        "e_b": {"at": [444, 530], "role": "junction", "kind": ""},
+        "e_br": {"at": [604, 530], "role": "junction", "kind": ""},
+        "e_out": {"at": [764, 530], "role": "junction", "kind": ""},
+        "nl": {"at": [124, 146], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "el": {"at": [124, 274], "role": "terminal", "kind": "circle", "outgoing": true},
+        "nr": {"at": [924, 402], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "er": {"at": [924, 530], "role": "terminal", "kind": "circle", "outgoing": false}
+      },
+      "fixed": [
+        ["nl", "n_in", "nu_e"],
+        ["el", "e_in", "circle"],
+        ["n_out", "nr", "nu_e"],
+        ["e_out", "er", "circle"],
+        ["box_bl", "box_tr", "wave"],
+        ["e_m", "e_br", "wave"],
+        ["loop_bl", "loop_tr", "z"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "species": ["circle", "nu_e"],
+      "forces": ["wave", "z"],
+      "directed": true
+    }
+  ]
+}

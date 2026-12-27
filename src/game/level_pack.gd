@@ -2,7 +2,6 @@ extends RefCounted
 ## Versioned exchange between the game and other level authoring tools.
 
 const B := preload("res://src/game/boards.gd")
-const Paper := preload("res://src/game/paper.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const P := preload("res://src/game/particles.gd")
 const FORMAT := "feynman-levels"
@@ -84,16 +83,13 @@ static func decode(raw: String, originals: Array) -> Dictionary:
 		for key in ["replay_policy", "show_arrows"]:
 			if not board.has(key) and base.has(key):
 				board[key] = base[key]
-		var problem := _validate(board)
+		var problem := prepare(board)
 		if not problem.is_empty():
 			return {"error": "%s: %s" % [board.id, problem]}
 		if not board.has("replay_policy") and board.get("parallel_lines", false) \
 				and board.get("species", [B.CIRCLE]) == [B.CIRCLE]:
 			board.replay_policy = B.REPLAY_QED
-		for node: Dictionary in board.nodes.values():
-			node.at = Vector2(node.at[0], node.at[1])
 		board.chapter = int(board.chapter)
-		board.free_junctions = int(board.free_junctions)
 		levels[board.id] = board
 	if order == null:
 		return {"levels": levels}
@@ -183,7 +179,18 @@ static func _draft_id(id: String) -> bool:
 		and suffix.is_valid_hex_number() and not suffix.begins_with("-") and not suffix.begins_with("+")
 
 
-static func _validate(board: Dictionary) -> String:
+# Campaign files and editor imports share the same format inside each record.
+static func prepare(board: Dictionary) -> String:
+	var problem := validate(board)
+	if not problem.is_empty():
+		return problem
+	for node: Dictionary in board.nodes.values():
+		node.at = Vector2(node.at[0], node.at[1])
+	board.free_junctions = int(board.free_junctions)
+	return ""
+
+
+static func validate(board: Dictionary, spatial := false) -> String:
 	if not board.get("nodes") is Dictionary or board.nodes.size() > 64:
 		return "Expected up to 64 named nodes."
 	if board.has("place_hint") and not _position(board.place_hint):
@@ -197,7 +204,10 @@ static func _validate(board: Dictionary) -> String:
 			return "Unknown role on node %s." % id
 		if not (_known_kind(node.get("kind")) if node.role == "terminal" else node.get("kind") == ""):
 			return "Invalid particle on node %s." % id
-		if not _position(node.get("at")):
+		if spatial:
+			if not coordinates(node.get("at"), 3):
+				return "Node %s needs three coordinates." % id
+		elif not _position(node.get("at")):
 			return "Node %s is outside the board." % id
 		if node.has("outgoing") and not node.outgoing is bool:
 			return "Node %s needs a boolean outgoing flag." % id
@@ -260,9 +270,12 @@ static func _stroke(nodes: Dictionary, edge: Variant) -> bool:
 		and _known_kind(edge[2]) and (edge.size() == 3 or (_number(edge[3]) and absf(edge[3]) <= 500.0)))
 
 
+static func coordinates(value: Variant, dimensions: int) -> bool:
+	return value is Array and value.size() == dimensions and value.all(_number)
+
+
 static func _position(at: Variant) -> bool:
-	return (at is Array and at.size() == 2 and _number(at[0]) and _number(at[1])
-		and Paper.FIELD.grow(0.1).has_point(Vector2(at[0], at[1])))
+	return coordinates(at, 2) and B.FIELD.grow(0.1).has_point(Vector2(at[0], at[1]))
 
 
 static func _pair(nodes: Dictionary, a: Variant, b: Variant) -> bool:

@@ -1,0 +1,20 @@
+{
+  "electron": "\\mathcal{L}_{e}=\\bar\\psi_e(i\\gamma^\\mu\\partial_\\mu-m_e)\\psi_e",
+  "photon": "\\mathcal{L}_{\\gamma}=-\\tfrac14 F_{\\mu\\nu}F^{\\mu\\nu}",
+  "qed": "\\mathcal{L}_{\\rm int}=-e\\, A_\\mu J_{\\rm em}^{\\mu},\\qquad J_{\\rm em}^{\\mu}=\\sum_f Q_f\\bar f\\gamma^\\mu f",
+  "neutrino": "\\mathcal{L}_{\\nu}\\simeq i\\bar\\nu_{\\ell L}\\gamma^\\mu\\partial_\\mu\\nu_{\\ell L}",
+  "charged": "\\mathcal{L}_{\\rm CC}=-\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr),\\qquad J_+^\\mu=\\sum_\\ell\\bar\\nu_\\ell\\gamma^\\mu P_L\\ell",
+  "neutral": "\\mathcal{L}_{\\rm NC}=-\\frac{g}{\\cos\\theta_W}Z_\\mu J_Z^\\mu",
+  "weak": "\\mathcal{L}_{\\rm weak}\\supset -\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr)-\\frac{g}{\\cos\\theta_W}Z_\\mu J_Z^\\mu",
+  "ew": "\\mathcal{L}_{\\rm EW}\\supset -e\\, A_\\mu J_{\\rm em}^{\\mu}-\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr)-\\frac{g}{\\cos\\theta_W}Z_\\mu J_Z^\\mu",
+  "ew_gauge": "\\mathcal{L}_{\\rm EW}\\supset -\\tfrac14[(W^a_{\\mu\\nu})^2+(B_{\\mu\\nu})^2]-e\\, A_\\mu J_{\\rm em}^{\\mu}-\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr)",
+  "wwz": "\\mathcal{L}_{\\rm EW}\\supset -\\tfrac14[(W^a_{\\mu\\nu})^2+(B_{\\mu\\nu})^2],\\qquad g_{WWZ}=g\\cos\\theta_W",
+  "yang_mills": "\\mathcal{L}_{\\rm YM}=-\\tfrac14 G^a_{\\mu\\nu}G^{a\\,\\mu\\nu},\\quad G^a_{\\mu\\nu}=\\partial_\\mu G^a_\\nu-\\partial_\\nu G^a_\\mu+g_s f^{abc}G^b_\\mu G^c_\\nu",
+  "qcd": "\\mathcal{L}_{\\rm QCD}\\supset \\bar q\\,i\\gamma^\\mu D_\\mu q-\\tfrac14 G^a_{\\mu\\nu}G^{a\\,\\mu\\nu}",
+  "qcd_qed": "\\mathcal{L}\\supset \\bar q\\,i\\gamma^\\mu D_\\mu q-\\tfrac14 G^a_{\\mu\\nu}G^{a\\,\\mu\\nu}-e\\, A_\\mu J_{\\rm em}^{\\mu}",
+  "mixed": "\\mathcal{L}_{\\rm int}\\supset -e\\, A_\\mu J_{\\rm em}^{\\mu}-g_s G^a_\\mu\\bar q\\gamma^\\mu T^a q",
+  "quark_free": "\\mathcal{L}_{\\rm free}=\\sum_f\\bar q_f(i\\gamma^\\mu\\partial_\\mu-m_f)q_f",
+  "qcd_weak": "\\mathcal{L}_{\\rm int}\\supset -\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr)-g_s G^a_\\mu\\bar q\\gamma^\\mu T^a q",
+  "qcd_ew": "\\mathcal{L}_{\\rm int}\\supset -e\\, A_\\mu J_{\\rm em}^{\\mu}-\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr)-\\frac{g}{\\cos\\theta_W}Z_\\mu J_Z^\\mu-g_s G^a_\\mu\\bar q\\gamma^\\mu T^a q",
+  "flavor": "\\mathcal{L}_{\\rm CC}=-\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr),\\quad J_+^\\mu=\\bar u_i\\gamma^\\mu P_L V_{ij}d_j+\\bar\\nu_\\ell\\gamma^\\mu P_L\\ell"
+}
