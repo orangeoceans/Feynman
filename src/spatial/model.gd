@@ -18,6 +18,8 @@ var _pick_paths := {}
 var draft: Structure
 var settled := false
 var frame := 0
+var _pulse := 0.0
+var _open: Array[Node2D] = []
 var ink := Node2D.new()
 var highlights := Node2D.new()
 var actors := Node2D.new()
@@ -173,6 +175,7 @@ func build(drawing: Structure, solved: bool) -> void:
 	settled = solved
 	_replay = null
 	actors.queue_redraw()
+	_open.clear()
 	for child in ink.get_children():
 		child.free()
 	for edge: Array in draft.edges:
@@ -182,6 +185,8 @@ func build(drawing: Structure, solved: bool) -> void:
 	for id in draft.nodes:
 		var point := _layer()
 		point.draw.connect(_point.bind(point, id))
+		if draft.remaining(id) > 0:
+			_open.append(point)
 	_order()
 	highlights.queue_redraw()
 
@@ -213,6 +218,12 @@ func _redraw_ink() -> void:
 		child.queue_redraw()
 
 
+func pulse(value: float) -> void:
+	_pulse = value
+	for layer in _open:
+		layer.queue_redraw()
+
+
 func wiggle(next: int) -> void:
 	if not settled and frame != next:
 		frame = next
@@ -230,12 +241,10 @@ func _stroke(canvas: Node2D, edge: Array) -> void:
 	canvas.set_meta(Sketch.FRAME_KEY, frame)
 	var marks := Notation.direction_marks(PackedVector2Array([a, b]), edge[2], Paper.INK,
 		draft.board, Notation.STROKE_WIDTH)
-	var clips := marks.map(func(mark): return mark.disk)
-	# A translucent socket must still be hollow.
-	if draft.can_attach(edge[0]):
-		clips.append(Notation._disk(a, 11.0))
-	if draft.can_attach(edge[1]):
-		clips.append(Notation._disk(b, 11.0))
+	var clips := marks.map(func(mark): return mark.outline)
+	for end in 2:
+		var radius := 15.0 if draft.remaining(edge[end]) else 8.0
+		clips.append(Notation._disk(a if end == 0 else b, radius))
 	Notation.stroke(canvas, a, b, edge[2], Paper.INK, draft.board, Notation.STROKE_WIDTH,
 		8.0, 0, 0, PackedVector2Array(), clips, not settled)
 	Notation.draw_marks(canvas, marks, not settled)
@@ -245,14 +254,7 @@ func _point(canvas: Node2D, id: String) -> void:
 	var p := _xy(id)
 	canvas.set_meta(Sketch.FRAME_KEY, frame)
 	canvas.material.set_shader_parameter("opacity", Vector2.ONE * opacity(id))
-	if draft.nodes[id].role == Structure.Board.TERMINAL:
-		Notation.terminal(canvas, p, draft.terminal_kind(id), Paper.INK, Paper.PAPER, draft.board, not settled)
-	elif draft.can_attach(id):
-		Paper._socket(canvas, p, false)
-	elif settled:
-		canvas.draw_circle(p, 6.5, Paper.INK, true, -1, true)
-	else:
-		Sketch.stamp(canvas, p, 6.5, Paper.INK)
+	Paper.point(canvas, p, draft.remaining(id), false, _pulse, not settled)
 
 
 func imprint(canvas: Node2D) -> void:

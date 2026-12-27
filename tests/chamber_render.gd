@@ -347,8 +347,10 @@ func _replay_fade() -> void:
 	game.set_process(false)
 	game._open(game.chapter_starts[2])
 	game.draft.add("w", "a", P.W)
-	var joint := Vector2i(game.to_global(game.draft.nodes.a.at))
-	var terminal := Vector2i(game.to_global(game.draft.nodes.e.at))
+	# Sample the white rims. Both interiors are hollow once connected.
+	var rim := Vector2i(8, 0)
+	var joint := Vector2i(game.to_global(game.draft.nodes.a.at)) + rim
+	var terminal := Vector2i(game.to_global(game.draft.nodes.e.at)) + rim
 	var eraser := Rect2i(game.to_global(Paper.ERASE.get_center() - Vector2(11, 11)), Vector2i(22, 22))
 	var level_number := Rect2i(game.to_global(Vector2(87, 54)), Vector2i(65, 31))
 	var retry := Rect2i(game.to_global(Paper.RETRY.position), Paper.RETRY.size)
@@ -359,6 +361,7 @@ func _replay_fade() -> void:
 	await RenderingServer.frame_post_draw
 	var frame := view.get_texture().get_image()
 	_expect(shift.y > 0 and frame.get_pixelv(joint + shift).r8 > 240 and game.figure == null
+		and frame.get_pixelv(joint + shift - rim).r8 < 60 and frame.get_pixelv(terminal + shift - rim).r8 < 60
 		and _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size))
 		and not _has_light_pixels(frame, editor_area)
 		and frame.get_pixelv(palette_space + shift) == frame.get_pixelv(palette_space + shift - Vector2i(0, 30)),
@@ -393,7 +396,7 @@ func _replay_fade() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	frame = view.get_texture().get_image()
-	var line := frame.get_pixelv(Vector2i(Vector2(joint).lerp(Vector2(terminal), 0.12))).r8
+	var line := frame.get_pixelv(Vector2i(Vector2(joint - rim).lerp(Vector2(terminal - rim), 0.12))).r8
 	_expect(line > 50 and line < 100 and absi(frame.get_pixelv(joint).r8 - line) <= 1
 		and absi(frame.get_pixelv(terminal).r8 - line) <= 1,
 		"the replay fades a line, its junction and its terminal to the same brightness")
@@ -450,7 +453,7 @@ func _spatial_fade() -> void:
 	for id in ["a0", "a2", "b1", "b3"]:
 		var opacity := replay.opacity(replay.story_at(1.0)) * model.opacity(id)
 		var expected := lerpf(background, 255.0, opacity)
-		var actual := frame.get_pixelv(Vector2i(model.at(id))).r8
+		var actual := frame.get_pixelv(Vector2i(model.at(id) + Vector2(8.5, 0))).r8
 		_expect(absf(actual - expected) < 3.0, "spatial replay fades the overlapping ink once at " + id)
 	view.queue_free()
 
@@ -476,8 +479,53 @@ func _photon_tips() -> void:
 		var frame := view.get_texture().get_image()
 		_expect(frame.get_pixel(30, 60).a > 0.9 and frame.get_pixel(513, 60).a > 0.9,
 			"both photon tips extend past the clipping plane in frame %d" % i)
-		_expect(frame.get_pixel(272, 60).a > 0.9 and frame.get_pixel(242, 60).a < 0.1
-			and frame.get_pixel(302, 60).a < 0.1, "the wave stops outside the badge cutout")
+		_expect(frame.get_pixel(272, 60).a > 0.9 and frame.get_pixel(248, 60).a < 0.1
+			and frame.get_pixel(296, 60).a < 0.1, "the wave stops outside the badge cutout")
+	view.queue_free()
+
+
+# Isolate the symbols so a moving stroke or pulse cannot hide a static stamp.
+func _sketch_symbols() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(480, 192)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var ink := Node2D.new()
+	view.add_child(ink)
+	ink.scale = Vector2.ONE * 2
+	ink.draw.connect(func():
+		for sketch in [true, false]:
+			var y := 24 if sketch else 72
+			for i in 3:
+				var at := Vector2(24 + i * 48, y)
+				var span := Vector2(60, 0)
+				var marks := Paper.Notation.direction_marks(PackedVector2Array([at - span, at + span]),
+					B.WAVE if i == 2 else B.SOLID, Color.WHITE, {"directed": i == 1}, 5)
+				Paper.Notation.draw_marks(ink, marks, sketch)
+			Paper.point(ink, Vector2(168, y), 0, false, 0.0, sketch)
+			Paper.point(ink, Vector2(216, y), 4, false, 0.0, sketch))
+	var frames: Array[Image] = []
+	for i in 2:
+		ink.set_meta(Paper.Sketch.FRAME_KEY, i)
+		ink.queue_redraw()
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var frame := view.get_texture().get_image()
+		frames.append(frame)
+		_expect(frame.get_pixel(144, 48).a < 0.1 and frame.get_pixel(144, 28).a > 0.9,
+			"the hand-drawn arrow is cut through the diamond")
+	var symbols := ["plain diamond", "arrow diamond", "neutral diamond", "closed ring", "open ring"]
+	for i in symbols.size():
+		var area := Rect2i(i * 96, 0, 96, 96)
+		_expect(frames[0].get_region(area).get_data() != frames[1].get_region(area).get_data(),
+			symbols[i] + " changes with the pen frame")
+	var dots := Rect2i(411, 27, 42, 42)
+	_expect(frames[0].get_region(dots).get_data() != frames[1].get_region(dots).get_data(),
+		"the connection dots wiggle independently of the pulse")
+	var clean := Rect2i(0, 96, 480, 96)
+	_expect(frames[0].get_region(clean).get_data() == frames[1].get_region(clean).get_data(),
+		"accepted symbols ignore the pen frame")
 	view.queue_free()
 
 
@@ -675,6 +723,7 @@ func _run() -> void:
 	await _replay_fade()
 	await _spatial_fade()
 	await _photon_tips()
+	await _sketch_symbols()
 	await _palette_opacity()
 	await _sketch_frames()
 	await _book_dissolve()

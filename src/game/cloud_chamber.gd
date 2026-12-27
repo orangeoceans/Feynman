@@ -84,6 +84,7 @@ var _vapor_time := 0.0
 var _diagram_mask: DiagramMask
 var _diagram_layers: Array[Sprite2D] = []
 var _drops: Tracks
+var _puffs: Tracks
 var _next_diagram := 0.5
 var _wakes_pending := false
 var _deposit := ShaderMaterial.new()
@@ -118,6 +119,7 @@ func _ready() -> void:
 	_bake_curl()
 
 	_drops = Tracks.new(rng)
+	_puffs = Tracks.new(rng)
 	_deposit.shader = DROPLETS
 	_button_deposit.shader = DROPLETS
 	_button_deposit.set_shader_parameter("slice", Vector2(0.0, 1.0))
@@ -129,11 +131,12 @@ func _ready() -> void:
 		_material(velocity[i]).set_shader_parameter("curl", _curl.get_texture())
 		_material(density[i]).set_shader_parameter("vapor", VAPOR)
 		# Both targets share the same deposit geometry. Only the back buffer draws.
-		var emitter := MultiMeshInstance2D.new()
-		emitter.material = _deposit
-		emitter.multimesh = _drops
-		density[i].add_child(emitter)
-		_emitters.append(emitter)
+		for batch in [_drops, _puffs]:
+			var emitter := MultiMeshInstance2D.new()
+			emitter.material = _deposit if batch == _drops else _button_deposit
+			emitter.multimesh = batch
+			density[i].add_child(emitter)
+			_emitters.append(emitter)
 		var wisp := ColorRect.new()
 		wisp.size = Vector2(60, 58)
 		wisp.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -190,15 +193,17 @@ func resize(extent: Vector2) -> void:
 	_wakes_pending = false
 	# Bound the longer dimension even in portrait windows.
 	var grid := Vector2i((extent * density_width / maxf(extent.x, extent.y)).round()).max(Vector2i(2, 2))
+	var grid_scale := Vector2(grid) / extent
+	for emitter in _emitters:
+		emitter.scale = grid_scale
 	for i in 2:
 		density[i].size = grid
 		velocity[i].size = (grid / velocity_divisor).max(Vector2i(2, 2))
 		_material(density[i]).set_shader_parameter("extent", extent)
 		_material(velocity[i]).set_shader_parameter("extent", extent)
-		_emitters[i].scale = Vector2(grid) / extent
-		_button_wisps[i].scale = _emitters[i].scale
-		_text_layers[i].scale = _emitters[i].scale
-		_text_layers[i].position = (-position - fog.position) * _emitters[i].scale
+		_button_wisps[i].scale = grid_scale
+		_text_layers[i].scale = grid_scale
+		_text_layers[i].position = (-position - fog.position) * grid_scale
 	_diagram_mask.resize(grid, extent, _text_layers[0].transform)
 	mist.set_shader_parameter("static_mist", true)
 	_reset = true
@@ -257,6 +262,8 @@ func _process(delta: float) -> void:
 	vapor.set_shader_parameter("ambient_scale", _ambient_scale())
 	vapor.set_shader_parameter("vapor_time", _vapor_time)
 	_update_tracks(dt)
+	_puffs.visible_instance_count = _puffs.count
+	_puffs.count = 0
 	_update_button_wisp(_button_wisps[back], dt)
 	lettering.deposit(_text_layers[back], text_condensation_strength)
 	_diagram_mask.deposit(_diagram_layers[back], line_condensation_strength)
@@ -306,9 +313,15 @@ func dissolve_ink(draw_ink: Callable) -> void:
 func clear_diagram() -> void:
 	if not still:
 		_diagram_mask.clear_pending()
+		_puffs.count = 0
 
 
 # Diagram positions are relative to the parent. The density grid starts at the fog's top left.
+func puff(at: Vector2, size := 1.0) -> void:
+	if not still:
+		_puffs.puff(at - position - fog.position, size)
+
+
 func emit_particle(kind: String, at: Vector2) -> void:
 	if still:
 		return

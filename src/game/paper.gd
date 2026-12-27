@@ -26,7 +26,7 @@ const CHECK_BADGE_SIZE := 48.0
 const RETRY := Rect2(954, 671, 79, 64)
 const NOTE := Rect2(PALETTE.position.x, PALETTE.position.y, CHECK.position.x - PALETTE.position.x - 32, 143)
 const PALETTE_ROW := Rect2(87, 603, 946, 64)
-const TAG_BADGE := Vector2(20, -14)
+const TAG_BADGE := Vector2(23, -17)
 const PAPER := Color("#1c2521")
 const INK := Color.WHITE
 const GRAPHITE := Color("#f0f4fa")
@@ -272,7 +272,8 @@ static func draw_line_ink(canvas: Node2D, draft: Diagram, line: Dictionary, phas
 
 
 static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: String, pointer: Vector2,
-		snap: String, hover: String, free_target: bool, settled: bool, selected: int, boson_phase: float, sketch: bool) -> void:
+		snap: String, hover: String, free_target: bool, settled: bool, selected: int, boson_phase: float,
+		sketch: bool, pulse := 0.0) -> void:
 	var tag: Array = draft.board.get("tag", [])
 	if selected >= 0:
 		var i: int = draft.board.fixed.size() + selected
@@ -287,46 +288,18 @@ static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		Notation.gesture_stroke(canvas, start, target, brush, tint,
 			draft.board, Notation.STROKE_WIDTH, move.bend, boson_phase, sketch)
 		if free_target and not crossing:
-			_socket(canvas, pointer, true)
+			point(canvas, pointer, 3 if draft.board.get("free_four_way", false) else 2, true, 0.0, sketch)
 
-	var center := _diagram_center(draft.board.nodes)
 	for id in draft.nodes:
 		var node: Dictionary = draft.nodes[id]
 		var at: Vector2 = node.at
-		if node.role == Board.TERMINAL:
-			var kind := draft.terminal_kind(id, settled)
-			if not settled and not tag.is_empty() and id == tag[0]:
-				_tag_badge(canvas, at, draft.can_attach(id))
-			if kind.is_empty():
-				var outward := center.direction_to(at) if at != center else Vector2.RIGHT
-				if sketch:
-					Sketch.stamp(canvas, at, 8.75, INK, Sketch.Stamp.OPEN_RING)
-					Sketch.stamp(canvas, at + outward * 15.0, 7.0, INK, Sketch.Stamp.POINTER, outward.angle() + PI)
-				else:
-					canvas.draw_circle(at, 7.5, INK, false, 2.3, true)
-					var side := outward.orthogonal() * 5.3
-					var base := at + outward * 20.5
-					canvas.draw_colored_polygon(PackedVector2Array([
-						at + outward * 7.0, base - side, base + side,
-					]), INK)
-			else:
-				Notation.terminal(canvas, at, kind, INK, PAPER, draft.board, sketch)
-			if id in [source, snap, hover]:
-				canvas.draw_circle(at, 22, GRAPHITE, false, 1.8, true)
-		elif node.role == Board.JUNCTION:
-			var open := draft.can_attach(id) and not settled
-			var ready: bool = draft.analysis.get("flexible_ready", {}).has(id)
-			if open and not ready:
-				_socket(canvas, at, id in [source, snap, hover])
-			elif sketch:
-				Sketch.stamp(canvas, at, 6.5, INK)
-			else:
-				canvas.draw_circle(at, 6.5, INK, true, -1, true)
-			if open and node.get("capacity", 3) == 4:
-				# The pip marks the fourth slot, even when a flexible junction is already valid.
-				canvas.draw_circle(at + Vector2(0, -22), 3.0, MUTED, true, -1, true)
-		elif draft.can_attach(id):
-			_tip(canvas, draft, id, id in [source, snap, hover])
+		var left := draft.remaining(id)
+		# A completed continuation is now part of a single, uninterrupted line.
+		if node.role == Board.PORT and left == 0:
+			continue
+		point(canvas, at, left, id in [source, snap, hover], pulse, sketch)
+		if not settled and not tag.is_empty() and id == tag[0]:
+			_tag_badge(canvas, at, left > 0)
 
 
 # Draw collinear muon segments once at the last edge so antialiased caps
@@ -355,34 +328,7 @@ static func _muon_span(draft: Diagram, index: int) -> PackedVector2Array:
 	return PackedVector2Array([draft.nodes[ends[0]].at, draft.nodes[ends[1]].at])
 
 
-static func _diagram_center(nodes: Dictionary) -> Vector2:
-	var points := nodes.values()
-	if points.is_empty():
-		return FIELD.get_center()
-	var bounds := Rect2(points[0].at, Vector2.ZERO)
-	for node: Dictionary in points:
-		bounds = bounds.expand(node.at)
-	return bounds.get_center()
-
-
-static func _tip(canvas: CanvasItem, draft: Diagram, id: String, active: bool) -> void:
-	var at: Vector2 = draft.nodes[id].at
-	var incident: Array = draft.analysis.links[id]
-	var angle := 0.0
-	if not incident.is_empty():
-		var path := draft.centerlines[incident[0]]
-		var neighbor := path[1] if path[0] == at else path[-2]
-		angle = (at - neighbor).angle()
-	if active:
-		canvas.draw_circle(at, 18, ACCENT, false, 1.8, true)
-	canvas.draw_circle(at, 8, PAPER, true, -1, true)
-	# The open mouth faces the continuation. A junction always has a full ring instead.
-	canvas.draw_arc(at, 7, angle + 0.78, angle + TAU - 0.78, 22,
-		ACCENT if active else GRAPHITE, 2.7, true)
-
-
 static func _tag_badge(canvas: CanvasItem, at: Vector2, empty: bool) -> void:
-	canvas.draw_circle(at, 21, HALO, false, 2, true)
 	var badge := at + TAG_BADGE
 	canvas.draw_circle(badge, 9, PAPER, true, -1, true)
 	canvas.draw_circle(badge, 9, ACCENT, false, 1.4, true)
@@ -485,10 +431,27 @@ static func conflict_region(canvas: Node2D, draft: Diagram, region: Dictionary) 
 		canvas.draw_circle(at, 24, ACCENT, false, 2.7, true)
 
 
-static func _socket(canvas: Node2D, at: Vector2, active: bool) -> void:
-	canvas.draw_circle(at, 22, GRAPHITE if active else HALO, false, 1.8, true)
-	canvas.draw_circle(at, 11, WASH if active else PAPER, true, -1, true)
-	canvas.draw_circle(at, 11, GRAPHITE, false, 3.7, true)
+# Dice-like layouts keep the count readable at the smallest zoom.
+static func point(canvas: CanvasItem, at: Vector2, left: int, active := false,
+		pulse := 0.0, sketch := false) -> void:
+	var radius := 8.5 if left == 0 else 16.5 + 3.0 * pulse
+	canvas.draw_circle(at, radius, PAPER, true, -1, true)
+	if sketch:
+		var ring := Sketch.Stamp.CLOSED_POINT if left == 0 else Sketch.Stamp.OPEN_POINT
+		Sketch.stamp(canvas, at, radius * (1.26 if left == 0 else 1.18), INK, ring)
+	else:
+		var weight := 2.8 if left == 0 else 3.0 + 0.7 * pulse
+		canvas.draw_circle(at, radius, INK, false, weight, true)
+	if active:
+		canvas.draw_circle(at, radius + 6.0, ACCENT, false, 1.7, true)
+	var first := -PI / 2 if left == 3 else (PI / 4 if left == 4 else 0.0)
+	var size := radius * (0.30 if left == 1 else 0.215)
+	for i in left:
+		var offset := Vector2.ZERO if left == 1 else Vector2.from_angle(first + TAU * i / left) * radius * 0.45
+		if sketch:
+			Sketch.stamp(canvas, at + offset, size * 1.1, INK)
+		else:
+			canvas.draw_circle(at + offset, size, INK, true, -1, true)
 
 
 static func _label_button(text: Lettering, rect: Rect2, label: String, ink: Color) -> void:

@@ -64,6 +64,8 @@ var show_notes := true
 var typeout := true
 var _ink_frame := 0
 var _ink_elapsed := 0.0
+var _pulse_phase := 0.0
+var _pulse := 0.0
 var chamber: Chamber
 var _last_emitter := ""
 var _options := _launch_options()
@@ -284,6 +286,7 @@ func _process(dt: float) -> void:
 	if _spatial():
 		_animate_ink(dt)
 		workbench.view.wiggle(_ink_frame)
+		_pulse_points(dt, workbench.draft, workbench.view)
 		return
 	if _next_level >= 0:
 		_step_interlude(dt)
@@ -291,6 +294,8 @@ func _process(dt: float) -> void:
 	if is_instance_valid(editor) and editor.visible:
 		return
 	_animate_ink(dt)
+	if not solved:
+		_pulse_points(dt, draft)
 	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
 			or draft.edges.any(func(edge: Array) -> bool: return Notation.scrolls(edge[2]))):
 		session.boson_phase = fposmod(session.boson_phase + dt * Notation.BOSON_SCROLL_RATE, 1.0)
@@ -312,6 +317,26 @@ func _process(dt: float) -> void:
 		if session.replay_elapsed >= _play_time():
 			_finish_replay()
 		queue_redraw()
+
+
+func _pulse_points(dt: float, drawing: Diagram, view: Workbench.Model = null) -> void:
+	if chamber.still or (level_picker != null and level_picker.visible) or (view != null and view.settled):
+		return
+	var previous := _pulse_phase
+	_pulse_phase = fposmod(previous + dt, 1.0)
+	_pulse = pow(0.5 - 0.5 * cos(TAU * _pulse_phase), 3)
+	if view != null:
+		view.pulse(_pulse)
+	else:
+		queue_redraw()
+	if previous < 0.44 and _pulse_phase >= 0.44:
+		for id in drawing.nodes:
+			if drawing.remaining(id) == 0:
+				continue
+			if view == null:
+				chamber.puff(drawing.nodes[id].at + diagram_offset)
+			elif Workbench.Model.FIELD.has_point(view.at(id)):
+				chamber.puff(view.at(id), view.zoom)
 
 
 func _animate_ink(dt: float) -> void:
@@ -381,7 +406,7 @@ func _draw() -> void:
 			Paper.draw_edges(self, draft, solved, not solved, session.boson_phase)
 		Paper.overlay(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
-			solved, selected_stroke, session.boson_phase, not solved)
+			solved, selected_stroke, session.boson_phase, not solved, _pulse)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:

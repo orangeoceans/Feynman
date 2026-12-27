@@ -36,6 +36,7 @@ func _run() -> void:
 	_figure_notes()
 	_cloud_chamber()
 	_diagram_tracks()
+	_point_pulses()
 	_continuation_rules()
 	_opening_audit()
 	_rounded_strokes()
@@ -133,6 +134,45 @@ func _cloud_chamber() -> void:
 		and static_chamber._diagram_mask == null and static_chamber._diagram_layers.is_empty(),
 		"reduced motion keeps the vapor still without allocating the simulation")
 	static_chamber.free()
+
+
+func _point_pulses() -> void:
+	var game := Game.instantiate()
+	root.add_child(game)
+	var chamber: Chamber = game.chamber
+	_expect(game.draft.remaining("l") == 0 and game.draft.remaining("lp") == 1,
+		"the attached terminal is quiet and the loose end needs one connection")
+	var four := B.make([P.CURL], P.CURL)
+	B.node(four, "j", 560, 350, B.JUNCTION)
+	four.nodes.j.capacity = 4
+	_expect(Diagram.new(four).remaining("j") == 4, "a bare four-way point shows four dots")
+	game._open(9)
+	var draft: Diagram = game.draft
+	_expect(draft.remaining("a") == 2 and draft.remaining("b") == 3,
+		"junctions show the number of missing strokes")
+	draft.add("a", "b", B.SOLID)
+	draft.add("d", "a", B.SOLID)
+	_expect(draft.remaining("a") == 0 and draft.remaining("b") == 2
+		and draft.undo() and draft.remaining("a") == 1, "connecting and undoing update the dot counts")
+	game._open(3)
+	if not chamber.still:
+		game._process(0.5)
+		var count := chamber._puffs.count
+		_expect(game._pulse > 0.99 and count > 0, "an open point emits vapor near the pulse peak")
+		chamber._process(0.05)
+		_expect(chamber._puffs.visible_instance_count == count, "the vapor enters the density field")
+		game._process(0.5)
+		chamber._process(0.05)
+		_expect(is_zero_approx(game._pulse) and chamber._puffs.visible_instance_count == 0,
+			"the points rest and the previous vapor is not deposited twice")
+		game._process(0.5)
+		_expect(chamber._puffs.count == count, "the next deposit arrives one second later")
+		chamber._process(0.05)
+		game.draft.add("j", "b", B.SOLID)
+		game._process(0.5)
+		game._process(0.5)
+		_expect(chamber._puffs.count == 0, "fully connected points stop emitting before Check")
+	game.free()
 
 
 func _diagram_tracks() -> void:
@@ -944,7 +984,7 @@ func _direction_marks() -> void:
 	var added: int = pilot.edges.size() - 1
 	_expect(arrows.clips[fixed].size() == 1 and arrows.clips[fixed] == arrows.clips[added],
 		"the pilot's editable and fixed strange strands share one arrow between junction and terminal")
-	var mark: Dictionary = arrows.marks.filter(func(item: Dictionary) -> bool: return item.disk == arrows.clips[added][0])[0]
+	var mark: Dictionary = arrows.marks.filter(func(item: Dictionary) -> bool: return item.outline == arrows.clips[added][0])[0]
 	var middle: Vector2 = pilot.nodes.top.at.lerp(pilot.nodes.topr.at, 0.5)
 	_expect(mark.center.is_equal_approx(middle) and mark.ink == Notation.EM_INK
 		and Notation.stroke_ink(P.STRANGE, board, Paper.INK) == P.COLORS.r,
@@ -962,8 +1002,13 @@ func _direction_marks() -> void:
 	var photon := Notation.direction_marks(path, B.WAVE, Paper.INK, {}, 5.0)[0]
 	_expect(electron.plain and electron.ink == Notation.EM_INK,
 		"the opening has solid yellow electron badges without arrows")
-	_expect(photon.neutral and photon.ink == Color.WHITE,
-		"the yellow photon has a white neutral badge")
+	_expect(photon.neutral and photon.ink == Color.WHITE and photon.outline.size() == 4,
+		"the yellow photon has a white neutral diamond")
+	var diagonal := Notation.direction_marks(PackedVector2Array([Vector2.ZERO, Vector2(80, 80)]),
+		P.NU_E, Paper.INK, {"directed": true}, 5.0)[0]
+	_expect(is_equal_approx(diagonal.angle, PI / 4)
+		and diagonal.outline[0] == diagonal.center + Vector2.RIGHT * diagonal.radius,
+		"the arrow follows the line while the diamond stays upright")
 
 	board = B.continuation(B.SOLID, B.CIRCLE)
 	board.directed = true
@@ -1888,7 +1933,7 @@ func _review_changes() -> void:
 	flex.add("@0", "l2p", P.CURL)
 	_expect(not flex.analysis.flexible_ready.has("@0"), "the two-leg flexible ring remains unfinished")
 	flex.add("@0", "r1p", P.CURL)
-	_expect(flex.analysis.flexible_ready.has("@0") and flex.can_attach("@0") and not flex.analysis.valid,
+	_expect(flex.remaining("@0") == 0 and flex.can_attach("@0") and not flex.analysis.valid,
 		"a three-leg flexible ring is locally complete before the whole diagram is finished")
 	flex.add("@0", "r2p", P.CURL)
 	_expect(not flex.can_attach("@0"), "the marked fourth slot closes after a fourth leg")

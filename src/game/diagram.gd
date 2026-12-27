@@ -109,6 +109,14 @@ func can_attach(id: String) -> bool:
 		"capacity", Rules.MAX_DEGREE[nodes[id].role])
 
 
+# A valid three-way vertex can still accept an optional fourth leg.
+func remaining(id: String) -> int:
+	if analysis.get("flexible_ready", {}).has(id):
+		return 0
+	var capacity: int = nodes[id].get("capacity", Rules.MAX_DEGREE[nodes[id].role])
+	return maxi(0, capacity - analysis.links[id].size())
+
+
 func can_place() -> bool:
 	return nodes.size() - board.nodes.size() < board.free_junctions
 

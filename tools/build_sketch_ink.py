@@ -59,7 +59,7 @@ RING = [(34, 2), (44, 3), (54, 9), (60, 19), (62, 31), (60, 43), (55, 52),
         (46, 59), (34, 62), (23, 60), (14, 55), (7, 48), (3, 37), (3, 26), (7, 16), (17, 7)]
 RING_HOLE = [(31, 13), (40, 14), (47, 18), (51, 26), (52, 34), (49, 42),
              (43, 48), (33, 50), (23, 48), (16, 42), (13, 33), (15, 24), (21, 17)]
-STAMPS = [DOT, DOT, RING, SQUARE, TRIANGLE, DASH, RING, POINTER]
+STAMPS = [DOT, DOT, RING, SQUARE, TRIANGLE, DASH, RING, RING]
 
 
 def stamp(draw, index, frame):
@@ -84,7 +84,9 @@ def stamp(draw, index, frame):
         draw_shape([(12 + u * 0.70, 9 + v * 0.73) for u, v in POINTER], fill=0)
     elif index in [2, 6]:
         draw_shape(RING_HOLE, fill=0)
-    # Neutral badges have a central dot. Empty-terminal rings use the same pen ring without it.
+    elif index == 7:
+        # Leave room for up to four dots inside an open point.
+        draw_shape([(32 + (u - 32) * 0.82, 32 + (v - 32) * 0.82) for u, v in RING], fill=0)
     if index == 2:
         draw_shape([(22.5 + u * 0.30, 22.5 + v * 0.30) for u, v in DOT])
 

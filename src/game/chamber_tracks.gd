@@ -19,6 +19,14 @@ func _init(random: RandomNumberGenerator) -> void:
 	visible_instance_count = 0
 
 
+# Soft, irregular plumes deposited along the rim of an open point.
+func puff(center: Vector2, scale: float) -> void:
+	var angle := rng.randf() * TAU
+	for i in mini(12, instance_count - count):
+		var offset := Vector2.from_angle(angle + i * TAU / 12) * 23.0
+		_drop(center + offset * scale, 0.0, 0.38, 6.0 * scale, 10.5 * scale)
+
+
 func ambient(extent: Vector2, brightness: float) -> void:
 	count = 0
 	var roll := rng.randf()

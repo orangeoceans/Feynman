@@ -16,7 +16,7 @@ const STAMP_SIZE := 56.0
 const STAMP_Y := 144.0
 
 enum Brush { PEN, WAVE, ZIGZAG, STRIPE }
-enum Stamp { BLOT, ARROW, RING, SQUARE, TRIANGLE, DASH, OPEN_RING, POINTER }
+enum Stamp { BLOT, ARROW, RING, SQUARE, TRIANGLE, DASH, CLOSED_POINT, OPEN_POINT }
 
 
 # Keep filtering local to the ink. The long, narrow brushes compress unevenly.
@@ -130,11 +130,46 @@ static func stamp(canvas: CanvasItem, center: Vector2, radius: float, tint: Colo
 	var corners := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
 	var uvs := PackedVector2Array()
 	var points := PackedVector2Array()
-	var origin := Vector2(_frame_x(canvas) + kind % 4 * STAMP_SIZE, STAMP_Y + (kind >> 2) * STAMP_SIZE)
+	var origin := _stamp_center(canvas, kind)
 	for corner: Vector2 in corners:
 		points.append(center + ((corner * 2.0 - Vector2.ONE) * radius).rotated(angle))
-		uvs.append((origin + corner * (STAMP_SIZE - 1.0) + Vector2(0.5, 0.5)) / ATLAS_SIZE)
+		uvs.append((origin + (corner - Vector2.ONE * 0.5) * (STAMP_SIZE - 1.0)) / ATLAS_SIZE)
 	canvas.draw_polygon(points, PackedColorArray([tint]), uvs, _stamps)
+
+
+static func _stamp_center(canvas: CanvasItem, kind: Stamp) -> Vector2:
+	return Vector2(_frame_x(canvas), STAMP_Y) + Vector2(kind % 4 + 0.5, (kind >> 2) + 0.5) * STAMP_SIZE
+
+
+# Sample the rim from a tilted pen square and the center from the original
+# badge stamp. The two share an inset boundary so translucent ink never stacks.
+static func diamond(canvas: CanvasItem, at: Vector2, radius: float, tint: Color,
+		kind: Stamp, angle: float) -> void:
+	const TILT := PI * 0.25
+	const HALF_SIDE := 0.90
+	if kind == Stamp.SQUARE:
+		stamp(canvas, at, radius * HALF_SIDE, tint, kind, TILT)
+		return
+	const STEPS := 16
+	const HALF_TILE := (STAMP_SIZE - 1.0) * 0.5
+	var rim := _stamp_center(canvas, Stamp.SQUARE)
+	var face := _stamp_center(canvas, kind)
+	var vertices := PackedVector2Array([at])
+	var uv := PackedVector2Array([face / ATLAS_SIZE])
+	var indices := PackedInt32Array()
+	for i in STEPS:
+		var axis := Vector2.from_angle(TAU * i / STEPS)
+		var inset := axis * 0.59
+		var edge := axis * (sqrt(2.0) * HALF_SIDE / (absf(axis.x) + absf(axis.y)))
+		vertices.append_array([at + radius * inset, at + radius * inset, at + radius * edge])
+		uv.append((face + axis.rotated(-angle) * HALF_TILE * 0.75) / ATLAS_SIZE)
+		for p: Vector2 in [inset, edge]:
+			uv.append((rim + p.rotated(-TILT) * (HALF_TILE / HALF_SIDE)) / ATLAS_SIZE)
+		var j := 1 + i * 3
+		var k := 1 + ((i + 1) % STEPS) * 3
+		indices.append_array([0, j, k, j+1, j+2, k+1, k+1, j+2, k+2])
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), indices, vertices,
+		PackedColorArray([tint]), uv, PackedInt32Array(), PackedFloat32Array(), _stamps.get_rid())
 
 
 static func _frame_x(canvas: CanvasItem) -> float:

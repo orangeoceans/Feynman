@@ -9,7 +9,7 @@ const Sketch := preload("res://src/game/sketch_ink.gd")
 const ELECTRON_RADIUS := 12.0
 const QUARK_RADIUS := 19.0
 const STROKE_WIDTH := 5.0
-const BADGE_RADIUS_SCALE := 3.6
+const BADGE_RADIUS_SCALE := 4.0
 const WAVE_STEPS := 28
 const DISK_STEPS := 32
 const EM_INK := Color("#ffd45c")
@@ -54,7 +54,7 @@ static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink
 	var marks: Array[Dictionary] = []
 	if clips == null:
 		marks = direction_marks(Path.centerline(a, b, bend), kind, ink, board, width)
-		clips = marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.disk)
+		clips = marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.outline)
 	var line_ink := stroke_ink(kind, board, ink)
 	if P.matter(kind):
 		_matter(canvas, a, b, kind, ink, board, width, bend, joins, clips, sketch)
@@ -135,7 +135,7 @@ static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: 
 			continue
 		var marks := direction_marks(path, kind, ink, board, width)
 		markers.append_array(marks)
-		var disks := marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.disk)
+		var disks := marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.outline)
 		for index in span:
 			clips[index] = disks
 	return {"marks": markers, "clips": clips, "gluons": gluons}
@@ -265,14 +265,14 @@ static func gluon_geometry(path: PackedVector2Array, kind: String, ink: Color, w
 	var colored := kind in P.COLOR_CURLS
 	var badges := _gluon_marks(path, lengths, kind, ink, width)
 	var radius: float = badges[0].radius + weight * 0.5
-	var disks := badges.map(func(badge: Dictionary) -> PackedVector2Array: return _disk(badge.center, radius))
+	var disks := badges.map(func(badge: Dictionary) -> PackedVector2Array: return _diamond(badge.center, radius))
 	var slash := _slash(reach, weight)
 	# The widest part of a slash is the flat seam. Only clip near a disk's edge.
 	var margin := slash[0].length()
 	return {"path": path, "lengths": lengths, "length": length, "ink": ink, "weight": weight,
 		"inset": inset, "reach": reach, "pitch": pitch, "colored": colored, "badges": badges,
 		"disks": disks, "slash": slash, "outer": radius + margin,
-		"inner": maxf(0.0, radius * cos(PI / DISK_STEPS) - margin)}
+		"inner": maxf(0.0, radius / sqrt(2.0) - margin)}
 
 
 static func paint_gluon(canvas: CanvasItem, shape: Dictionary, phase: float,
@@ -423,17 +423,22 @@ static func _mark(path: PackedVector2Array, lengths: PackedFloat32Array, distanc
 	var center := _point_at(path, lengths, distance)
 	var delta := minf(radius * 0.25, minf(distance, lengths[-1] - distance))
 	var angle := (_tangent(path, lengths, distance, delta) * direction).angle()
-	return {"center": center, "angle": angle, "radius": radius, "ink": ink, "disk": _disk(center, radius, angle)}
+	return {"center": center, "angle": angle, "radius": radius, "ink": ink, "outline": _diamond(center, radius)}
 
 
 static func _tangent(path: PackedVector2Array, lengths: PackedFloat32Array, distance: float, delta: float) -> Vector2:
 	return _point_at(path, lengths, distance - delta).direction_to(_point_at(path, lengths, distance + delta))
 
 
-static func _disk(center: Vector2, radius: float, angle := 0.0) -> PackedVector2Array:
+static func _diamond(center: Vector2, radius: float) -> PackedVector2Array:
+	return PackedVector2Array([center + Vector2.RIGHT * radius, center + Vector2.DOWN * radius,
+		center + Vector2.LEFT * radius, center + Vector2.UP * radius])
+
+
+static func _disk(center: Vector2, radius: float) -> PackedVector2Array:
 	var disk := PackedVector2Array()
 	for i in DISK_STEPS:
-		disk.append(center + Vector2.from_angle(angle + TAU * i / DISK_STEPS) * radius)
+		disk.append(center + Vector2.from_angle(TAU * i / DISK_STEPS) * radius)
 	return disk
 
 
@@ -443,30 +448,40 @@ static func draw_marks(canvas: CanvasItem, marks: Array[Dictionary], sketch := f
 
 
 static func _draw_mark(canvas: CanvasItem, mark: Dictionary, sketch: bool) -> void:
+	# Keep the outline upright. Only the cutout follows the direction of the stroke.
+	var at: Vector2 = mark.center
+	var radius: float = mark.radius
+	var outline: PackedVector2Array = mark.outline
+	var angle: float = mark.angle
 	if sketch:
-		var stamp := Sketch.Stamp.RING if mark.get("neutral", false) else (
-			Sketch.Stamp.BLOT if mark.plain else Sketch.Stamp.ARROW)
-		# Account for the clear margin around a traced badge so it meets the pen tips.
-		var scale := 1.035 if stamp == Sketch.Stamp.RING else 1.08
-		Sketch.stamp(canvas, mark.center, mark.radius * scale, mark.ink, stamp, mark.angle)
-		return
-	if mark.get("neutral", false):
-		draw_neutral_marker(canvas, mark.center, mark.radius, mark.ink)
+		var kind := Sketch.Stamp.RING if mark.neutral else (Sketch.Stamp.SQUARE if mark.plain else Sketch.Stamp.ARROW)
+		Sketch.diamond(canvas, at, radius, mark.ink, kind, angle)
 		return
 	if mark.plain:
-		canvas.draw_circle(mark.center, mark.radius, mark.ink, true, -1, true)
+		canvas.draw_colored_polygon(outline, mark.ink)
 	else:
-		# Two half disks leave the triangular cutout transparent against the chamber.
+		var axis := Vector2.from_angle(angle) * radius
+		var base := at - axis * 0.41
+		var wing := axis.orthogonal() * 0.39
+		var tip := at + axis * 0.60
+		# Split at the opposite corners closest to the arrow axis, leaving a transparent hole.
+		var start := roundi(angle / (PI * 0.5))
 		for half in 2:
-			var polygon := PackedVector2Array()
-			for i in 17:
-				polygon.append(mark.disk[(half * 16 + i) % 32])
-			var notch := [Vector2(-0.58, 0), Vector2(-0.58, 0.5), Vector2(0.77, 0)]
-			if half == 1:
-				notch = [Vector2(0.77, 0), Vector2(-0.58, -0.5), Vector2(-0.58, 0)]
-			for point: Vector2 in notch:
-				polygon.append(mark.center + point.rotated(mark.angle) * mark.radius)
-			canvas.draw_colored_polygon(polygon, mark.ink)
+			var k := posmod(start + 2 * half, 4)
+			var piece := PackedVector2Array([outline[k], outline[(k + 1) % 4], outline[(k + 2) % 4]])
+			if mark.neutral:
+				for i in 17:
+					piece.append(at + Vector2.from_angle((k + 2) * PI * 0.5 - PI * i / 16.0) * radius * 0.46)
+			elif half == 0:
+				piece.append_array(PackedVector2Array([base, base - wing, tip]))
+			else:
+				piece.append_array(PackedVector2Array([tip, base + wing, base]))
+			canvas.draw_colored_polygon(piece, mark.ink)
+		if mark.neutral:
+			canvas.draw_circle(at, radius * 0.21, mark.ink, true, -1, true)
+		else:
+			canvas.draw_polyline(PackedVector2Array([tip, base - wing, base + wing, tip]), mark.ink, 0.8, true)
+	canvas.draw_polyline(outline + PackedVector2Array([outline[0]]), mark.ink, 1.25, true)
 
 
 static func draw_neutral_marker(canvas: CanvasItem, at: Vector2, radius: float, ink: Color) -> void:

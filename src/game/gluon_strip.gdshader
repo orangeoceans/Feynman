@@ -17,6 +17,11 @@ void vertex() {
 	point = VERTEX;
 }
 
+float badge_gap(vec3 badge) {
+	vec2 offset = abs(point - badge.xy);
+	return offset.x + offset.y - badge.z;
+}
+
 void fragment() {
 	float side = UV.y < 0.0 ? -1.0 : 1.0;
 	float pitch = dimensions.z;
@@ -39,8 +44,7 @@ void fragment() {
 		vec2 stamp = vec2(frame * 256.0 + 30.0 + 84.0 * along / tip, 126.0 + 36.0 * across / weight);
 		alpha *= texture(atlas, stamp / vec2(512.0, 256.0)).a;
 	}
-	float gap = min(distance(point, first_badge.xy) - first_badge.z,
-		distance(point, second_badge.xy) - second_badge.z);
+	float gap = min(badge_gap(first_badge), badge_gap(second_badge));
 	vec4 tint = side < 0.0 ? first_color : second_color;
 	COLOR *= vec4(tint.rgb, tint.a * fade * alpha * step(0.0, gap));
 }
