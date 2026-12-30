@@ -488,7 +488,8 @@ func _photon_tips() -> void:
 # Isolate the symbols so a moving stroke or pulse cannot hide a static stamp.
 func _sketch_symbols() -> void:
 	var view := SubViewport.new()
-	const MARKS := [Slots.BLOCKED, Slots.PHOTON, Slots.WEAK, Slots.EITHER_LEPTON, Slots.GLUON]
+	const MARKS := [Slots.BLOCKED, Slots.PHOTON, Slots.WEAK, Slots.EITHER_LEPTON, Slots.GLUON,
+		Slots.DEFAULT, Slots.LEPTON, Slots.NEUTRINO]
 	# The four-way ring extends beyond a 48-unit cell at the edge of a pen frame.
 	view.size = Vector2i((5 + MARKS.size()) * 96, 224)
 	view.transparent_bg = true
@@ -536,15 +537,26 @@ func _sketch_symbols() -> void:
 				and frame.get_pixel(912, y - 8).is_equal_approx(upper)
 				and frame.get_pixel(912, y + 8).is_equal_approx(lower),
 				"the gluon figure eight has two solid lobes with different colors")
+			var strokes := 0
+			var drawing := false
+			for x in range(988, 1028):
+				var white := frame.get_pixel(x, y).r > 0.5
+				if white and not drawing:
+					strokes += 1
+				drawing = white
+			_expect(strokes == 1 and frame.get_pixel(1008, y - 9).r > 0.8
+				and frame.get_pixel(1017, y).r < 0.2, "one unspecified leg has one vertical stroke")
+			_expect(frame.get_pixel(1104, y).r > 0.95 and frame.get_pixel(1200, y).r < 0.2,
+				"charged and neutral leptons have filled and hollow circles")
 	var symbols := ["plain diamond", "arrow diamond", "neutral diamond", "closed ring", "open ring",
-		"cross", "four leaves", "star", "half circle", "figure eight"]
+		"cross", "four leaves", "star", "half circle", "figure eight", "unspecified stroke", "lepton", "neutrino"]
 	for i in symbols.size():
 		var area := Rect2i(i * 96, 0, 96, 112)
 		_expect(frames[0].get_region(area).get_data() != frames[1].get_region(area).get_data(),
 			symbols[i] + " changes with the pen frame")
-	var dots := Rect2i(411, 35, 42, 42)
-	_expect(frames[0].get_region(dots).get_data() != frames[1].get_region(dots).get_data(),
-		"the connection dots wiggle independently of the pulse")
+	var strokes := Rect2i(411, 35, 42, 42)
+	_expect(frames[0].get_region(strokes).get_data() != frames[1].get_region(strokes).get_data(),
+		"the four connection strokes wiggle independently of the pulse")
 	var clean := Rect2i(0, 112, view.size.x, 112)
 	_expect(frames[0].get_region(clean).get_data() == frames[1].get_region(clean).get_data(),
 		"accepted symbols ignore the pen frame")

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="384" viewBox="0 0 512 192" fill="white" fill-rule="evenodd">
+  <!-- 64 unit cells. Open, filled, hollow, half, photon, weak, gluon, blocked.
+       The two pen passes share a baseline with the clean book symbols. -->
+  <g transform="translate(32 32)">
+    <path d="M-4-18 Q-3-24 2-24 Q8-24 7-16 L4 17 Q3 24-3 23 Q-8 23-7 15Z"/>
+    <path transform="translate(64)" d="M-3-20 C11-23 20-12 20 2 C20 14 11 23-2 20 C-15 17-25 6-19-6 Q-13-18-3-20Z"/>
+    <path transform="translate(128)" d="M-3-23 C12-26 22-15 23-2 C25 14 14 24 0 23 C-15 23-25 13-23-2 Q-20-20-3-23Z
+      M-3-14 C6-16 14-10 14-1 Q15 14 1 14 C-10 14-16 7-14-2 Q-12-12-3-14Z"/>
+    <path transform="translate(192)" d="M-3-23 C12-26 22-15 23-2 C25 14 14 24 0 23 C-15 23-25 13-23-2 Q-20-20-3-23Z
+      M-1-14 C8-15 14-9 14-1 Q15 13 1 14 Q1 2-1-14Z"/>
+    <path transform="translate(256)" d="M-9-8 C-15-26 9-31 10-15 Q11-10 9-7 C22-17 31 3 20 9 Q15 12 9 9
+      C13 27-8 30-11 16 Q-12 12-10 9 C-29 14-29-10-15-9 Q-12-10-9-8Z"/>
+    <path transform="translate(320)" d="M-4-25 Q-2-29 0-24 C4-14 5-11 9-9 Q15-6 24-5 Q29-4 25-1
+      C16 4 11 4 8 9 Q5 14 4 24 Q2 29 0 24 C-5 13-6 10-12 8 L-25 5 Q-30 3-24 0
+      C-14-5-9-5-7-11 Q-5-17-4-25Z"/>
+    <path transform="translate(384)" d="M-4 0 C-9-5-18-8-17-16 C-16-24-9-27-1-27
+      C10-27 17-22 16-15 Q16-8 4 0 C11 6 18 8 17 17 C16 25 6 27-1 26 C-19 25-23 11-4 0Z"/>
+    <path transform="translate(448)" d="M-19-13 Q-24-18-19-21 Q-16-23-11-18 L0-8 L12-20 Q16-24 20-20
+      Q23-17 18-12 L7 0 L19 12 Q23 17 19 20 Q16 23 11 18 L-1 8 L-12 21
+      Q-16 24-20 21 Q-24 18-20 13 L-8 0Z"/>
+  </g>
+  <g transform="translate(32 96)">
+    <path d="M-2-18 Q-1-24 4-23 Q10-22 8-15 L2 18 Q1 24-4 24 Q-10 23-9 16Z"/>
+    <path transform="translate(64)" d="M-1-21 C11-22 22-12 21 0 C20 14 14 22 1 20 C-13 19-23 10-20-3 Q-14-19-1-21Z"/>
+    <path transform="translate(128)" d="M1-24 C12-24 22-12 23 1 C24 14 12 24-2 23 C-15 23-25 12-23-3 Q-17-22 1-24Z
+      M-1-14 C6-15 15-5 14 2 C13 10 7 15-3 14 C-12 13-17 4-13-4 Q-9-12-1-14Z"/>
+    <path transform="translate(192)" d="M1-24 C12-24 22-12 23 1 C24 14 12 24-2 23 C-15 23-25 12-23-3 Q-17-22 1-24Z
+      M1-14 C8-14 15-5 14 2 C13 10 8 15-1 14 Q-1 1 1-14Z"/>
+    <path transform="translate(256)" d="M-8-9 C-12-24 8-30 11-15 Q12-11 10-8 C26-15 30 8 17 11 Q13 12 8 10
+      C11 28-14 29-12 12 L-11 8 C-29 13-28-10-15-11 Q-11-11-8-9Z"/>
+    <path transform="translate(320)" d="M1-25 Q4-29 5-23 C7-14 8-9 13-7 L25-2 Q30 0 24 2
+      C13 6 9 7 6 14 L1 25 Q-2 29-3 23 C-6 11-7 9-14 6 L-25 1 Q-29-1-24-3
+      Q-11-6-8-10 Q-5-14 1-25Z"/>
+    <path transform="translate(384)" d="M-4 0 C-12-6-18-9-16-17 C-15-24-8-27 2-26
+      C20-25 23-13 4 0 C10 4 17 9 16 16 C16 24 8 28-3 27 C-13 26-19 20-17 13 Q-15 7-4 0Z"/>
+    <path transform="translate(448)" d="M-18-13 Q-22-17-18-20 Q-14-23-10-18 L1-8 L13-19 Q18-23 21-19
+      Q24-16 18-11 L8 0 L19 13 Q22 18 18 21 Q15 24 10 19 L0 8 L-14 20
+      Q-18 23-21 19 Q-24 15-19 11 L-7 0Z"/>
+  </g>
+  <g transform="translate(32 160)">
+    <path d="M0-18V18" fill="none" stroke="white" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="64" r="20"/>
+    <circle cx="128" r="19" fill="none" stroke="white" stroke-width="9"/>
+    <path transform="translate(192)" d="M0-23.5 A23.5 23.5 0 1 0 0 23.5 A23.5 23.5 0 1 0 0-23.5Z M0-14.5 A14.5 14.5 0 0 1 0 14.5Z"/>
+    <path transform="translate(256)" d="M-9-9 C-18-30 18-30 9-9 C30-18 30 18 9 9 C18 30-18 30-9 9 C-30 18-30-18-9-9Z"/>
+    <path transform="translate(320)" d="M0-26 8-8 26 0 8 8 0 26-8 8-26 0-8-8Z"/>
+    <path transform="translate(384)" d="M-4 0 C-10-5-17-8-17-16 C-17-23-10-27 0-27 C10-27 17-23 17-16 C17-8 10-5 4 0
+      C10 5 17 8 17 16 C17 23 10 27 0 27 C-10 27-17 23-17 16 C-17 8-10 5-4 0Z"/>
+    <path transform="translate(448)" d="M-16-16L16 16 M-16 16L16-16" stroke="white" fill="none" stroke-width="10" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -2,16 +2,20 @@ extends RefCounted
 ## Authored source and real pdfLaTeX output share an atlas entry by stable board ID.
 
 const ATLAS := preload("res://assets/figure_notes/ink.png")
+const Callout := preload("res://src/game/figure_callout.gd")
+const Diagram := preload("res://src/game/diagram.gd")
 const Lettering := preload("res://src/game/chamber_text.gd")
 const Type := preload("res://src/game/document_type.gd")
 const INDEX := "res://assets/figure_notes/notes.json"
 const CODE_SIZE := 17
-# All figure tiles have an empty band between the two prose lines and the math.
-const CAPTION_HEIGHT := 70.0
+# Tile coordinates in tools/build_figure_notes.py. Leave the controls clear of text.
+const CAPTION_HEIGHT := 117.0
+const PROSE_WIDTH := 368.0 / 420.0
 
 static var _index := {}
 var tile := -1
 var source := ""
+var callouts: Array = []
 
 
 func _init(id: String) -> void:
@@ -22,6 +26,12 @@ func _init(id: String) -> void:
 		return
 	tile = int(entry[0])
 	source = entry[1]
+	callouts = _index.callouts.get(id, [])
+
+
+func annotate(canvas: CanvasItem, draft: Diagram) -> void:
+	for mark: Dictionary in callouts:
+		Callout.draw(canvas, draft, mark)
 
 
 func draw(text: Lettering, rect: Rect2, ink: Color, accent: Color, progress := 1.0) -> void:
@@ -36,17 +46,19 @@ func draw(text: Lettering, rect: Rect2, ink: Color, accent: Color, progress := 1
 	var columns: int = int(_index.columns)
 	var cell := Vector2(tile % columns, floori(float(tile) / columns))
 	var extent := size * minf(rect.size.x / size.x, rect.size.y / size.y)
-	var target := Rect2(rect.position, extent)
+	var target := Rect2(rect.position + Vector2.RIGHT * (rect.size.x - extent.x) * 0.5, extent)
 	text.figure(ATLAS, target, Rect2(cell * size, size), ink, source, CAPTION_HEIGHT)
 
 
 func _draw_source(canvas: CanvasItem, rect: Rect2, ink: Color, remaining: int) -> void:
 	var step := Type.mono.get_string_size("m", HORIZONTAL_ALIGNMENT_LEFT, -1, CODE_SIZE).x
-	var columns := maxi(1, floori(rect.size.x / step))
+	var columns := maxi(1, floori(rect.size.x * PROSE_WIDTH / step))
 	var at := rect.position + Vector2(0, CODE_SIZE)
 	for row: String in source.split("\n"):
-		for i in maxi(1, ceili(float(row.length()) / columns)):
-			var line := row.substr(i * columns, columns)
+		while not row.is_empty():
+			var split := row.rfind(" ", columns - 1) + 1 if row.length() > columns else 0
+			var line := row.left(split if split > 0 else columns)
+			row = row.substr(line.length())
 			var count := mini(line.length(), remaining)
 			canvas.draw_string(Type.mono, at, line.left(count), HORIZONTAL_ALIGNMENT_LEFT, -1, CODE_SIZE, ink)
 			remaining -= count

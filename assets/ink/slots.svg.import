@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8to1c3jemcli"
-path="res://.godot/imported/gluon_lobe.svg-d242e900766fe9d19a05941ee9ba8ef2.ctex"
+path="res://.godot/imported/slots.svg-dc3aa3237551a89262ba991829f963db.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ink/gluon_lobe.svg"
-dest_files=["res://.godot/imported/gluon_lobe.svg-d242e900766fe9d19a05941ee9ba8ef2.ctex"]
+source_file="res://assets/ink/slots.svg"
+dest_files=["res://.godot/imported/slots.svg-dc3aa3237551a89262ba991829f963db.ctex"]
 
 [params]
 

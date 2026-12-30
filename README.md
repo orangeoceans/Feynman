@@ -12,10 +12,11 @@ godot --path .
 
 Drag between open circles or tap the start and end in order. Each symbol inside a circle marks one open connection. Open points pulse and release vapor once a second. The symbols drift slowly inside each junction. Reduced motion keeps the points and symbols still. Completed points become small, quiet rings. A loose tip disappears when the line continues through it. Each junction in the opening needs two electron legs and one photon leg. A new stroke bends when it would nearly overlap another line. On boards that allow new junctions, aim into empty space to preview the ring before placing it. A crossing preview appears at half opacity and flashes red if you try to place it. Lines can meet at a shared point. Charged fermion and W arrows follow the stroke from start to end.
 
-Junction symbols show which particles fit the lines already there, using the current palette. A blank terminal keeps a plain white dot. If several combinations work, the junction cycles through them together. A white × means the lines at that junction need correcting before it can be completed.
+Junction symbols show which particles fit the lines already there, using the current palette. If several combinations work, the junction cycles through them together. A white × means the lines at that junction need correcting before it can be completed.
 
 | Symbol | What fits |
 | --- | --- |
+| One vertical white stroke | One unspecified connection, including an empty terminal |
 | White circle, filled or hollow | A charged lepton or a neutrino, respectively |
 | Colored circle, filled or hollow | A down-type or an up-type quark, respectively |
 | Half-filled circle | Either type in that family |
@@ -41,7 +42,7 @@ The cloud pattern keeps changing as a swirl settles. When a line snaps into plac
 
 Particle streaks can travel in any direction from the ends of the diagram. Electrons leave wandering trails, muons leave long straight ones, and photons can produce a pair of tracks after a short gap. During a solution replay, moving charged particles leave wakes in the mist along the lines you drew.
 
-The diagram stays centered while you draw, with the palette aligned to the left. When Check accepts a solution, the drawing controls dissolve into vapor as the sketch turns into clean ink. Half a second later, the diagram starts sliding up. The left-aligned LaTeX source appears at the top of the palette area once the diagram is in place. When the replay ends, the diagram returns to full brightness and the typeset caption and equation appear together. Tap the checkmark during the replay to jump to that view. The circular arrow below Next makes the accepted drawing editable again.
+The diagram stays centered while you draw, with the palette aligned to the left. When Check accepts a solution, the drawing controls dissolve into vapor as the sketch turns into clean ink. Half a second later, the diagram starts sliding up. The left-aligned LaTeX source appears at the top of the palette area once the diagram is in place. When the replay ends, the diagram returns to full brightness and the typeset lesson appears with its Lagrangian centered below. Handwritten labels identify new particles and the first QED vertex. Tap the checkmark during the replay to jump to that view. The circular arrow below Next makes the accepted drawing editable again.
 
 Choose a completed puzzle in the book to review its saved solution and caption during the session. Add `?captions=0` on the web or `-- --no-captions` in Godot to hide the notes, or `?hints=1` / `-- --hints` to show control hints instead. Use `?typeout=0` or `-- --no-typeout` to skip typing and show only the finished caption after the replay.
 
@@ -93,6 +94,7 @@ The [content directory](content) holds the editable JSON. Restart the game after
 - [levels/opening.json](content/levels/opening.json) shows the 2D format. The order of the `levels` array determines puzzle order. Each record uses the editor's level fields. Keep the ID stable for captions and existing drafts. The loader assigns the chapter number.
 - [levels/spatial.json](content/levels/spatial.json) holds the separate 3D puzzles. Their points use three coordinates and `orbit` sets the starting camera angles in radians.
 - [captions.json](content/captions.json) maps puzzle IDs to prose and an equation key in [lagrangians.json](content/lagrangians.json). After editing either file, run `python3 tools/build_figure_notes.py` with pdfLaTeX, PyMuPDF and Pillow installed. Include the regenerated `assets/figure_notes/ink.png` and `notes.json` with the change. The game reads those offline.
+- An optional `callouts` array in a caption labels the solved board. Each entry has a `name`, label center `at` in board coordinates, arrow `bend`, and `anchor`. Use a junction ID to point directly to a vertex. To point along a line, use a terminal ID or a pair of node IDs and include a `fraction` measured from the first node. An optional `size` adjusts the handwriting for tight spaces.
 
 ### Poem display
 

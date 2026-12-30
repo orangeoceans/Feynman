@@ -2,10 +2,7 @@ extends RefCounted
 ## Transparent pen sprites warped over the existing diagram geometry.
 
 const ATLAS := preload("res://assets/ink/sketch.png")
-static var _lobe := _filtered(preload("res://assets/ink/gluon_lobe.svg"))
-static var _lobe_quad := PackedVector2Array([Vector2(-0.8, -1.2), Vector2(0.8, -1.2),
-	Vector2(0.8, 0.0), Vector2(-0.8, 0.0)])
-static var _lobe_uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
+static var slots := _filtered(preload("res://assets/ink/slots.svg"))
 static var _photons := _filtered(preload("res://assets/ink/photons.png"))
 static var _stamps := _filtered(ATLAS)
 static var _strips := _filtered(ATLAS, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)
@@ -127,11 +124,6 @@ static func stripe(canvas: CanvasItem, piece: PackedVector2Array, start: Vector2
 		var uv := Vector2(84 * at.dot(axis) / length, ROW * at.dot(axis.orthogonal()) / width)
 		uvs.append((origin + uv) / ATLAS_SIZE)
 	canvas.draw_polygon(piece, PackedColorArray([tint]), uvs, _stamps)
-
-
-# Mirror the filled mask at its bottom edge so the two colors share a crisp waist.
-static func gluon_lobe(canvas: CanvasItem, pen: Transform2D, tint: Color) -> void:
-	canvas.draw_polygon(pen * _lobe_quad, PackedColorArray([tint]), _lobe_uv, _lobe)
 
 
 static func stamp(canvas: CanvasItem, center: Vector2, radius: float, tint: Color,

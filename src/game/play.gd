@@ -75,12 +75,12 @@ var _next_level := -1
 var _interlude := Interlude.DISSOLVE
 var _interlude_elapsed := 0.0
 var _poem_ready := false
-# Center the editable field in the space it shares with the solved caption.
+# Center the editing area independently of the height of the finished notes.
 var diagram_offset: Vector2:
 	get:
 		if not show_notes or chamber.still or (solved and replay == null):
 			return Vector2.ZERO
-		var shift := Vector2.DOWN * roundf(Paper.NOTE.size.y * 0.5)
+		var shift := Vector2.DOWN * 72.0
 		if replay == null:
 			return shift
 		return shift * (1.0 - replay.entrance(replay.story_at(_playback_elapsed())))
@@ -452,6 +452,7 @@ func _draw_note(text: Chamber.Lettering) -> void:
 	elif _caption_visible():
 		if replay == null:
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)
+			figure.annotate(text.canvas, draft)
 		else:
 			var progress := inverse_lerp(_caption_start(), _play_time(), session.replay_elapsed)
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT, progress)

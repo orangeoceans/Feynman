@@ -10,20 +10,21 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "assets/figure_notes"
-WIDTH, HEIGHT, COLUMNS = 1000, 160, 4
+WIDTH, HEIGHT, COLUMNS = 1000, 192, 4
 
 HEADER = r"""
 \documentclass[11pt]{article}
 \usepackage{amsmath}
-\pdfpagewidth=360pt
-\pdfpageheight=75pt
+\pdfpagewidth=420pt
+\pdfpageheight=95pt
 \pdfhorigin=1pt
 \pdfvorigin=1pt
 \newcommand{\figurepage}[2]{\shipout\vbox{%
-  \hsize=357pt \parindent=0pt \raggedright
-  \fontsize{11}{12.6}\selectfont #1\par
-  \vskip 5.5pt
-  \hbox to \hsize{\(\displaystyle #2\)\hfil}%
+  \hsize=418pt \parindent=0pt
+  \vbox to 46pt{\hsize=368pt \raggedright
+    \fontsize{10}{11.8}\selectfont #1\par\vfil}%
+  \nointerlineskip\vskip 5pt
+  \hbox to \hsize{\hfil\(\displaystyle #2\)\hfil}%
 }}
 \begin{document}
 """
@@ -48,12 +49,15 @@ def main():
     laws = content("lagrangians")
     keys = list(captions)
     metadata = {}
+    callouts = {}
     tex = [HEADER]
     for i, (key, entry) in enumerate(captions.items()):
         prose = entry["text"]
         law = entry["lagrangian"]
         if law not in laws:
             raise SystemExit(f"Unknown Lagrangian {law} for {key}")
+        if "callouts" in entry:
+            callouts[key] = entry["callouts"]
         equation = laws[law]
         tex.append(rf"\figurepage{{{prose}}}{{{equation}}}")
         metadata[key] = [i, prose + "\n" + rf"\[{equation}\]"]
@@ -66,6 +70,8 @@ def main():
                      text=True, capture_output=True)
         if result.returncode:
             raise SystemExit(result.stdout + result.stderr)
+        if "Overfull" in result.stdout:
+            raise SystemExit("\n".join(line for line in result.stdout.splitlines() if "Overfull" in line))
         with fitz.open(temp / "notes.pdf") as doc:
             if len(doc) != len(captions):
                 raise SystemExit(f"Expected {len(captions)} figure pages, got {len(doc)}")
@@ -87,7 +93,7 @@ def main():
             OUTPUT.mkdir(exist_ok=True)
             atlas.save(OUTPUT / "ink.png", optimize=True)
             (OUTPUT / "notes.json").write_text(json.dumps(
-                {"tile": [WIDTH, HEIGHT], "columns": COLUMNS, "notes": metadata}, separators=(",", ":")) + "\n")
+                {"tile": [WIDTH, HEIGHT], "columns": COLUMNS, "notes": metadata, "callouts": callouts}, separators=(",", ":")) + "\n")
             print(f"Typeset {len(doc)} figures with pdfLaTeX.")
 
 

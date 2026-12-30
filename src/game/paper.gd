@@ -25,8 +25,8 @@ const ERASE := Rect2(867, 606, 66, 58)
 const CHECK := Rect2(954, 603, 79, 64)
 const CHECK_BADGE_SIZE := 48.0
 const RETRY := Rect2(954, 671, 79, 64)
-const NOTE := Rect2(PALETTE.position.x, PALETTE.position.y, CHECK.position.x - PALETTE.position.x - 32, 143)
 const PALETTE_ROW := Rect2(87, 603, 946, 64)
+const NOTE := Rect2(PALETTE_ROW.position, Vector2(PALETTE_ROW.size.x, 182))
 const TAG_BADGE := Vector2(23, -17)
 const PAPER := Color("#1c2521")
 const INK := Color.WHITE
@@ -300,7 +300,7 @@ static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		if node.role == Board.PORT and slots.is_empty():
 			continue
 		point(canvas, at, slots, id in [source, snap, hover], pulse, sketch, slot_time,
-			id if node.role == Board.JUNCTION else "")
+			id, node.role == Board.JUNCTION)
 		if not settled and not tag.is_empty() and id == tag[0]:
 			_tag_badge(canvas, at, not slots.is_empty())
 
@@ -434,9 +434,9 @@ static func conflict_region(canvas: Node2D, draft: Diagram, region: Dictionary) 
 		canvas.draw_circle(at, 24, ACCENT, false, 2.7, true)
 
 
-# Only open junctions get a drift key. Terminals and loose ends stay centered.
+# Each point has a stable pen variation. Only junctions drift.
 static func point(canvas: CanvasItem, at: Vector2, slots: Array, active := false,
-		pulse := 0.0, sketch := false, slot_time := -1.0, drift_key := "") -> void:
+		pulse := 0.0, sketch := false, slot_time := -1.0, id := "", drift := true) -> void:
 	var left := slots.size()
 	var radius := 8.5 if left == 0 else 16.5 + 2.0 * (left - 1) + 3.0 * pulse
 	canvas.draw_circle(at, radius, PAPER, true, -1, true)
@@ -450,10 +450,11 @@ static func point(canvas: CanvasItem, at: Vector2, slots: Array, active := false
 		canvas.draw_circle(at, radius + 6.0, ACCENT, false, 1.7, true)
 	if left == 0:
 		return
-	var centers := SlotInk.centers(left, slot_time, drift_key)
+	var centers := SlotInk.centers(left, slot_time if drift else -1.0, id)
 	var size: float = radius * SlotInk.SIZES[left - 1]
 	for i in left:
-		SlotInk.draw(canvas, at + centers[i] * radius, size, slots[i], maxf(slot_time, 0.0), sketch)
+		SlotInk.draw(canvas, at + centers[i] * radius, size, slots[i], maxf(slot_time, 0.0),
+			sketch, id.hash() + i)
 
 
 static func _label_button(text: Lettering, rect: Rect2, label: String, ink: Color) -> void:

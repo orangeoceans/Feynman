@@ -1,327 +1,628 @@
 {
   "o-solid-continuation": {
     "lagrangian": "electron",
-    "text": "A free electron propagates between two external states. Its straight line represents the fermion propagator."
+    "text": "The solid line represents the propagation of an electron. J.~J.~Thomson identified this particle in cathode rays in 1897. The Lagrangian density $\\mathcal{L}_e$ tells us how the electron field $\\psi_e$ evolves in the absence of forces. Its mass appears as $m_e$.",
+    "callouts": [
+      {
+        "name": "electron",
+        "anchor": [
+          "lp",
+          "rp"
+        ],
+        "at": [
+          559,
+          212
+        ],
+        "bend": 34,
+        "fraction": 0.21
+      }
+    ]
   },
   "o-wave-continuation": {
     "lagrangian": "photon",
-    "text": "A photon is the quantum of the electromagnetic field. A wavy line represents its propagation."
+    "text": "In 1905 Einstein proposed that light comes in packets of energy $h\\nu$, where $\\nu$ is the frequency of the light. One such packet is a photon. The spacing of the waves in the drawing is a convention. It tells us nothing about the photon's energy.",
+    "callouts": [
+      {
+        "name": "photon",
+        "anchor": [
+          "lp",
+          "rp"
+        ],
+        "at": [
+          559,
+          212
+        ],
+        "bend": 34,
+        "fraction": 0.21
+      }
+    ]
   },
   "o-photon-stub": {
     "lagrangian": "qed",
-    "text": "A photon couples to a charged fermion at a vertex. Two fermion legs and one photon leg meet there."
+    "text": "Read the solid line from left to right. An electron emits a photon and continues with the same charge. This meeting point is the basic vertex of quantum electrodynamics~(QED). In the equation, the photon field $A_\\mu$ couples to the electric current $J_{\\rm em}^{\\mu}$.",
+    "callouts": [
+      {
+        "name": "QED vertex",
+        "anchor": "j",
+        "at": [
+          706,
+          137
+        ],
+        "bend": -27
+      }
+    ]
   },
   "o-corner": {
     "lagrangian": "qed",
-    "text": "The orientation of an electromagnetic vertex on the page does not change the fields that meet there."
+    "text": "Feynman published his diagram method in 1949. Its power lies in how much we can leave out. Bend the lines as we have done here and the vertex still has two electron ends and one photon end. The angles on the page tell us nothing about scattering angles."
   },
   "o-emission": {
     "lagrangian": "qed",
-    "text": "The same electromagnetic vertex describes emission and absorption. Whether a process occurs depends on its external states."
+    "text": "Can a lone electron in empty space emit a real photon? Energy and momentum conservation forbid it. The vertex is a building block. Inside a larger diagram the electron can exchange momentum with another particle."
   },
   "o-annihilation": {
     "lagrangian": "qed",
-    "text": "A fermion and antifermion can annihilate into a virtual photon, which can produce a charged pair."
+    "text": "A line with a vertex at each end represents a virtual particle. Here a virtual photon can carry the combined energy and momentum of an electron and its antiparticle. Its invariant mass can be large enough to create a second pair."
   },
   "o-staircase": {
     "lagrangian": "qed",
-    "text": "A charged line can meet several photons at successive vertices. Each vertex contributes a factor of the electromagnetic coupling."
+    "text": "Follow the solid line and count the vertices. Each brings one factor of the electric coupling $e$ from the interaction term below. Sorting diagrams by powers of the coupling gives a systematic approximation called perturbation theory."
   },
   "o-box": {
     "lagrangian": "qed",
-    "text": "Four external photons can interact through a closed charged-fermion loop, even when no charged particle is observed."
+    "text": "A photon carries no electric charge. How, then, can light scatter from light? Four photons can couple to a loop of charged matter. In 2017 the ATLAS experiment reported evidence for this effect in collisions of lead nuclei."
   },
   "o-five-vertex": {
     "lagrangian": "qed",
-    "text": "An internal photon can connect two points of a charged loop. The internal momenta are integrated over."
+    "text": "Count the photon ends on the charged loop. An internal photon adds two, so the total stays odd. Reversing the loop changes the sign of its contribution. The two orientations cancel in QED, a result known as Furry's theorem."
   },
   "o-diamond": {
     "lagrangian": "qed",
-    "text": "A fermion loop and a photon exchanged within it can contribute to the photon propagator."
+    "text": "With an even number of photon attachments the two orientations can add. A charged loop inserted in a photon line changes how electric charge is screened. This effect is called vacuum polarization."
   },
   "o-three-rings": {
     "lagrangian": "qed",
-    "text": "A diagram can have several charged loops linked by photons. The contribution sums over their unobserved momenta."
+    "text": "A measurement fixes the momenta on the outside lines. Momentum conservation then relates the internal momenta, but leaves some undetermined. For each independent loop we integrate over one such four-momentum."
   },
   "o-arc": {
     "lagrangian": "qed",
-    "text": "A photon and a fermion can connect the same two vertices. Together they give a correction to fermion propagation."
+    "text": "Look at the two routes between these vertices. An electron can emit and reabsorb a virtual photon. This contribution to its propagation is called the electron self-energy. It enters the relation between the mass in the equation and the mass we measure."
   },
   "o-nested": {
     "lagrangian": "qed",
-    "text": "Two charged loops can interact by exchanging photons. Each vertex still uses the same electromagnetic coupling."
+    "text": "The inner loop is a correction inside a larger correction. To predict a measurement we add the amplitudes of all diagrams for the same external states at the chosen order. Only then do we take the squared magnitude."
   },
   "a-arrow": {
     "lagrangian": "electron",
-    "text": "A fermion arrow follows fermion-number flow. For a positron it points opposite the direction used for the external motion."
+    "text": "We can now distinguish the two directions along a solid line. The arrow follows electron number. For an electron it points along the direction of propagation. For the electron's antiparticle, the positron, it points the other way."
   },
   "a-opposite-pair": {
     "lagrangian": "qed",
-    "text": "The arrows follow charge flow at both vertices. An electron and a positron can exchange a virtual photon."
+    "text": "In 1932 Carl Anderson photographed a track in a cloud chamber that curved as a positively charged electron would. The positron has the electron's mass and opposite charge. At each photon vertex one fermion arrow enters and one leaves.",
+    "callouts": [
+      {
+        "name": "positron",
+        "anchor": "tl",
+        "at": [
+          460,
+          158
+        ],
+        "bend": -24,
+        "fraction": 0.73
+      }
+    ]
   },
   "a-exchange": {
     "lagrangian": "qed",
-    "text": "Opposite fermion arrows distinguish particle from antiparticle on the two sides of a photon exchange."
+    "text": "The same four external particles admit another arrangement. The electron and positron can scatter by exchanging a photon instead of annihilating. Both arrangements contribute to Bhabha scattering, and their amplitudes interfere."
   },
   "a-three-rails": {
     "lagrangian": "qed",
-    "text": "A charged line can take part in more than one exchange. Each vertex carries the same electromagnetic coupling."
+    "text": "Follow the middle line through two exchanges. A photon transfers momentum without carrying away electric charge. This is why the fermion arrow continues through both vertices even when the particle changes direction in space."
   },
   "a-fold": {
     "lagrangian": "qed",
-    "text": "One continuous fermion line can turn back across the page as it passes successive photon vertices."
+    "text": "A bend can take a fermion arrow back across the page. Reading an incoming electron as an outgoing positron relates different reactions through a principle called crossing. The photon needs no such distinction. It is its own antiparticle."
   },
   "a-mirror": {
     "lagrangian": "qed",
-    "text": "Reversing the fermion arrows changes the charge flow. The photon still couples to the same electromagnetic current."
+    "text": "Read the external photons as incoming and the two charged particles as outgoing. Now reverse every external state. The same vertices describe the reverse reaction. The allowed energies and momenta must be worked out for each reading."
   },
   "a-ring": {
     "lagrangian": "qed",
-    "text": "A closed fermion loop can be connected to external charged lines by several internal photons."
+    "text": "The arrows around a closed loop can be followed all the way back to the starting point. No charged particle enters or leaves that loop. Its contribution still affects the scattering of the charged particles outside it."
   },
   "a-weave": {
     "lagrangian": "qed",
-    "text": "In a higher-order correction, virtual photons can connect many points along a fermion line."
+    "text": "The external photons distinguish this process from elastic scattering of two charged particles. A photon can scatter from an electron, as Compton demonstrated in 1923. Internal photons supply corrections to that basic process."
   },
   "a-triangle": {
     "lagrangian": "qed",
-    "text": "Fermion arrows can circulate around a closed loop. A drawing is one contribution to an amplitude, which can cancel in the full sum."
+    "text": "Recall the cancellation for an odd number of photon attachments. A triangle of charged matter is the simplest polygon that illustrates it. Each vertex conserves charge, yet the two orientations of the triangle cancel in pure QED."
   },
   "w-first-w": {
     "lagrangian": "charged",
-    "text": "A positively charged W can decay into a positron and an electron neutrino. The positron's fermion arrow points toward the vertex."
+    "text": "The dotted line represents an electron neutrino. Pauli proposed a neutral particle in 1930 to account for missing energy in beta decay. Here the $W$ boson carries away the electron's charge. As with photon emission, this vertex needs a source of energy.",
+    "callouts": [
+      {
+        "name": "electron neutrino",
+        "anchor": "n",
+        "at": [
+          462,
+          156
+        ],
+        "bend": 24,
+        "fraction": 0.74
+      },
+      {
+        "name": "W boson",
+        "anchor": "w",
+        "at": [
+          483,
+          505
+        ],
+        "bend": -22,
+        "fraction": 0.71
+      }
+    ]
   },
   "w-exchange": {
     "lagrangian": "charged",
-    "text": "An electron and a neutrino can exchange a W. The charged particle emerges on the other line."
+    "text": "Read the lower left line as an incoming electron antineutrino. Its arrow points back toward the source. The electron and antineutrino can annihilate into a virtual $W$. The term $J_+^\\mu$ in the equation is called a charged current.",
+    "callouts": [
+      {
+        "name": "electron antineutrino",
+        "anchor": "bl",
+        "at": [
+          530,
+          500
+        ],
+        "bend": 24,
+        "fraction": 0.72
+      }
+    ]
   },
   "w-outgoing-neutrino": {
     "lagrangian": "charged",
-    "text": "The charged-current vertex joins one charged lepton and one neutrino to a W. Rotating the drawing leaves the interaction unchanged."
+    "text": "The same vertex also describes the decay $W^- \\to e^-+\\bar\\nu_e$ when the external legs are read in the decay channel. In 1956 Cowan and Reines detected electron antineutrinos from a reactor by observing the reaction they induced in protons."
   },
   "w-four-ends": {
     "lagrangian": "charged",
-    "text": "The W carries electric charge between the two lepton lines. Each vertex has a charged lepton on one side and a neutrino on the other."
+    "text": "The $W$ is about 80 times as massive as a proton. At low momentum transfer its large mass suppresses the amplitude for exchange. This helps explain why beta decay is so much slower than many electromagnetic processes."
   },
   "w-diagonal-neutrino": {
     "lagrangian": "charged",
-    "text": "A neutrino can propagate between two charged-current vertices, with a charged lepton on each external matter leg."
+    "text": "So far the neutrino has appeared at the edge of a diagram. Now it joins two vertices. As with a virtual photon, its energy and momentum are set by the surrounding process. The dots identify a neutral lepton throughout the exchange."
   },
   "w-two-paths": {
     "lagrangian": "charged",
-    "text": "A charged lepton and a neutrino can circulate together in a correction to the W propagator."
+    "text": "Compare this loop with the charged loop in a photon line. A $W$ vertex changes a charged lepton into a neutrino or the reverse. Going once around the loop therefore takes us through both members of a weak doublet."
   },
   "w-photon-neutrinos": {
     "lagrangian": "ew_gauge",
-    "text": "Electron--positron annihilation supplies a virtual photon. A charged-lepton and W loop can couple it to a neutrino pair."
+    "text": "An electron and a positron can supply a virtual photon with nonzero invariant mass. Through a loop of charged particles it can couple to a neutrino pair. The neutrino has no direct electric charge at either end of the diagram."
   },
   "w-double-exchange": {
     "lagrangian": "ew_gauge",
-    "text": "Two virtual W propagators link points around a closed fermion loop. Only the charged portions couple directly to the photons."
+    "text": "Trace the loop from one photon to the other. Each charged weak interaction switches the lepton between charged and neutral states. Between two photon attachments there must be an even number of these switches."
   },
   "w-charged-after-w": {
     "lagrangian": "ew_gauge",
-    "text": "A neutrino that interacts with a W can turn into a charged lepton, which can then couple to a photon."
+    "text": "Why can the photon attach here? The weak interaction has converted a neutral lepton into a charged one. The photon probes the charge on the particular segment it touches, even when a neighboring segment is neutral."
   },
   "w-radiation-network": {
     "lagrangian": "ew_gauge",
-    "text": "The charged lines exchange a photon. W vertices connect the charged and neutral parts of the diagram."
+    "text": "Recall the factor $P_L$ in the charged current. It selects the left-chiral part of a fermion field. In 1957 Wu and her collaborators showed that beta decay distinguishes a process from its mirror image. The arrows alone do not encode chirality."
   },
   "w-gauge-rails": {
     "lagrangian": "ew_gauge",
-    "text": "A virtual photon can transfer momentum between two charged W bosons. Each W retains its charge at the photon vertex."
+    "text": "Both carriers of the charged weak force have electric charge. A photon can therefore couple directly to a pair of $W$ legs. This is our first example of an interaction among the particles that carry forces."
   },
   "w-annihilation": {
     "lagrangian": "ew_gauge",
-    "text": "Oppositely charged W bosons can annihilate through a virtual photon. The photon can produce an electron and a positron."
+    "text": "Crossing applies to force carriers too. Move one charged $W$ from the final state to the initial state and its charge changes sign. A $W^+W^-$ pair can then annihilate through a virtual photon into a charged lepton pair."
   },
   "w-diamond": {
     "lagrangian": "ew_gauge",
-    "text": "A charged W loop can couple to photons at several vertices. The internal photon connects two points of that loop."
+    "text": "The electron loop taught us that a charged field can affect photon propagation. A charged vector field can do so as well. A full electroweak calculation includes other diagrams required by the symmetry of the theory."
   },
   "w-loop-links": {
     "lagrangian": "ew_gauge",
-    "text": "The fermion loop changes between charged and neutral lines at W vertices. An internal photon links two charged segments."
+    "text": "There are now two ways to recognize the electromagnetic current. A photon may attach to a charged lepton or to a $W$. In either case the particle must carry the same electric charge on both sides of the photon vertex."
   },
   "w-nested": {
     "lagrangian": "ew_gauge",
-    "text": "A photon couples to the inner charged loop. Neutral fermion lines connect the inner and outer parts through charged-current vertices."
+    "text": "Begin with the innermost exchange and work outward. At each junction electric charge is conserved. If we add those equations, every internal charge enters once and leaves once. Only the charges at the boundary remain."
   },
-  "w-radiation-choice": {
-    "lagrangian": "ew_gauge",
-    "text": "A process with several gauge lines is still built from local terms. Its different emission diagrams contribute to one amplitude."
+  "w-z-first": {
+    "lagrangian": "neutral",
+    "text": "The neutral partner of the $W$ is the $Z$ boson. It mediates a weak interaction without transferring electric charge. In 1983 the UA1 and UA2 experiments at CERN discovered both the $W$ and the $Z$.",
+    "callouts": [
+      {
+        "name": "Z boson",
+        "anchor": "r",
+        "at": [
+          717,
+          204
+        ],
+        "bend": -26,
+        "fraction": 0.31
+      }
+    ]
   },
-  "s-photon-exchange": {
-    "lagrangian": "qed",
-    "text": "Quarks carry electric charge as well as color. A virtual photon can transfer momentum between them while preserving their colors."
-  },
-  "s-three-photon-rails": {
-    "lagrangian": "qed",
-    "text": "Successive photon exchanges can link several quark lines. The color on each quark line stays the same through both interactions."
-  },
-  "s-quark-annihilation": {
-    "lagrangian": "qed",
-    "text": "A quark and its antiquark can annihilate through a virtual photon and produce a pair with a different color."
-  },
-  "s-color-transfer": {
-    "lagrangian": "qcd",
-    "text": "A gluon can transfer color between quark lines. The two halves of each stripe show color and anticolor flowing in opposite directions."
-  },
-  "s-color-cascade": {
-    "lagrangian": "qcd",
-    "text": "A quark can change color at successive gluon vertices. The intermediate segment carries one consistent color between them."
-  },
-  "s-quark-radiation": {
-    "lagrangian": "mixed",
-    "text": "A virtual photon can produce a quark pair. One member of the pair can then radiate a gluon and change color."
-  },
-  "s-color-relay": {
-    "lagrangian": "mixed",
-    "text": "Gluons redistribute color along the quark lines on each side. A photon links the two parts without carrying color between them."
-  },
-  "s-quark-loops": {
-    "lagrangian": "qcd_qed",
-    "text": "The quark changes color at all three vertices of the central loop. Photon exchanges in the outer loops preserve the quark color."
-  },
-  "c-split": {
-    "lagrangian": "yang_mills",
-    "text": "A gluon interacts with two others because it carries color charge. The color flows around the three legs form a cycle."
-  },
-  "c-four-gluons": {
-    "lagrangian": "yang_mills",
-    "text": "The gauge field also has a four-gluon vertex. Here its four outgoing labels form two conjugate color pairs."
-  },
-  "c-double-arc": {
-    "lagrangian": "yang_mills",
-    "text": "Two gluon propagators can connect the same pair of four-gluon vertices. Each line must carry compatible color flow at both ends."
-  },
-  "c-fusion": {
-    "lagrangian": "qcd",
-    "text": "The intermediate quark has the color required at both emission sites. The emitted gluons meet at a separate three-gluon vertex."
-  },
-  "c-diamond": {
-    "lagrangian": "qcd_qed",
-    "text": "Four-gluon vertices connect the outer paths to a virtual quark loop. The photon exchanged inside that loop leaves the quark colors unchanged."
-  },
-  "f-lepton-pair": {
-    "lagrangian": "qed",
-    "text": "An electron and positron can annihilate through a virtual photon and produce a muon pair when the collision has enough energy."
-  },
-  "f-lepton-rails": {
-    "lagrangian": "qed",
-    "text": "Electron--muon scattering can exchange a virtual photon. The photon preserves each charged lepton's flavor."
-  },
-  "f-w-choice": {
-    "lagrangian": "charged",
-    "text": "A W carries electric charge. It can couple a charged lepton to a neutrino at the same vertex."
-  },
-  "f-tau-neutrino": {
-    "lagrangian": "charged",
-    "text": "The three-strand neutral line represents tau-neutrino flavor. The puzzle treats mixing as a free choice at W vertices."
-  },
-  "f-neutrino-handoff": {
-    "lagrangian": "charged",
-    "text": "A neutrino connecting two charged weak currents can be detected in a different flavor after propagation."
-  },
-  "f-double-loop": {
-    "lagrangian": "ew",
-    "text": "A W can connect a charged lepton with a neutrino. The Z preserves the flavor along the neutral leg."
-  },
-  "f-weak-triangle": {
-    "lagrangian": "ew_gauge",
-    "text": "Gauge bosons interact with one another. The $WW\\gamma$ and $WWZ$ vertices each balance the two charged W legs."
-  },
-  "f-weak-ladder": {
-    "lagrangian": "ew",
-    "text": "W vertices link charged leptons to neutrinos. The Z exchanges along the neutral path preserve its flavor."
-  },
-  "f-maze": {
-    "lagrangian": "ew",
-    "text": "Photons preserve charged-lepton flavor, and Z bosons can also couple to neutrinos. W exchange links the charged and neutral sectors."
-  },
-  "w-photon-vertex": {
-    "lagrangian": "ew_gauge",
-    "text": "The photon couples to the charged W field. This vertex appears when a W radiates a photon as part of a larger process."
-  },
-  "w-z-first": {"lagrangian": "neutral", "text": "An electron and a positron can couple to a Z at a neutral-current vertex."},
   "w-z-gauge-rails": {
     "lagrangian": "wwz",
-    "text": "Charged W bosons can exchange a photon and a Z. Both neutral gauge fields couple to a pair of W legs."
+    "text": "A charged $W$ couples to both the photon and the $Z$. Their coupling strengths are related by the weak mixing angle $\\theta_W$. The photon and the $Z$ arise from two different combinations of the original neutral electroweak fields."
   },
   "w-z-neutrino-rails": {
     "lagrangian": "neutral",
-    "text": "Two neutrinos can scatter by exchanging a virtual Z. The interaction preserves the flavor of each neutrino line."
+    "text": "A neutrino has no electric charge, yet it can exchange a $Z$. In 1973 the Gargamelle bubble chamber revealed weak neutral currents in neutrino scattering. A neutrino could transfer momentum to matter and leave as a neutrino."
+  },
+  "w-photon-vertex": {
+    "lagrangian": "ew_gauge",
+    "text": "Replace the two charged fermion legs of the familiar QED vertex with charged vector bosons. The photon still couples to electric charge. Two neutral $Z$ bosons cannot replace that charged pair at an elementary photon vertex."
   },
   "w-z-gauge-loop": {
     "lagrangian": "wwz",
-    "text": "Charged W bosons can circulate in a loop between two neutral currents. A photon can connect two points inside the loop."
+    "text": "The outer vertices couple the $Z$ to leptons. Inside, charged $W$ bosons interact with neutral gauge fields. The same weak mixing angle that fixes the lepton couplings also fixes the strength of the $WWZ$ vertex."
   },
   "w-z-neutrino-loop": {
     "lagrangian": "neutral",
-    "text": "A Z can decay into a neutrino and antineutrino. A virtual Z exchanged between the legs contributes a loop correction."
+    "text": "A $Z$ can decay into a neutrino and an antineutrino that escape the detector. At LEP, physicists measured the width of the $Z$ resonance. Its invisible decays gave evidence for three light neutrino species with ordinary weak couplings."
+  },
+  "w-radiation-choice": {
+    "lagrangian": "ew_gauge",
+    "text": "Compare the two places a neutral boson can be emitted. The photon needs a charged source. The $Z$ can couple to the electron or to the neutrino. When more than one emission site is allowed, the amplitudes can interfere."
   },
   "w-z-finale": {
     "lagrangian": "ew",
-    "text": "Photon and Z exchanges can connect several loops in one contribution to neutrino--electron scattering."
+    "text": "Follow fermion number along the arrows, balance electric charge at every vertex, and ask which field couples to each segment. These three tests work together. The electroweak theory relates the strengths of the different interactions in the network."
   },
-  "c-weave": {
-    "lagrangian": "yang_mills",
-    "text": "In this network of three-gluon vertices, each internal line carries a color and an anticolor between its ends. The gluons interact through the Yang--Mills field strength."
+  "s-photon-exchange": {
+    "lagrangian": "qed",
+    "text": "Quarks carry electric charge as well as a second kind of charge called color. Gell-Mann and Zweig independently proposed quark models in 1964. The photon couples to electric charge, leaving the color of each quark unchanged.",
+    "callouts": [
+      {
+        "name": "quark",
+        "anchor": "tl",
+        "at": [
+          320,
+          137
+        ],
+        "bend": -20,
+        "fraction": 0.71
+      },
+      {
+        "name": "antiquark",
+        "anchor": "bl",
+        "at": [
+          309,
+          555
+        ],
+        "bend": 18,
+        "fraction": 0.71
+      }
+    ]
+  },
+  "s-three-photon-rails": {
+    "lagrangian": "qed",
+    "text": "Red, green and blue name three states of a quark. These names have nothing to do with visible light. Follow the middle quark through both photon vertices. Its color stays the same, no matter which other quark it scatters from."
+  },
+  "s-quark-annihilation": {
+    "lagrangian": "qed",
+    "text": "How can one color disappear and another emerge? A quark and its matching antiquark can annihilate into a colorless photon. At the second vertex the photon can create a different matching pair. Each pair has a color-singlet component."
+  },
+  "s-color-transfer": {
+    "lagrangian": "qcd",
+    "text": "A gluon carries the strong interaction between quarks. In the color-flow picture we draw a color going one way and an anticolor going the other. A quark can now emerge from a vertex with a different color.",
+    "callouts": [
+      {
+        "name": "gluon",
+        "anchor": [
+          "a",
+          "b"
+        ],
+        "at": [
+          564,
+          193
+        ],
+        "bend": 19,
+        "fraction": 0.25
+      }
+    ]
+  },
+  "s-color-cascade": {
+    "lagrangian": "qcd",
+    "text": "Read the two changes of color on the middle quark separately. The state that leaves the first junction must enter the next. In quantum chromodynamics (QCD), the matrices in the covariant derivative $D_\\mu$ act on these color states in order."
+  },
+  "s-quark-radiation": {
+    "lagrangian": "mixed",
+    "text": "An energetic quark can radiate a gluon. At PETRA in 1979, electron--positron collisions produced events with three distinct jets of hadrons. The third jet provided striking evidence for gluon radiation from a quark or antiquark."
+  },
+  "s-color-relay": {
+    "lagrangian": "mixed",
+    "text": "A photon can link two groups of colored particles without transporting color between them. Trace the colored lines on each side separately. The photon couples to the quarks through their fractional electric charges."
+  },
+  "s-quark-loops": {
+    "lagrangian": "qcd_qed",
+    "text": "A quark couples to both fields in the equation. Follow one closed line and record the color after every vertex. Photon attachments leave it alone. The sequence of gluon interactions must bring it back to its starting color."
   },
   "s-color-tree": {
     "lagrangian": "qcd",
-    "text": "Five quark lines exchange color through a tree of gluons. A color change on one quark line constrains the flows available at the other vertices."
+    "text": "All the branches of this tree are linked by color conservation. In a calculation we sum over the possible internal color labels. A single consistent assignment, such as the one drawn here, illustrates one term in that sum."
   },
   "s-photon-ring": {
     "lagrangian": "qcd_qed",
-    "text": "External gluons change the color carried around a virtual quark loop. At the two ends of the internal photon, the quark color is preserved."
+    "text": "The same loop can respond to both the strong and electromagnetic fields. In calculating its contribution we must specify the quark flavor. An up quark and a down quark carry different electric charges even when their colors agree."
+  },
+  "c-split": {
+    "lagrangian": "yang_mills",
+    "text": "A photon carries no electric charge, but a gluon itself carries color. Gluons can therefore interact directly. The term quadratic in the fields in $G^a_{\\mu\\nu}$ is the key to this difference between QCD and electrodynamics."
+  },
+  "c-four-gluons": {
+    "lagrangian": "yang_mills",
+    "text": "Square the field strength in the Lagrangian below. The product of its linear and quadratic parts gives a three-gluon interaction. The square of the quadratic part gives the four-gluon vertex seen here."
+  },
+  "c-double-arc": {
+    "lagrangian": "yang_mills",
+    "text": "Two vertices joined by two lines leave a loop momentum undetermined. Even with all external momenta specified, many different divisions of momentum between the two gluons contribute to the same scattering amplitude."
+  },
+  "c-fusion": {
+    "lagrangian": "qcd",
+    "text": "Follow the internal quark and then the two gluons that meet beside it. These are two distinct couplings in QCD. Gauge symmetry requires both the quark--gluon vertex and the three-gluon vertex to use the same coupling $g_s$."
+  },
+  "c-diamond": {
+    "lagrangian": "qcd_qed",
+    "text": "A photon cannot couple directly to a gluon at an elementary vertex. A quark loop can connect them because the quark carries both charges. The photon probes the quark's electric charge while the external gluons probe its color."
+  },
+  "c-weave": {
+    "lagrangian": "yang_mills",
+    "text": "The order of two color changes matters. In the equation, the constants $f^{abc}$ specify how the color generators fail to commute. Yang and Mills developed this kind of gauge theory in 1954, a decade before the quark model."
   },
   "c-switchyard": {
     "lagrangian": "yang_mills",
-    "text": "Three-gluon and four-gluon interactions can appear in the same diagram. The cubic and quartic terms both come from the non-Abelian field strength."
+    "text": "Count powers of $g_s$ along the network. Each three-gluon vertex contributes one power, and each four-gluon vertex contributes two. A diagram with fewer junctions can therefore be of the same order as one with more."
   },
   "c-coupled-rings": {
     "lagrangian": "yang_mills",
-    "text": "Several virtual gluons can connect two loops. The color flow on each propagator participates in the interaction at both of its endpoints."
+    "text": "Gluon loops help make the strong coupling smaller at high energies. Gross, Wilczek and Politzer discovered this effect, called asymptotic freedom, in 1973. It explains why short-distance collisions can be studied one order at a time."
+  },
+  "f-lepton-pair": {
+    "lagrangian": "qed",
+    "text": "The double line is a muon, a charged lepton about 207 times as massive as the electron. Anderson and Neddermeyer found it in cosmic rays in the 1930s. An electron and a positron can supply the energy to create a muon pair.",
+    "callouts": [
+      {
+        "name": "antimuon",
+        "anchor": "tr",
+        "at": [
+          682,
+          154
+        ],
+        "bend": 24,
+        "fraction": 0.72
+      },
+      {
+        "name": "muon",
+        "anchor": "br",
+        "at": [
+          707,
+          544
+        ],
+        "bend": -22,
+        "fraction": 0.72
+      }
+    ]
+  },
+  "f-lepton-rails": {
+    "lagrangian": "qed",
+    "text": "Compare the two charged lines. The electron and muon have equal electric charges, so the photon couples to both with the same strength. It preserves their identities. We call the distinction between electron and muon a difference of flavor."
+  },
+  "f-w-choice": {
+    "lagrangian": "charged",
+    "text": "The muon has a neutrino partner of its own. In 1962 a neutrino beam at Brookhaven produced muons in charged-current reactions, with no corresponding excess of electrons. This established that the two neutrino flavors are distinct.",
+    "callouts": [
+      {
+        "name": "muon neutrino",
+        "anchor": "r",
+        "at": [
+          807,
+          398
+        ],
+        "bend": 22,
+        "fraction": 0.27
+      }
+    ]
+  },
+  "f-tau-neutrino": {
+    "lagrangian": "charged",
+    "text": "The third neutrino flavor is the tau neutrino. At production a muon selects the muon flavor. The puzzle allows a different flavor on the neutral leg to stand for mixing during propagation. The change takes time to develop.",
+    "callouts": [
+      {
+        "name": "tau neutrino",
+        "anchor": "r",
+        "at": [
+          807,
+          398
+        ],
+        "bend": 22,
+        "fraction": 0.27
+      }
+    ]
+  },
+  "f-neutrino-handoff": {
+    "lagrangian": "charged",
+    "text": "The triple solid line here represents an antitau, the antiparticle of the tau lepton. How can a neutrino link two different flavors? A flavor state combines states of different masses. Their phases separate as they travel, changing the flavor probabilities.",
+    "callouts": [
+      {
+        "name": "antitau",
+        "anchor": "t",
+        "at": [
+          700,
+          526
+        ],
+        "bend": -26,
+        "fraction": 0.71
+      }
+    ]
+  },
+  "f-double-loop": {
+    "lagrangian": "ew",
+    "text": "A $W$ connects a charged lepton to a neutrino. A $Z$ couples to the neutrino without changing its flavor at that vertex. Distinguish this local rule from oscillation, which depends on the relative phases acquired between vertices."
+  },
+  "f-weak-triangle": {
+    "lagrangian": "ew_gauge",
+    "text": "Martin Perl and colleagues discovered the tau in the 1970s. Its large mass opens decay channels unavailable to a muon. The same weak interaction governs both decays. Notice how each charged lepton has its own neutral partner.",
+    "callouts": [
+      {
+        "name": "tau",
+        "anchor": "t",
+        "at": [
+          146,
+          302
+        ],
+        "bend": -17,
+        "fraction": 0.25
+      },
+      {
+        "name": "muon antineutrino",
+        "anchor": "n",
+        "at": [
+          150,
+          414
+        ],
+        "bend": 16,
+        "fraction": 0.25
+      }
+    ]
+  },
+  "f-weak-ladder": {
+    "lagrangian": "ew",
+    "text": "Trace the neutral line through the ladder. A $Z$ insertion leaves the neutrino species unchanged. The charged currents at the ends determine which flavor combinations are produced and detected. Their overlap sets the amplitude."
+  },
+  "f-maze": {
+    "lagrangian": "ew",
+    "text": "In 1998 Super-Kamiokande found a deficit of atmospheric muon neutrinos that depended on how far they had traveled. The key quantity was the distance relative to their energy. The lengths of lines on this page are only a drawing convention."
   },
   "m-charged-current": {
     "lagrangian": "flavor",
-    "text": "A W can change an up-type quark into a down-type quark while preserving its color. The other vertex couples to leptons."
+    "text": "An up quark has charge $+2e/3$ and a down quark has charge $-e/3$. Their difference is exactly one unit of charge. A $W$ can carry that unit to the lepton line while leaving the quark's color unchanged.",
+    "callouts": [
+      {
+        "name": "up quark",
+        "anchor": "ql",
+        "at": [
+          360,
+          110
+        ],
+        "bend": 17,
+        "fraction": 0.27
+      },
+      {
+        "name": "down quark",
+        "anchor": "qr",
+        "at": [
+          742,
+          110
+        ],
+        "bend": -17,
+        "fraction": 0.27
+      }
+    ]
   },
   "m-radiative-pair": {
     "lagrangian": "ew_gauge",
-    "text": "A charged W can radiate a photon. It can also exchange a Z with a neutrino, which does not couple to the photon."
+    "text": "Add the charges of an up quark and a down antiquark. The total is $+e$, the charge of a $W^+$. Radiation of a photon can remove energy and momentum from that charged line without changing its electric charge.",
+    "callouts": [
+      {
+        "name": "down antiquark",
+        "anchor": "d",
+        "at": [
+          286,
+          526
+        ],
+        "bend": -18,
+        "fraction": 0.72
+      }
+    ]
   },
   "m-color-before-flavor": {
     "lagrangian": "qcd_weak",
-    "text": "The gluon changes the quark's color, and the W changes its flavor. Each vertex preserves the other label."
+    "text": "Keep two records for the same quark. A gluon can change the color entry while preserving flavor. A $W$ can change the flavor entry while preserving color. The intermediate line has to satisfy both records at once.",
+    "callouts": [
+      {
+        "name": "up antiquark",
+        "anchor": "gr",
+        "at": [
+          536,
+          554
+        ],
+        "bend": 22,
+        "fraction": 0.78
+      }
+    ]
   },
   "m-crossed-currents": {
     "lagrangian": "ew",
-    "text": "A W changes the charged lepton into a neutrino. A Z can then scatter that neutrino without changing its flavor at the vertex."
+    "text": "The charm quark is a heavier relative of the up quark. The element $V_{cd}$ in the quark mixing matrix sets the strength of a charm-to-down transition. Such a transition is allowed, though less likely than charm to strange.",
+    "callouts": [
+      {
+        "name": "charm quark",
+        "anchor": "al",
+        "at": [
+          215,
+          251
+        ],
+        "bend": 13,
+        "fraction": 0.74
+      }
+    ]
   },
   "m-color-ring": {
     "lagrangian": "qcd_weak",
-    "text": "Two W interactions change quark flavor around a loop. Two gluon vertices complete the color flow."
+    "text": "Close the quark line into a loop. A charged weak interaction can take it from the up sector to the down sector. Another must bring it back. The gluons have a separate task, returning the color to its initial state."
   },
   "m-color-fork": {
     "lagrangian": "qcd_weak",
-    "text": "Three gluons can meet at a vertex. A separate W couples the quark line to a lepton current."
+    "text": "The gluon branches and the charged weak current meet the same quark line. They carry different charges away from it. The lepton can participate through a $W$ even though it has no color and cannot emit a gluon."
   },
   "m-four-gluon-relay": {
     "lagrangian": "qcd_weak",
-    "text": "Four gluons can meet at a vertex. Their color flows must balance even when a nearby W changes quark flavor."
+    "text": "The factor $T^a$ acts on the quark's color, while $V_{ij}$ acts on its flavor. These operations act on different parts of the quark state. Even beside a four-gluon junction the charged current preserves the color it receives."
   },
   "m-neutral-box": {
     "lagrangian": "qcd_ew",
-    "text": "A Z couples to a neutrino rail. A photon or a Z can couple to the charged rail on the other side of the quark loop."
+    "text": "Both neutral currents can probe a charged quark loop. On the outside, the neutrino singles out the $Z$. A charged lepton can exchange either a photon or a $Z$, so both exchanges can contribute to one measured process."
   },
   "m-open-construction": {
     "lagrangian": "qcd_weak",
-    "text": "The point where a gluon changes color and the point where a W changes flavor are two distinct interactions."
+    "text": "Moving a vertex along the page leaves the diagram unchanged if every connection stays the same. Exchanging the order of gluon and $W$ emission changes the intermediate quark. These two orderings give distinct contributions."
   },
   "m-all-currents": {
     "lagrangian": "qcd_ew",
-    "text": "Across this diagram, photons and Z bosons preserve quark flavor and color. Ws change flavor and gluons carry color."
+    "text": "The strange quark belongs to the down sector. In 1963 Cabibbo introduced a mixing angle to relate weak transitions involving down and strange quarks. Its generalization to three generations is the matrix $V$ in the charged current.",
+    "callouts": [
+      {
+        "name": "strange quark",
+        "anchor": "dl",
+        "at": [
+          103,
+          468
+        ],
+        "bend": -14,
+        "size": 26,
+        "fraction": 0.19
+      },
+      {
+        "name": "charm antiquark",
+        "anchor": "br",
+        "at": [
+          1021,
+          240
+        ],
+        "bend": 9,
+        "size": 21,
+        "fraction": 0.2
+      }
+    ]
   }
 }

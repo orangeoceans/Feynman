@@ -257,7 +257,7 @@ func _point(canvas: Node2D, id: String) -> void:
 	canvas.set_meta(Sketch.FRAME_KEY, frame)
 	canvas.material.set_shader_parameter("opacity", Vector2.ONE * opacity(id))
 	Paper.point(canvas, p, draft.slots(id), false, _pulse, not settled, _pulse_time,
-		id if draft.nodes[id].role == Paper.Board.JUNCTION else "")
+		id, draft.nodes[id].role == Paper.Board.JUNCTION)
 
 
 func imprint(canvas: Node2D) -> void:

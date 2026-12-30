@@ -9,10 +9,13 @@ const Sketch := preload("res://src/game/sketch_ink.gd")
 const SIZES := [0.50, 0.285, 0.265, 0.23]
 const SECONDS_PER_HUE := 0.5
 
-static var _star := PackedVector2Array([Vector2.UP, Vector2(0.31, -0.31),
-	Vector2.RIGHT, Vector2(0.31, 0.31), Vector2.DOWN, Vector2(-0.31, 0.31),
-	Vector2.LEFT, Vector2(-0.31, -0.31), Vector2.UP])
-static var _half := _semicircle()
+# One SVG cell per silhouette, with two pen passes and a clean book row.
+const CELL := 128.0
+const COLUMNS := {
+	Slots.LEPTON: 1, Slots.QUARK: 1, Slots.NEUTRINO: 2, Slots.UP: 2,
+	Slots.EITHER_LEPTON: 3, Slots.EITHER_QUARK: 3,
+	Slots.PHOTON: 4, Slots.WEAK: 5, Slots.GLUON: 6, Slots.BLOCKED: 7,
+}
 static var _drift := _noise()
 
 
@@ -63,13 +66,6 @@ static func _separate(points: PackedVector2Array, spacing: float, reach: float) 
 			break
 
 
-static func _semicircle() -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in 17:
-		points.append(Vector2.from_angle(PI * (0.5 + i / 16.0)) * 0.78)
-	return points
-
-
 static func color_at(time: float, opposite := false) -> Color:
 	var phase := time / SECONDS_PER_HUE
 	if opposite:
@@ -80,45 +76,34 @@ static func color_at(time: float, opposite := false) -> Color:
 	return a.lerp(b, smoothstep(0.1, 0.9, phase - floorf(phase)))
 
 
-static func draw(canvas: CanvasItem, at: Vector2, r: float, kind: int, time: float, sketch: bool) -> void:
-	var tilt := 0.0
-	if sketch:
-		tilt = 0.065 if canvas.get_meta(Sketch.FRAME_KEY, 0) else -0.065
-	var pen := Transform2D(tilt, Vector2.ONE * r, 0, at)
+static func draw(canvas: CanvasItem, at: Vector2, r: float, kind: int, time: float, sketch: bool,
+		variant: int) -> void:
+	var frame := int(canvas.get_meta(Sketch.FRAME_KEY, 0)) if sketch else 2
+	var column: int = COLUMNS.get(kind, 0)
+	var cell := Rect2(Vector2(column, frame) * CELL, Vector2.ONE * CELL)
+	var half := Vector2.ONE * r * (32.0 / 24.0)
+	# Each unspecified connection gets one stroke. Vary its length and
+	# lean by node and slot, independently of drift and camera position.
+	if column == 0 and sketch:
+		half.y *= 0.86 + (variant % 5) * 0.045
+	var rect := Rect2(at - half, half * 2.0)
+	if column == 0 and sketch and variant & 1:
+		rect.size.x *= -1.0
+	var ink := Color.WHITE
 	match kind:
-		Slots.BLOCKED:
-			for slope in [-1, 1]:
-				var arm := pen.basis_xform(Vector2(0.65, 0.65 * slope))
-				canvas.draw_line(at - arm, at + arm, Color.WHITE, r * 0.41, true)
 		Slots.PHOTON:
-			_dot(canvas, at, r * 0.35, Notation.EM_INK, sketch)
-			for i in 4:
-				var leaf := Vector2.from_angle(PI * 0.5 * i + tilt)
-				_dot(canvas, at + leaf * r * 0.56, r * 0.45, Notation.EM_INK, sketch)
+			ink = Notation.EM_INK
 		Slots.WEAK:
-			var star := pen * _star
-			canvas.draw_colored_polygon(star.slice(0, -1), Notation.WEAK_INK)
-			canvas.draw_polyline(star, Notation.WEAK_INK, 1.1, true)
+			ink = Notation.WEAK_INK
+		Slots.QUARK, Slots.UP, Slots.EITHER_QUARK:
+			ink = color_at(time)
 		Slots.GLUON:
-			Sketch.gluon_lobe(canvas, pen, color_at(time))
-			pen.y = -pen.y
-			Sketch.gluon_lobe(canvas, pen, color_at(time, true))
-		Slots.NEUTRINO, Slots.UP, Slots.EITHER_LEPTON, Slots.EITHER_QUARK:
-			var ink := color_at(time) if kind & Slots.EITHER_QUARK else Color.WHITE
-			if sketch:
-				Sketch.stamp(canvas, at, r * 1.03, ink, Sketch.Stamp.CLOSED_POINT)
-			else:
-				canvas.draw_circle(at, r * 0.79, ink, false, r * 0.36, true)
-			if kind in [Slots.EITHER_LEPTON, Slots.EITHER_QUARK]:
-				canvas.draw_colored_polygon(pen * _half, ink)
-				var axis := pen.y * 0.74
-				canvas.draw_line(at - axis, at + axis, ink, 0.8, true)
-		_:
-			_dot(canvas, at, r * 0.84, color_at(time) if kind == Slots.QUARK else Color.WHITE, sketch)
+			# Both colors sample the same continuous mask at the waist.
+			rect.size.y = half.y
+			cell.size.y = CELL * 0.5
+			canvas.draw_texture_rect_region(Sketch.slots, rect, cell, color_at(time))
+			rect.position.y = at.y
+			cell.position.y += cell.size.y
+			ink = color_at(time, true)
 
-
-static func _dot(canvas: CanvasItem, at: Vector2, radius: float, ink: Color, sketch: bool) -> void:
-	if sketch:
-		Sketch.stamp(canvas, at, radius * 1.1, ink)
-	else:
-		canvas.draw_circle(at, radius, ink, true, -1, true)
+	canvas.draw_texture_rect_region(Sketch.slots, rect, cell, ink)

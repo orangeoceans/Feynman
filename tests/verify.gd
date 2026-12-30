@@ -332,14 +332,19 @@ func _figure_notes() -> void:
 		var note := FigureNote.new(boards[i].id)
 		var caption: Dictionary = captions.get(boards[i].id, {})
 		_expect(not caption.is_empty() and laws.has(caption.lagrangian)
+			and note.callouts == caption.get("callouts", [])
 			and note.source == caption.text + "\n\\[" + laws[caption.lagrangian] + "\\]",
 			"compiled caption matches the current JSON for " + boards[i].id)
 		_expect(note.tile >= 0 and not caption_tiles.has(note.tile) and not note.source.contains("\\textbf{Figure")
 			and note.source.contains("\\mathcal{L}"),
 			"figure %d has editable TeX and the matching compiled Lagrangian" % (i + 1))
 		caption_tiles[note.tile] = true
+	_expect(FigureNote.new("o-photon-stub").callouts[0].anchor == "j",
+		"the first QED vertex is labeled at the junction")
+	_expect(FigureNote.new("w-first-w").callouts.size() == 2,
+		"one board can introduce two particles")
 	var draft := FigureNote.new("draft-without-a-caption")
-	_expect(draft.tile < 0, "custom playtests need not have a shipped caption")
+	_expect(draft.tile < 0 and draft.callouts.is_empty(), "custom playtests need not have a shipped caption")
 	_expect(FigureNote.ATLAS.get_width() <= 4096 and FigureNote.ATLAS.get_height() <= 4096,
 		"the caption atlas fits in a portable WebGL texture")
 
@@ -647,6 +652,11 @@ func _replay_campaign() -> void:
 				draft.add(move[0], "", brush, move[1])
 			else:
 				draft.add(move[0], board.tag[1] if move[1] == null else move[1], brush)
+		for mark: Dictionary in FigureNote.new(board.id).callouts:
+			var point := FigureNote.Callout.target(draft, mark)
+			_expect(B.FIELD.has_point(point) and draft.centerlines.any(
+				func(path: PackedVector2Array) -> bool: return StrokePath.distance_squared(point, path) < 1.0),
+				"%s points to the solved diagram in %s" % [mark.name, board.id])
 		var replay := Replay.new(draft)
 		_expect(draft.analysis.valid and is_finite(replay.play_time)
 			and replay.tracks.all(func(t: Replay.Track) -> bool:
