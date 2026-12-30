@@ -57,6 +57,8 @@ static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink
 	var line_ink := stroke_ink(kind, board, ink)
 	if P.matter(kind):
 		_matter(canvas, a, b, kind, ink, board, width, bend, joins, clips, sketch)
+	elif kind == P.HIGGS:
+		draw_higgs(canvas, Path.centerline(a, b, bend), line_ink, width, clips, sketch)
 	elif sketch and kind == B.WAVE:
 		draw_ink_path(canvas, Path.centerline(a, b, bend), line_ink, width, clips, Sketch.Brush.WAVE)
 	else:
@@ -141,7 +143,7 @@ static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: 
 
 
 static func _neutral_marker(kind: String) -> bool:
-	return kind in [B.WAVE, P.Z]
+	return kind in [B.WAVE, P.Z, P.HIGGS]
 
 
 static func _has_marker(kind: String) -> bool:
@@ -178,7 +180,7 @@ static func trace_path(a: Vector2, b: Vector2, kind: String, board: Dictionary,
 	var length := a.distance_to(b)
 	if length < 0.1:
 		return PackedVector2Array([a, b])
-	if P.gluon(kind):
+	if P.gluon(kind) or kind == P.HIGGS:
 		return Path.centerline(a, b, bend)
 	var axis := (b - a) / length
 	if not P.matter(kind):
@@ -241,6 +243,26 @@ static func direction_marks(path: PackedVector2Array, kind: String, ink: Color,
 	mark.plain = P.electrically_charged(kind) and P.matter(kind) \
 		and not board.get("directed", false) and not board.get("show_arrows", false)
 	return [mark]
+
+
+# Measure along the same centerline for curves, editing and replay. A moving
+# interval lights the original bars, keeping the spacing fixed as the tail clears.
+static func draw_higgs(canvas: CanvasItem, path: PackedVector2Array, ink: Color, width: float,
+		clips := [], sketch := false, packet := Vector2(-INF, INF)) -> void:
+	var distances := _lengths(path)
+	var length := distances[-1]
+	if length < 0.1:
+		return
+	var count := maxi(1, roundi(length / (2.1 * width)))
+	for i in count:
+		var d := length * (i + 0.5) / count
+		if d < packet.x or d > packet.y:
+			continue
+		var at := _point_at(path, distances, d)
+		if clips.any(func(disk): return Geometry2D.is_point_in_polygon(at, disk)):
+			continue
+		var angle := _tangent(path, distances, d, minf(d, 1.0)).angle()
+		Sketch.stamp(canvas, at, width * 1.95, ink, Sketch.Stamp.SQUARE, angle + PI / 2, 0.34, sketch)
 
 
 static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: String, ink: Color,

@@ -641,6 +641,10 @@ func draw(canvas: Node2D, elapsed: float) -> void:
 
 func _draw_boson(canvas: Node2D, track: Track, phase: float, alpha: float, clearing := 0.0) -> void:
 	var ink := Notation.stroke_ink(track.kind, _board, Color(Paper.INK, alpha))
+	if track.kind == P.HIGGS:
+		Notation.draw_higgs(canvas, track.points, ink, Notation.STROKE_WIDTH, [], false,
+			track.packet_range(phase, clearing))
+		return
 	if P.gluon(track.kind):
 		var packets: Array[Vector2] = [track.packet_range(phase, clearing)]
 		if track.kind in P.COLOR_CURLS:

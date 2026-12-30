@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "assets/figure_notes"
 # Match the game’s 946 px note area at native scale. 23 rows fit in one WebGL texture.
 WIDTH, HEIGHT, COLUMNS = 946, 178, 4
+ROWS = 4096 // HEIGHT
 
 HEADER = r"""
 \documentclass[11pt]{article}
@@ -92,9 +93,14 @@ def main():
             if clipped:
                 raise SystemExit("\n".join(clipped))
             OUTPUT.mkdir(exist_ok=True)
-            atlas.save(OUTPUT / "ink.png", optimize=True)
+            pages = []
+            for y in range(0, atlas.height, ROWS * HEIGHT):
+                name = f"ink-{len(pages)+1}.png" if pages else "ink.png"
+                pages.append(name)
+                atlas.crop((0, y, atlas.width, min(atlas.height, y + ROWS * HEIGHT))).save(OUTPUT / name, optimize=True)
             (OUTPUT / "notes.json").write_text(json.dumps(
-                {"tile": [WIDTH, HEIGHT], "columns": COLUMNS, "notes": metadata, "callouts": callouts}, separators=(",", ":")) + "\n")
+                {"tile": [WIDTH, HEIGHT], "columns": COLUMNS, "rows": ROWS, "pages": pages,
+                 "notes": metadata, "callouts": callouts}, separators=(",", ":")) + "\n")
             print(f"Typeset {len(doc)} figures with pdfLaTeX.")
 
 

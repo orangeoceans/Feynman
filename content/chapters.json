@@ -7,7 +7,8 @@
     {"id": "gluons", "title": "Gluons", "short": "Gluons"},
     {"id": "flavor", "title": "Flavor", "short": "Flavor"},
     {"id": "mixed", "title": "Mixed interactions", "short": "Mixed Interactions"},
-    {"id": "hadrons", "title": "Mesons and baryons", "short": "Hadrons"}
+    {"id": "hadrons", "title": "Mesons and baryons", "short": "Hadrons"},
+    {"id": "higgs", "title": "The Higgs boson", "short": "Higgs"}
   ],
   "spatial": {"id": "spatial", "title": "3D diagrams"}
 }

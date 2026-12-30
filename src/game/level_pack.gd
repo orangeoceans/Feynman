@@ -8,7 +8,7 @@ const FORMAT := "feynman-levels"
 const VERSION := 1
 const MAX_SIZE := 1048576
 const MAX_LEVELS := 128
-const BASE_KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "curl", "nu_e", "nu_m",
+const BASE_KINDS := ["solid", "wave", "circle", "triangle", "dash", "w", "z", "higgs", "curl", "nu_e", "nu_m",
 	"quark", "charm", "strange", "up", "down", "top", "bottom", "qr", "qg", "qb", "rg", "gr", "rb", "br", "gb", "bg",
 	"tau", "nu_t"]
 const ROLES := ["junction", "terminal", "port"]

@@ -1,0 +1,313 @@
+{
+  "levels": [
+    {
+      "id": "higgs-first",
+      "tools": ["higgs"],
+      "brush": "higgs",
+      "nodes": {
+        "j": {"at": [556, 344], "role": "junction", "kind": ""},
+        "H": {"at": [179, 344], "role": "terminal", "kind": "higgs"},
+        "anti": {"at": [864, 147], "role": "terminal", "kind": "tau", "outgoing": true},
+        "tau": {"at": [864, 541], "role": "terminal", "kind": "tau", "outgoing": false}
+      },
+      "fixed": [
+        ["anti", "j", "tau"],
+        ["j", "tau", "tau"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["tau"],
+      "forces": ["higgs"]
+    },
+    {
+      "id": "higgs-bottom",
+      "tools": ["triangle", "bottom:r", "higgs"],
+      "brush": "triangle",
+      "nodes": {
+        "l": {"at": [408, 344], "role": "junction", "kind": ""},
+        "r": {"at": [712, 344], "role": "junction", "kind": ""},
+        "in": {"at": [160, 151], "role": "terminal", "kind": "triangle", "outgoing": true},
+        "anti": {"at": [160, 537], "role": "terminal", "kind": "triangle", "outgoing": false},
+        "qbar": {"at": [960, 151], "role": "terminal", "kind": "bottom:r", "outgoing": true},
+        "q": {"at": [960, 537], "role": "terminal", "kind": "bottom:r", "outgoing": false}
+      },
+      "fixed": [
+        ["in", "l", "triangle"],
+        ["r", "q", "bottom:r"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["triangle", "bottom:r"],
+      "forces": ["higgs"],
+      "color": true,
+      "bundles": true
+    },
+    {
+      "id": "higgs-neutral",
+      "tools": ["circle", "nu_e", "w", "z"],
+      "brush": "circle",
+      "nodes": {
+        "a": {"at": [349, 345], "role": "junction", "kind": ""},
+        "b": {"at": [599, 215], "role": "junction", "kind": ""},
+        "c": {"at": [599, 475], "role": "junction", "kind": ""},
+        "H": {"at": [126, 345], "role": "terminal", "kind": "higgs"},
+        "e": {"at": [983, 125], "role": "terminal", "kind": "circle", "outgoing": false},
+        "ep": {"at": [983, 305], "role": "terminal", "kind": "circle", "outgoing": true},
+        "n": {"at": [983, 385], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "nb": {"at": [983, 565], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "pe": {"at": [791, 260], "role": "port", "kind": ""},
+        "pn": {"at": [791, 430], "role": "port", "kind": ""}
+      },
+      "fixed": [
+        ["H", "a", "higgs"],
+        ["b", "e", "circle"],
+        ["nb", "c", "nu_e"],
+        ["ep", "pe", "circle"],
+        ["pn", "n", "nu_e"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["w", "z", "higgs"]
+    },
+    {
+      "id": "higgs-fusion",
+      "tools": ["nu_e", "w", "z", "circle"],
+      "brush": "nu_e",
+      "nodes": {
+        "a": {"at": [383, 195], "role": "junction", "kind": ""},
+        "b": {"at": [383, 495], "role": "junction", "kind": ""},
+        "j": {"at": [640, 345], "role": "junction", "kind": ""},
+        "e": {"at": [121, 195], "role": "terminal", "kind": "circle", "outgoing": true},
+        "ep": {"at": [121, 495], "role": "terminal", "kind": "circle", "outgoing": false},
+        "n": {"at": [943, 141], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "nb": {"at": [943, 549], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "H": {"at": [995, 345], "role": "terminal", "kind": "higgs"},
+        "up": {"at": [698, 168], "role": "port", "kind": ""},
+        "dn": {"at": [698, 522], "role": "port", "kind": ""}
+      },
+      "fixed": [
+        ["e", "a", "circle"],
+        ["b", "ep", "circle"],
+        ["up", "n", "nu_e"],
+        ["nb", "dn", "nu_e"],
+        ["j", "H", "higgs"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["nu_e", "circle"],
+      "forces": ["w", "z", "higgs"]
+    },
+    {
+      "id": "higgs-light",
+      "tools": ["tau", "nu_e", "w", "higgs"],
+      "brush": "tau",
+      "nodes": {
+        "a": {"at": [410, 345], "role": "junction", "kind": ""},
+        "b": {"at": [665, 172], "role": "junction", "kind": ""},
+        "c": {"at": [665, 518], "role": "junction", "kind": ""},
+        "H": {"at": [136, 345], "role": "terminal", "kind": "higgs"},
+        "k": {"at": [975, 172], "role": "terminal", "kind": "wave"},
+        "l": {"at": [975, 518], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["H", "a", "higgs"],
+        ["b", "k", "wave"],
+        ["c", "l", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["tau", "nu_e"],
+      "forces": ["w", "higgs", "wave"]
+    },
+    {
+      "id": "higgs-gluon",
+      "tools": ["top:b", "top:g", "top:r", "higgs"],
+      "brush": "top:b",
+      "nodes": {
+        "a": {"at": [370, 194], "role": "junction", "kind": ""},
+        "b": {"at": [370, 496], "role": "junction", "kind": ""},
+        "c": {"at": [709, 496], "role": "junction", "kind": ""},
+        "d": {"at": [709, 194], "role": "junction", "kind": ""},
+        "g1": {"at": [104, 131], "role": "terminal", "kind": "rg", "outgoing": false},
+        "g2": {"at": [104, 559], "role": "terminal", "kind": "gb", "outgoing": false},
+        "g3": {"at": [1008, 131], "role": "terminal", "kind": "br", "outgoing": false},
+        "H": {"at": [1008, 559], "role": "terminal", "kind": "higgs"},
+        "k": {"at": [861, 528], "role": "port", "kind": ""}
+      },
+      "fixed": [
+        ["a", "g1", "rg"],
+        ["b", "g2", "gb"],
+        ["d", "g3", "br"],
+        ["k", "H", "higgs"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["top:b", "top:g", "top:r"],
+      "forces": ["higgs"],
+      "color": true,
+      "bundles": true
+    },
+    {
+      "id": "higgs-split",
+      "tools": ["higgs", "tau", "bottom:g"],
+      "brush": "higgs",
+      "nodes": {
+        "a": {"at": [296, 345], "role": "junction", "kind": ""},
+        "j": {"at": [536, 345], "role": "junction", "kind": ""},
+        "b": {"at": [746, 224], "role": "junction", "kind": ""},
+        "c": {"at": [746, 466], "role": "junction", "kind": ""},
+        "m": {"at": [108, 208], "role": "terminal", "kind": "triangle", "outgoing": true},
+        "mb": {"at": [108, 482], "role": "terminal", "kind": "triangle", "outgoing": false},
+        "q": {"at": [981, 125], "role": "terminal", "kind": "bottom:g", "outgoing": false},
+        "qb": {"at": [981, 280], "role": "terminal", "kind": "bottom:g", "outgoing": true},
+        "t": {"at": [981, 410], "role": "terminal", "kind": "tau", "outgoing": false},
+        "tb": {"at": [981, 565], "role": "terminal", "kind": "tau", "outgoing": true}
+      },
+      "fixed": [
+        ["m", "a", "triangle"],
+        ["a", "mb", "triangle"],
+        ["qb", "b", "bottom:g"],
+        ["b", "q", "bottom:g"],
+        ["tb", "c", "tau"],
+        ["c", "t", "tau"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["tau", "bottom:g", "triangle"],
+      "forces": ["higgs"],
+      "color": true,
+      "bundles": true
+    },
+    {
+      "id": "higgs-contact",
+      "tools": ["w", "higgs", "z", "wave"],
+      "brush": "w",
+      "nodes": {
+        "a": {"at": [324, 202], "role": "junction", "kind": ""},
+        "b": {"at": [324, 488], "role": "junction", "kind": ""},
+        "j": {"at": [568, 345], "role": "junction", "kind": "", "capacity": 4},
+        "c": {"at": [798, 426], "role": "junction", "kind": ""},
+        "e": {"at": [109, 132], "role": "terminal", "kind": "circle", "outgoing": true},
+        "n": {"at": [109, 272], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "ep": {"at": [109, 558], "role": "terminal", "kind": "circle", "outgoing": false},
+        "nb": {"at": [109, 418], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "H": {"at": [956, 152], "role": "terminal", "kind": "higgs"},
+        "z1": {"at": [1001, 345], "role": "terminal", "kind": "z"},
+        "z2": {"at": [1001, 551], "role": "terminal", "kind": "z"}
+      },
+      "fixed": [
+        ["e", "a", "circle"],
+        ["a", "n", "nu_e"],
+        ["nb", "b", "nu_e"],
+        ["b", "ep", "circle"],
+        ["c", "z1", "z"],
+        ["c", "z2", "z"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["circle", "nu_e"],
+      "forces": ["w", "higgs", "z", "wave"]
+    },
+    {
+      "id": "higgs-quartet",
+      "tools": ["higgs", "tau", "triangle", "nu_e"],
+      "brush": "higgs",
+      "nodes": {
+        "u": {"at": [492, 191], "role": "junction", "kind": ""},
+        "l": {"at": [285, 345], "role": "junction", "kind": ""},
+        "j": {"at": [492, 345], "role": "junction", "kind": "", "capacity": 4},
+        "r": {"at": [663, 345], "role": "junction", "kind": ""},
+        "d": {"at": [492, 499], "role": "junction", "kind": ""},
+        "x": {"at": [829, 230], "role": "junction", "kind": ""},
+        "y": {"at": [829, 460], "role": "junction", "kind": ""},
+        "mu": {"at": [101, 251], "role": "terminal", "kind": "triangle", "outgoing": true},
+        "am": {"at": [101, 439], "role": "terminal", "kind": "triangle", "outgoing": false},
+        "t": {"at": [1018, 230], "role": "terminal", "kind": "wave"},
+        "at": {"at": [1018, 460], "role": "terminal", "kind": "wave"},
+        "z1": {"at": [296, 120], "role": "terminal", "kind": "z"},
+        "z2": {"at": [688, 120], "role": "terminal", "kind": "z"},
+        "w1": {"at": [296, 570], "role": "terminal", "kind": "w", "outgoing": true},
+        "w2": {"at": [688, 570], "role": "terminal", "kind": "w", "outgoing": false}
+      },
+      "fixed": [
+        ["mu", "l", "triangle"],
+        ["x", "t", "wave"],
+        ["y", "at", "wave"],
+        ["z1", "u", "z"],
+        ["u", "z2", "z"],
+        ["w1", "d", "w"],
+        ["d", "w2", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["tau", "triangle", "nu_e"],
+      "forces": ["higgs", "wave", "z", "w"]
+    },
+    {
+      "id": "higgs-cascade",
+      "tools": ["higgs", "top:r", "top:b", "w", "tau", "circle"],
+      "brush": "higgs",
+      "nodes": {
+        "a": {"at": [299, 211], "role": "junction", "kind": ""},
+        "b": {"at": [299, 479], "role": "junction", "kind": ""},
+        "c": {"at": [450, 345], "role": "junction", "kind": ""},
+        "j": {"at": [584, 345], "role": "junction", "kind": ""},
+        "x": {"at": [701, 219], "role": "junction", "kind": ""},
+        "y": {"at": [833, 147], "role": "junction", "kind": ""},
+        "z": {"at": [833, 285], "role": "junction", "kind": ""},
+        "p": {"at": [701, 467], "role": "junction", "kind": ""},
+        "q": {"at": [846, 403], "role": "junction", "kind": ""},
+        "r": {"at": [846, 541], "role": "junction", "kind": ""},
+        "g1": {"at": [105, 147], "role": "terminal", "kind": "rb", "outgoing": false},
+        "g2": {"at": [105, 543], "role": "terminal", "kind": "br", "outgoing": false},
+        "e": {"at": [1021, 120], "role": "terminal", "kind": "circle", "outgoing": false},
+        "nb": {"at": [1021, 202], "role": "terminal", "kind": "nu_e", "outgoing": true},
+        "nu": {"at": [1021, 273], "role": "terminal", "kind": "nu_e", "outgoing": false},
+        "ep": {"at": [1021, 350], "role": "terminal", "kind": "circle", "outgoing": true},
+        "k1": {"at": [1021, 435], "role": "terminal", "kind": "wave"},
+        "k2": {"at": [1021, 565], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["a", "g1", "rb"],
+        ["b", "g2", "br"],
+        ["y", "e", "circle"],
+        ["nb", "y", "nu_e"],
+        ["ep", "z", "circle"],
+        ["z", "nu", "nu_e"],
+        ["q", "k1", "wave"],
+        ["r", "k2", "wave"],
+        ["c", "j", "higgs"],
+        ["j", "x", "higgs"],
+        ["b", "c", "top:r"],
+        ["x", "z", "w"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["top:r", "top:b", "tau", "circle", "nu_e"],
+      "forces": ["higgs", "w", "wave"],
+      "color": true,
+      "bundles": true
+    }
+  ]
+}

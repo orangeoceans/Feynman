@@ -87,8 +87,9 @@ func figure(atlas: Texture2D, dest: Rect2, region: Rect2, ink: Color, source: St
 	if not enabled:
 		return
 	_current["tile"] = region
+	_current["atlas"] = atlas
 	_current["source"] = source
-	var old: Rect2 = _previous.get("tile", Rect2())
+	var old: Rect2 = _previous.tile if _previous.get("atlas") == atlas else Rect2()
 	if old == region:
 		return
 	var compare := old.has_area()

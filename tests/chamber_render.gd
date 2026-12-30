@@ -489,7 +489,7 @@ func _photon_tips() -> void:
 func _sketch_symbols() -> void:
 	var view := SubViewport.new()
 	const MARKS := [Slots.BLOCKED, Slots.PHOTON, Slots.WEAK, Slots.EITHER_LEPTON, Slots.GLUON,
-		Slots.DEFAULT, Slots.LEPTON, Slots.NEUTRINO]
+		Slots.DEFAULT, Slots.LEPTON, Slots.NEUTRINO, Slots.HIGGS]
 	# The four-way ring extends beyond a 48-unit cell at the edge of a pen frame.
 	view.size = Vector2i((5 + MARKS.size()) * 96, 224)
 	view.transparent_bg = true
@@ -548,8 +548,11 @@ func _sketch_symbols() -> void:
 				and frame.get_pixel(1017, y).r < 0.2, "one unspecified leg has one vertical stroke")
 			_expect(frame.get_pixel(1104, y).r > 0.95 and frame.get_pixel(1200, y).r < 0.2,
 				"charged and neutral leptons have filled and hollow circles")
+			_expect(frame.get_pixel(1296, y).r > 0.9 and frame.get_pixel(1296, y - 10).r < 0.2
+				and frame.get_pixel(1286, y - 10).r > 0.8 and frame.get_pixel(1306, y - 10).r > 0.8,
+				"the Higgs slot has two uprights joined by a crossbar")
 	var symbols := ["plain diamond", "arrow diamond", "neutral diamond", "closed ring", "open ring",
-		"cross", "four leaves", "star", "half circle", "figure eight", "unspecified stroke", "lepton", "neutrino"]
+		"cross", "four leaves", "star", "half circle", "figure eight", "unspecified stroke", "lepton", "neutrino", "Higgs"]
 	for i in symbols.size():
 		var area := Rect2i(i * 96, 0, 96, 112)
 		_expect(frames[0].get_region(area).get_data() != frames[1].get_region(area).get_data(),
@@ -565,9 +568,9 @@ func _sketch_symbols() -> void:
 
 # Sample inside the diamond so the outer silhouette cannot satisfy the edge test.
 func _badge_and_stroke_edges() -> void:
-	const KINDS := [B.WAVE, P.Z, P.W, B.CIRCLE, P.NU_E, "up:r", P.CURL, "rg"]
+	const KINDS := [B.WAVE, P.Z, P.W, P.HIGGS, B.CIRCLE, P.NU_E, "up:r", P.CURL, "rg"]
 	var view := SubViewport.new()
-	view.size = Vector2i(48 * KINDS.size(), 144)
+	view.size = Vector2i(48 * KINDS.size(), 192)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.transparent_bg = true
 	root.add_child(view)
@@ -587,6 +590,7 @@ func _badge_and_stroke_edges() -> void:
 				var marks := Paper.Notation.direction_marks(path, KINDS[i], tint, {"directed": true}, 5)
 				Paper.Notation.draw_marks(ink, marks)
 		Paper.Notation.stroke(ink, Vector2(12, 72), Vector2(372, 72), "rg", Color.WHITE, {})
+		Paper.Notation.draw_higgs(ink, PackedVector2Array([Vector2(12, 168), Vector2(372, 168)]), Color.WHITE, 5)
 		Paper.Notation.stroke(ink, Vector2(12, 120), Vector2(372, 120), P.NU_E, Color.WHITE,
 			{}, 5, 8, 0, 0, PackedVector2Array(), null, true))
 	await process_frame
@@ -618,6 +622,11 @@ func _badge_and_stroke_edges() -> void:
 	for y in range(115, 125):
 		thickness += frame.get_pixel(96, y).a
 	_expect(thickness > 2.3 and frame.get_pixel(102, 120).a < 0.1, "neutrino dashes are bold and separate")
+	var stripes := 0
+	for x in range(12, 372):
+		if frame.get_pixel(x, 168).a > 0.5 and frame.get_pixel(x - 1, 168).a <= 0.5:
+			stripes += 1
+	_expect(stripes == 34, "a Higgs stroke has dense, separate transverse bars")
 	view.queue_free()
 
 

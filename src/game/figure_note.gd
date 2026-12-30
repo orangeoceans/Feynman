@@ -1,7 +1,6 @@
 extends RefCounted
 ## Authored source and real pdfLaTeX output share an atlas entry by stable board ID.
 
-const ATLAS := preload("res://assets/figure_notes/ink.png")
 const Callout := preload("res://src/game/figure_callout.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const Lettering := preload("res://src/game/chamber_text.gd")
@@ -13,6 +12,8 @@ const CAPTION_HEIGHT := 49.0 / 420.0
 const PROSE_WIDTH := 368.0 / 420.0
 
 static var _index := {}
+static var _pages: Array[Texture2D] = []
+var atlas: Texture2D
 var tile := -1
 var source := ""
 var callouts: Array = []
@@ -21,10 +22,13 @@ var callouts: Array = []
 func _init(id: String) -> void:
 	if _index.is_empty():
 		_index = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
+		for page in _index.pages:
+			_pages.append(load(INDEX.get_base_dir().path_join(page)))
 	var entry: Array = _index.notes.get(id, [])
 	if entry.is_empty():
 		return
 	tile = int(entry[0])
+	atlas = _pages[floori(float(tile) / (_index.columns * _index.rows))]
 	source = entry[1]
 	callouts = _index.callouts.get(id, [])
 
@@ -44,10 +48,10 @@ func draw(text: Lettering, rect: Rect2, ink: Color, accent: Color, progress := 1
 		return
 	var size := Vector2(int(_index.tile[0]), int(_index.tile[1]))
 	var columns: int = int(_index.columns)
-	var cell := Vector2(tile % columns, floori(float(tile) / columns))
+	var cell := Vector2(tile % columns, floori(float(tile) / columns) % int(_index.rows))
 	var extent := size * minf(rect.size.x / size.x, rect.size.y / size.y)
 	var target := Rect2(rect.position + Vector2.RIGHT * (rect.size.x - extent.x) * 0.5, extent)
-	text.figure(ATLAS, target, Rect2(cell * size, size), ink, source, size.x * CAPTION_HEIGHT)
+	text.figure(atlas, target, Rect2(cell * size, size), ink, source, size.x * CAPTION_HEIGHT)
 
 
 func _draw_source(canvas: CanvasItem, rect: Rect2, ink: Color, remaining: int) -> void:

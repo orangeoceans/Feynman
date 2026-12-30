@@ -768,5 +768,60 @@
   "h-neutron-capture": {
     "lagrangian": "qcd_ew",
     "text": "An electron neutrino can turn a neutron into a proton and an electron. This reaction heats matter behind the shock in a collapsing star. Inside the nucleon, three gluons can meet at a vertex because gluons themselves carry color."
+  },
+  "higgs-first": {
+    "lagrangian": "higgs_yukawa",
+    "text": "The Higgs field has a nonzero value $v$ even in empty space. A ripple in this field is a Higgs boson $h$. Here it decays into a tau and its antiparticle. The same coupling that lets the tau acquire mass allows this decay.",
+    "callouts": [
+      {
+        "name": "Higgs boson",
+        "anchor": [
+          "H",
+          "j"
+        ],
+        "at": [
+          348,
+          224
+        ],
+        "bend": 21,
+        "fraction": 0.35
+      }
+    ]
+  },
+  "higgs-bottom": {
+    "lagrangian": "higgs_yukawa",
+    "text": "The heavier a fermion, the stronger its coupling to the Higgs field. A muon pair can produce a Higgs boson, which most often decays into a bottom quark and its antiquark. ATLAS and CMS observed this decay in 2018."
+  },
+  "higgs-neutral": {
+    "lagrangian": "higgs_z",
+    "text": "The Higgs field also gives the $Z$ boson mass. A Higgs boson at rest has too little energy to make two real $Z$ bosons. At least one is virtual, so the pair of particles it produces can have a smaller invariant mass."
+  },
+  "higgs-fusion": {
+    "lagrangian": "higgs_w",
+    "text": "An electron and a positron can each emit a virtual $W$ boson and leave as a neutrino and an antineutrino. The two $W$ bosons carry opposite charges. They fuse to produce a single neutral Higgs boson."
+  },
+  "higgs-light": {
+    "lagrangian": "higgs_photons",
+    "text": "Photons are massless. The Higgs can still decay into two photons through a loop of charged particles. A narrow peak in the mass reconstructed from photon pairs helped ATLAS and CMS discover the Higgs boson in 2012."
+  },
+  "higgs-gluon": {
+    "lagrangian": "higgs_top",
+    "text": "Gluons also reach the Higgs through a loop. The top quark dominates because its coupling to the Higgs is so strong. An extra gluon can carry away momentum and emerge as a jet of hadrons."
+  },
+  "higgs-split": {
+    "lagrangian": "higgs_three",
+    "text": "The Higgs field interacts with itself. A virtual Higgs with enough energy can produce two real Higgs bosons, each of which decays independently. The three lines meeting here come from the cubic term in the Higgs potential."
+  },
+  "higgs-contact": {
+    "lagrangian": "higgs_pair",
+    "text": "Two $W$ bosons can produce a pair of Higgs bosons at a single point. This contact interaction and the vertex with a single Higgs both arise when we expand the same factor, $(v+h)^2$, in the weak boson mass term."
+  },
+  "higgs-quartet": {
+    "lagrangian": "higgs_four",
+    "text": "Four Higgs lines can meet at one point. This vertex probes the fourth power of the field in the Higgs potential. The Standard Model relates its strength to that of the three-Higgs vertex through the mass $m_h$ and the vacuum value $v$."
+  },
+  "higgs-cascade": {
+    "lagrangian": "higgs_potential",
+    "text": "Two gluons can produce a Higgs pair through a quark loop. The two Higgs bosons may decay in different ways. By counting events like these, physicists can test the shape of the Higgs potential near its minimum."
   }
 }

@@ -7,7 +7,7 @@ const P := preload("res://src/game/particles.gd")
 # Sort each possible set of legs before combining it. A required lepton and
 # neutrino stay distinct, while two alternative pairs yield two half circles.
 enum { BLOCKED = 0, LEPTON = 1, NEUTRINO = 2, QUARK = 4, UP = 8,
-	PHOTON = 16, WEAK = 32, GLUON = 64, DEFAULT = 128 }
+	PHOTON = 16, WEAK = 32, GLUON = 64, DEFAULT = 128, HIGGS = 256 }
 const EITHER_LEPTON := LEPTON | NEUTRINO
 const EITHER_QUARK := QUARK | UP
 
@@ -26,6 +26,8 @@ func at(step: int) -> Array:
 
 static func symbol(leg: String) -> int:
 	var kind := leg.trim_suffix(">").trim_suffix("<")
+	if kind == P.HIGGS:
+		return HIGGS
 	if kind == B.WAVE:
 		return PHOTON
 	if kind in [P.W, P.Z]:

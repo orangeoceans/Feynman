@@ -29,6 +29,23 @@ Levels 83–92 introduce valence groups. The bracket takes its colors from the a
 | 8.9 Lambda Decay | Reassemble a proton and a pion while tracking flavor and color separately. |
 | 8.10 Neutron Capture | Route three gluons through a common junction. The middle quark must have the right charge throughout its changes of color. |
 
+## The Higgs boson
+
+Levels 93–102 introduce a neutral scalar. A capital H marks an open Higgs slot. White crossbars mark the Higgs line. The game models local Standard Model vertices with massless neutrinos. Internal lines may be virtual. The checker does not simulate momenta or compute rates.
+
+| Puzzle | What the player discovers |
+| --- | --- |
+| 9.1 | A Higgs can decay into a tau and its antiparticle. |
+| 9.2 | Each fermion pair at a Higgs vertex has one flavor and, for quarks, one color. The pairs at opposite ends can differ. |
+| 9.3 | A charged lepton pair and a neutrino pair each call for a Z. |
+| 9.4 | Each lepton changes into its neutral partner. Two oppositely charged W lines converge on the Higgs. |
+| 9.5 | A charged loop connects two photons to the Higgs. A W or a tau can circulate in either direction. |
+| 9.6 | Follow three gluon color changes around a top loop. The Higgs preserves the quark color. |
+| 9.7 | Three Higgs lines can meet, linking three different fermion pairs. |
+| 9.8 | Two W lines and two Higgs lines can share a single vertex. |
+| 9.9 | The four-Higgs vertex connects several familiar interactions, including a charged loop. |
+| 9.10 | Build a quark loop, split the Higgs and resolve the W and photon branches. Several choices remain for the charged loop. |
+
 ## Earlier revisions
 
 This revision keeps the earlier campaign IDs and save keys. It adds 13 boards and preserves legal routing alternatives, the loop variants, and the unfinished-ring feedback.

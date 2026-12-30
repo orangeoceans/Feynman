@@ -57,6 +57,7 @@ func _run() -> void:
 	_flavor_sketches()
 	_mixed_interactions()
 	_hadrons()
+	_higgs()
 	_practice_levels()
 	_review_changes()
 	_interaction_review()
@@ -183,6 +184,8 @@ func _connection_slots() -> void:
 	var boards := {}
 	for board in Chapters.all():
 		boards[board.id] = board
+	_expect(Diagram.new(boards["higgs-first"]).slots("j") == [Slots.HIGGS],
+		"the first Higgs vertex previews the striped line")
 	var draft := Diagram.new(boards["o-diamond"])
 	var pair := [Slots.LEPTON, Slots.LEPTON]
 	_expect(draft.slots("a") == pair and draft.slots("b") == pair + [Slots.PHOTON],
@@ -346,7 +349,7 @@ func _figure_notes() -> void:
 		"one board can introduce two particles")
 	var draft := FigureNote.new("draft-without-a-caption")
 	_expect(draft.tile < 0 and draft.callouts.is_empty(), "custom playtests need not have a shipped caption")
-	_expect(FigureNote.ATLAS.get_width() <= 4096 and FigureNote.ATLAS.get_height() <= 4096,
+	_expect(FigureNote._pages.all(func(page): return page.get_width() <= 4096 and page.get_height() <= 4096),
 		"the caption atlas fits in a portable WebGL texture")
 
 
@@ -379,7 +382,7 @@ func _solution_replay() -> void:
 	_expect(crossing_times[B.WAVE] < crossing_times[B.CIRCLE] * 0.75
 		and crossing_times[B.WAVE] < crossing_times[P.NU_E] * 0.80,
 		"photons cross the same screen distance noticeably sooner, even including tail clearance")
-	for kind in [B.WAVE, P.W, P.Z, P.CURL, "rg"]:
+	for kind in [B.WAVE, P.W, P.Z, P.HIGGS, P.CURL, "rg"]:
 		var track := Replay.Track.new()
 		track.kind = kind
 		var start := Vector2(200, 300)
@@ -1641,7 +1644,7 @@ func _playthrough() -> void:
 
 func _later_rules() -> void:
 	var boards := Chapters.all()
-	_expect(boards.size() == 92, "the campaign has 92 boards")
+	_expect(boards.size() == 102, "the campaign has 102 boards")
 	var by_id := {}
 	for board in boards:
 		by_id[board.id] = board
@@ -1888,7 +1891,7 @@ func _mixed_interactions() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
 	for board: Dictionary in campaign:
-		if board.chapter not in [6, 7]:
+		if board.chapter not in [6, 7, 8]:
 			continue
 		var moves: Array = moves_by_id[board.id]
 		for touch: bool in [false, true]:
@@ -2012,6 +2015,34 @@ func _hadrons() -> void:
 			["x", "b", B.WAVE], ["c", "y", B.WAVE]]:
 		proton.add(edge[0], edge[1], edge[2])
 	_expect(proton.analysis.valid, "the proton color exchange can follow both external photons")
+
+
+func _higgs() -> void:
+	var rules := {"species": [B.CIRCLE, B.TRIANGLE, P.NU_E, "top:r", "top:g"],
+		"forces": [P.HIGGS, P.W, P.Z, B.WAVE, P.CURL], "directed": true, "w_charge": true}
+	var vertices := P.signatures(rules)
+	var h := P.HIGGS
+	for pair in [["circle<", "circle>"], ["top:r<", "top:r>"], ["w<", "w>"], [P.Z, P.Z], [h, h]]:
+		_expect(pair + [h] in vertices, "allowed Higgs coupling %s" % [pair])
+	for pair in [["circle<", "triangle>"], ["top:r<", "top:g>"], ["nu_e<", "nu_e>"],
+			["w>", "w>"], ["w<", P.Z], [B.WAVE, B.WAVE], [P.CURL, P.CURL]]:
+		_expect(pair + [h] not in vertices, "no direct Higgs coupling %s" % [pair])
+	for pair in [["w<", "w>"], [P.Z, P.Z], [h, h]]:
+		_expect(pair + [h, h] in vertices, "four-leg Higgs vertex %s" % [pair])
+	# These puzzles end with a charged loop. Any available charged species can circulate.
+	var solutions := Moves.solutions()
+	for board: Dictionary in Chapters.all():
+		if board.id not in ["higgs-light", "higgs-cascade"]:
+			continue
+		var moves: Array = solutions[board.id]
+		for kind in board.tools.filter(P.electrically_charged):
+			for reverse in [false, true]:
+				var draft := Diagram.new(board)
+				for move: Array in moves.slice(0, -3):
+					draft.add(move[0], move[1], move[2])
+				for edge: Array in moves.slice(-3):
+					draft.add(edge[int(reverse)], edge[int(not reverse)], kind)
+				_expect(draft.analysis.valid, "%s accepts either orientation of a %s loop" % [board.id, kind])
 
 
 func _practice_levels() -> void:

@@ -1,6 +1,6 @@
 # A Videogame Introduction to the Standard Model of Particle Physics
 
-A drawing puzzle with 92 playable boards, including 13 in the arrowless opening, nine in Antiparticles and Crossing, and 15 weak puzzles before the first Z boson. Later chapters cover Strong Force, Gluons, Flavor, Mixed Interactions, and Mesons and Baryons.
+A drawing puzzle with 102 playable boards, including 13 in the arrowless opening, nine in Antiparticles and Crossing, and 15 weak puzzles before the first Z boson. Later chapters cover Strong Force, Gluons, Flavor, Mixed Interactions, Mesons and Baryons, and the Higgs boson.
 
 ## Play
 
@@ -39,6 +39,8 @@ In chapter 8 each bracket joins the valence lines of one hadron. A meson pairs a
 Each small gold triangle represents one third of the proton charge. An up quark contributes two upward triangles and a down quark one downward triangle. Antiquarks reverse those directions. Opposite triangles cancel in pairs. Try drawing from either end to preview how the gold pieces fill the larger triangle. A white ring means the charges must cancel.
 
 The symbol below the charge shows color. A matching color and anticolor join into a solid diamond. A baryon lights up one triangle each for red, green and blue, in any order.
+
+Chapter 9 introduces the Higgs boson. White crossbars mark its line, and a capital H in an open junction calls for a Higgs. The neutral diamond has no direction. Photons and gluons reach the Higgs through loops of other particles.
 
 Each board floats over a green-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft.
 
@@ -99,7 +101,7 @@ The [content directory](content) holds the editable JSON. Restart the game after
 - [chapters.json](content/chapters.json) sets chapter order and the labels in the book and editor. Each chapter ID selects a file under `content/levels/`.
 - [levels/opening.json](content/levels/opening.json) shows the 2D format. The order of the `levels` array determines puzzle order. Each record uses the editor's level fields. Keep the ID stable for captions and existing drafts. The loader assigns the chapter number.
 - [levels/spatial.json](content/levels/spatial.json) holds the separate 3D puzzles. Their points use three coordinates and `orbit` sets the starting camera angles in radians.
-- [captions.json](content/captions.json) maps puzzle IDs to prose and an equation key in [lagrangians.json](content/lagrangians.json). After editing either file, run `python3 tools/build_figure_notes.py` with pdfLaTeX, PyMuPDF and Pillow installed. Include the regenerated `assets/figure_notes/ink.png` and `notes.json` with the change. The game reads those offline.
+- [captions.json](content/captions.json) maps puzzle IDs to prose and an equation key in [lagrangians.json](content/lagrangians.json). After editing either file, run `python3 tools/build_figure_notes.py` with pdfLaTeX, PyMuPDF and Pillow installed. Include all regenerated texture pages and `notes.json` in `assets/figure_notes/` with the change. The game reads those offline.
 - An optional `callouts` array in a caption labels the solved board. Each entry has a `name`, label center `at` in board coordinates, arrow `bend`, and `anchor`. Use a junction ID to point directly to a vertex. To point along a line, use a terminal ID or a pair of node IDs and include a `fraction` measured from the first node. An optional `size` adjusts the handwriting for tight spaces.
 
 ### Poem display

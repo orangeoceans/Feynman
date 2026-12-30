@@ -14,7 +14,7 @@ const CELL := 128.0
 const COLUMNS := {
 	Slots.LEPTON: 1, Slots.QUARK: 1, Slots.NEUTRINO: 2, Slots.UP: 2,
 	Slots.EITHER_LEPTON: 3, Slots.EITHER_QUARK: 3,
-	Slots.PHOTON: 4, Slots.WEAK: 5, Slots.GLUON: 6, Slots.BLOCKED: 7,
+	Slots.PHOTON: 4, Slots.WEAK: 5, Slots.GLUON: 6, Slots.BLOCKED: 7, Slots.HIGGS: 8,
 }
 static var _drift := _noise()
 

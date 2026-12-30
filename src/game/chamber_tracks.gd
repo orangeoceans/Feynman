@@ -63,10 +63,10 @@ func particle(kind: String, at: Vector2, brightness: float) -> void:
 		for i in strands:
 			var angle := lerpf(-width, width, float(i) / (strands - 1))
 			_ray(at, axis.rotated(angle), rng.randf_range(95, 215), light * 0.73, 0.28)
-	elif kind in [P.W, P.Z]:
+	elif kind in [P.W, P.Z, P.HIGGS]:
 		# One or two visible charged daughters of a leptonic decay.
 		_ray(at, axis.rotated(-0.32), rng.randf_range(155, 250), light, 0.2)
-		if kind == P.Z:
+		if kind != P.W:
 			_ray(at, axis.rotated(0.32), rng.randf_range(155, 250), light, 0.2)
 	elif P.neutrino(kind):
 		# A neutrino has no direct trail. Occasionally show a faint recoil.

@@ -5,6 +5,7 @@ const B := preload("res://src/game/boards.gd")
 const DASH := "dash"
 const W := "w"
 const Z := "z"
+const HIGGS := "higgs"
 const CURL := "curl"
 const NU_E := "nu_e"
 const NU_M := "nu_m"
@@ -31,7 +32,7 @@ const COLOR_CURLS := ["rg", "gr", "rb", "br", "gb", "bg"]
 const MASS_MEV := {
 	B.CIRCLE: 0.511, B.SOLID: 0.511, B.TRIANGLE: 105.7, TAU: 1776.86, UP: 2.2,
 	QUARK: 2.2, DOWN: 4.7, STRANGE: 93.0, CHARM: 1270.0, BOTTOM: 4180.0, TOP: 172760.0,
-	W: 80370.0, Z: 91190.0,
+	W: 80370.0, Z: 91190.0, HIGGS: 125000.0,
 }
 
 
@@ -129,6 +130,18 @@ static func signatures(board: Dictionary) -> Array:
 			result.append(pair(kind, directed) + [Z])
 		if CURL in board.forces and quark(kind):
 			result.append(pair(kind, directed) + [CURL])
+	if HIGGS in board.forces:
+		# Tree-level couplings in the mass basis, with massless neutrinos.
+		for kind: String in board.species:
+			if kind in CHARGED_LEPTONS or quark(kind):
+				result.append(pair(kind, directed) + [HIGGS])
+		for vector in [W, Z]:
+			if vector in board.forces:
+				var legs := pair(vector, directed, w_charge)
+				result.append(legs + [HIGGS])
+				result.append(legs + [HIGGS, HIGGS])
+		result.append([HIGGS, HIGGS, HIGGS])
+		result.append([HIGGS, HIGGS, HIGGS, HIGGS])
 	if W in board.forces:
 		for first: String in board.species:
 			for second: String in board.species:
