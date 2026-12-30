@@ -380,7 +380,7 @@
       const angle = Math.atan2(ahead[1]-cy,ahead[0]-cx)*180/Math.PI;
       const arc = r => `a${r} ${r} 0 1 0 ${-2*r} 0a${r} ${r} 0 1 0 ${2*r} 0Z`;
       const disk = `M${radius} 0${arc(radius)}`;
-      const hole = cutout === "ring" ? `M${.55*radius} 0${arc(.55*radius)}M${.27*radius} 0${arc(.27*radius)}`
+      const hole = cutout === "ring" ? `M${.55*radius} 0${arc(.55*radius)}`
         : cutout === "arrow" ? `M${.77*radius} 0L${-.58*radius} ${.5*radius}L${-.58*radius} ${-.5*radius}Z` : "";
       const clear = radius+pad;
       return {

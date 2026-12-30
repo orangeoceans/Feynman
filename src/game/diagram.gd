@@ -3,6 +3,7 @@ extends RefCounted
 
 const Board := preload("res://src/game/boards.gd")
 const Rules := preload("res://src/game/rules.gd")
+const Slots := preload("res://src/game/connection_slots.gd")
 const ChapterRules := preload("res://src/game/chapter_rules.gd")
 const P := preload("res://src/game/particles.gd")
 const Notation := preload("res://src/game/notation.gd")
@@ -24,6 +25,7 @@ var revision := 0
 var ink_plans := {}
 var _pending: Proposal
 var _patterns: Dictionary
+var _slots := {}
 var board: Dictionary
 var nodes: Dictionary
 var strokes: Array = []
@@ -45,6 +47,7 @@ func _init(data: Dictionary) -> void:
 func _refresh() -> void:
 	revision += 1
 	ink_plans.clear()
+	_slots.clear()
 	_pending = null
 	edges = board.fixed + strokes
 	analysis = (ChapterRules.inspect(board, nodes, edges, _patterns) if board.has("species")
@@ -115,6 +118,38 @@ func remaining(id: String) -> int:
 		return 0
 	var capacity: int = nodes[id].get("capacity", Rules.MAX_DEGREE[nodes[id].role])
 	return maxi(0, capacity - analysis.links[id].size())
+
+
+# Only an edit changes which particles fit. Pulsing and hovering reuse these results.
+func slots(id: String, step := -1) -> Array:
+	if not _slots.has(id):
+		var count := remaining(id)
+		var node: Dictionary = nodes[id]
+		var links: Array = analysis.links[id]
+		if count == 0 or node.role == Board.TERMINAL:
+			_slots[id] = Slots.new(Slots.plain(count))
+		elif node.role == Board.PORT:
+			_slots[id] = Slots.new([Slots.symbol(stroke_kind(links[0]))] if links.size() == 1 else Slots.plain(count))
+		elif board.has("species"):
+			_slots[id] = Slots.combine(count, ChapterRules.open_legs(id, node, board, _patterns,
+				links, edges, analysis.flow_domains))
+		else:
+			_slots[id] = Slots.opening(board, links, edges, count, id in analysis.mismatches)
+	return _slots[id].at(step)
+
+
+func preview_slots(brush: String, step := -1) -> Array:
+	var key := "@preview:" + brush
+	if not _slots.has(key):
+		var edge := Stroke.gesture("source", "tip", brush)
+		if board.has("species"):
+			var four: bool = board.get("free_four_way", false)
+			var tip := {"role": Board.JUNCTION, "capacity": 4 if four else 3, "flexible_capacity": four}
+			_slots[key] = Slots.combine(tip.capacity - 1, ChapterRules.open_legs("tip", tip, board,
+				_patterns, [0], [edge], [ChapterRules.choices(board, brush)]))
+		else:
+			_slots[key] = Slots.opening(board, [0], [edge], 2)
+	return _slots[key].at(step)
 
 
 func can_place() -> bool:

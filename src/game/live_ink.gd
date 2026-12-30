@@ -20,13 +20,14 @@ var _strips: Array[Node2D] = []
 func _ready() -> void:
 	hide()
 	z_index = -1
+	# The ends of the scrolling W strokes tuck under the badges in the static frames.
+	add_child(_weak)
+	_weak.draw.connect(_draw_waves)
 	for i in 2:
 		var layer := Node2D.new()
 		_frames.append(layer)
 		add_child(layer)
 		layer.draw.connect(_draw_frame.bind(layer, i))
-	add_child(_weak)
-	_weak.draw.connect(_draw_waves)
 
 
 func present(draft: Paper.Diagram, settled: bool, frame: int, phase: float) -> void:

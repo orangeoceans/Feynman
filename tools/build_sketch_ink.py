@@ -87,8 +87,6 @@ def stamp(draw, index, frame):
     elif index == 7:
         # Leave room for up to four dots inside an open point.
         draw_shape([(32 + (u - 32) * 0.82, 32 + (v - 32) * 0.82) for u, v in RING], fill=0)
-    if index == 2:
-        draw_shape([(22.5 + u * 0.30, 22.5 + v * 0.30) for u, v in DOT])
 
 
 def pressure(profile, length):

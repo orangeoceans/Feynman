@@ -6,6 +6,7 @@ const Game := preload("res://src/scenes/main.tscn")
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const Diagram := preload("res://src/game/diagram.gd")
+const Slots := Diagram.Slots
 const Chapters := preload("res://src/game/chapters.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const Type := preload("res://src/game/document_type.gd")
@@ -479,7 +480,7 @@ func _photon_tips() -> void:
 		var frame := view.get_texture().get_image()
 		_expect(frame.get_pixel(30, 60).a > 0.9 and frame.get_pixel(513, 60).a > 0.9,
 			"both photon tips extend past the clipping plane in frame %d" % i)
-		_expect(frame.get_pixel(272, 60).a > 0.9 and frame.get_pixel(248, 60).a < 0.1
+		_expect(frame.get_pixel(272, 60).a < 0.1 and frame.get_pixel(248, 60).a < 0.1
 			and frame.get_pixel(296, 60).a < 0.1, "the wave stops outside the badge cutout")
 	view.queue_free()
 
@@ -487,7 +488,9 @@ func _photon_tips() -> void:
 # Isolate the symbols so a moving stroke or pulse cannot hide a static stamp.
 func _sketch_symbols() -> void:
 	var view := SubViewport.new()
-	view.size = Vector2i(480, 192)
+	const MARKS := [Slots.BLOCKED, Slots.PHOTON, Slots.WEAK, Slots.EITHER_LEPTON, Slots.GLUON]
+	# The four-way ring extends beyond a 48-unit cell at the edge of a pen frame.
+	view.size = Vector2i((5 + MARKS.size()) * 96, 224)
 	view.transparent_bg = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
@@ -496,15 +499,17 @@ func _sketch_symbols() -> void:
 	ink.scale = Vector2.ONE * 2
 	ink.draw.connect(func():
 		for sketch in [true, false]:
-			var y := 24 if sketch else 72
+			var y := 28 if sketch else 84
 			for i in 3:
 				var at := Vector2(24 + i * 48, y)
 				var span := Vector2(60, 0)
 				var marks := Paper.Notation.direction_marks(PackedVector2Array([at - span, at + span]),
 					B.WAVE if i == 2 else B.SOLID, Color.WHITE, {"directed": i == 1}, 5)
 				Paper.Notation.draw_marks(ink, marks, sketch)
-			Paper.point(ink, Vector2(168, y), 0, false, 0.0, sketch)
-			Paper.point(ink, Vector2(216, y), 4, false, 0.0, sketch))
+			Paper.point(ink, Vector2(168, y), [], false, 0.0, sketch)
+			Paper.point(ink, Vector2(216, y), Slots.plain(4), false, 0.0, sketch)
+			for j in MARKS.size():
+				Paper.point(ink, Vector2(264 + j * 48, y), [MARKS[j]], false, 0.0, sketch))
 	var frames: Array[Image] = []
 	for i in 2:
 		ink.set_meta(Paper.Sketch.FRAME_KEY, i)
@@ -513,17 +518,34 @@ func _sketch_symbols() -> void:
 		await RenderingServer.frame_post_draw
 		var frame := view.get_texture().get_image()
 		frames.append(frame)
-		_expect(frame.get_pixel(144, 48).a < 0.1 and frame.get_pixel(144, 28).a > 0.9,
+		_expect(frame.get_pixel(144, 56).a < 0.1 and frame.get_pixel(144, 36).a > 0.9,
 			"the hand-drawn arrow is cut through the diamond")
-	var symbols := ["plain diamond", "arrow diamond", "neutral diamond", "closed ring", "open ring"]
+		for y in [56, 168]:
+			_expect(frame.get_pixel(240, y).a < 0.1 and frame.get_pixel(240, y - 27).a > 0.9,
+				"the neutral diamond has a hollow center in sketch and clean ink")
+			_expect(frame.get_pixel(528, y).r > 0.96 and frame.get_pixel(538, y + 10).r > 0.96
+				and frame.get_pixel(528, y + 10).r < 0.2, "an impossible slot draws a white cross")
+			_expect(frame.get_pixel(624, y).is_equal_approx(Paper.Notation.EM_INK)
+				and frame.get_pixel(720, y).is_equal_approx(Paper.Notation.WEAK_INK),
+				"photon and weak symbols match their lines")
+			_expect(frame.get_pixel(811, y).r > 0.95 and frame.get_pixel(821, y).r < 0.2,
+				"either lepton is shown as a half circle")
+			var upper := frame.get_pixel(912, y - 16)
+			var lower := frame.get_pixel(912, y + 16)
+			_expect(upper.r > 0.9 and lower.g > lower.r and lower.g > 0.65
+				and frame.get_pixel(912, y - 8).is_equal_approx(upper)
+				and frame.get_pixel(912, y + 8).is_equal_approx(lower),
+				"the gluon figure eight has two solid lobes with different colors")
+	var symbols := ["plain diamond", "arrow diamond", "neutral diamond", "closed ring", "open ring",
+		"cross", "four leaves", "star", "half circle", "figure eight"]
 	for i in symbols.size():
-		var area := Rect2i(i * 96, 0, 96, 96)
+		var area := Rect2i(i * 96, 0, 96, 112)
 		_expect(frames[0].get_region(area).get_data() != frames[1].get_region(area).get_data(),
 			symbols[i] + " changes with the pen frame")
-	var dots := Rect2i(411, 27, 42, 42)
+	var dots := Rect2i(411, 35, 42, 42)
 	_expect(frames[0].get_region(dots).get_data() != frames[1].get_region(dots).get_data(),
 		"the connection dots wiggle independently of the pulse")
-	var clean := Rect2i(0, 96, 480, 96)
+	var clean := Rect2i(0, 112, view.size.x, 112)
 	_expect(frames[0].get_region(clean).get_data() == frames[1].get_region(clean).get_data(),
 		"accepted symbols ignore the pen frame")
 	view.queue_free()
@@ -544,16 +566,52 @@ func _palette_opacity() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var pixels := view.get_texture().get_image()
-		var dot := pixels.get_pixelv(center).r8
+		var rim := pixels.get_pixelv(center - Vector2i(0, 22)).r8
+		_expect(pixels.get_pixelv(center).r8 < 100, "the photon palette cutout stays empty")
 		if brush == B.WAVE:
-			_expect(dot >= 250, "selecting the photon restores its full brightness")
+			_expect(rim >= 250, "selecting the photon restores its full brightness")
 			continue
 		var brightest := 0
 		for y in range(0, view.size.y):
 			for x in range(center.x - 65, center.x + 65):
 				brightest = maxi(brightest, pixels.get_pixel(x, y).r8)
-		_expect(dot > 145 and dot < 185 and brightest <= dot + 2,
+		_expect(rim > 145 and rim < 185 and brightest <= rim + 2,
 			"inactive photon strokes never stack opacity at the badge")
+	view.queue_free()
+
+
+func _w_badge() -> void:
+	var board := B.make([P.W], P.W)
+	B.node(board, "a", 8, 32, B.TERMINAL, P.W)
+	B.node(board, "b", 152, 32, B.TERMINAL, P.W)
+	board.fixed = [["a", "b", P.W]]
+	var draft := Diagram.new(board)
+	var view := SubViewport.new()
+	view.size = Vector2i(480, 192)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var live := preload("res://src/game/live_ink.gd").new()
+	var reference := Node2D.new()
+	for layer in [live, reference]:
+		view.add_child(layer)
+		layer.scale = Vector2.ONE * 3
+	# The moving layer must meet the diamond exactly as in a single-pass drawing.
+	for i in 3:
+		var settled := i == 2
+		var phase := 0.15 * i
+		live.show()
+		reference.hide()
+		live.present(draft, settled, i % 2, phase)
+		await RenderingServer.frame_post_draw
+		var moving := view.get_texture().get_image()
+		live.hide()
+		reference.show()
+		reference.set_meta(Paper.Sketch.FRAME_KEY, i % 2)
+		reference.draw.connect(Paper.draw_edges.bind(reference, draft, settled, not settled, phase), CONNECT_ONE_SHOT)
+		await RenderingServer.frame_post_draw
+		var still := view.get_texture().get_image()
+		_expect(moving.get_data() == still.get_data(), "W badge covers the scrolling zigzag in frame %d" % i)
 	view.queue_free()
 
 
@@ -725,6 +783,7 @@ func _run() -> void:
 	await _photon_tips()
 	await _sketch_symbols()
 	await _palette_opacity()
+	await _w_badge()
 	await _sketch_frames()
 	await _book_dissolve()
 	print("Chamber render checks completed with %d failures" % failures)

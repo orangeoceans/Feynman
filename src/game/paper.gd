@@ -5,6 +5,7 @@ const Board := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const P := preload("res://src/game/particles.gd")
 const Notation := preload("res://src/game/notation.gd")
+const SlotInk := preload("res://src/game/slot_ink.gd")
 const Sketch := preload("res://src/game/sketch_ink.gd")
 const Path := preload("res://src/game/stroke_path.gd")
 const Lettering := preload("res://src/game/chamber_text.gd")
@@ -273,7 +274,8 @@ static func draw_line_ink(canvas: Node2D, draft: Diagram, line: Dictionary, phas
 
 static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: String, pointer: Vector2,
 		snap: String, hover: String, free_target: bool, settled: bool, selected: int, boson_phase: float,
-		sketch: bool, pulse := 0.0) -> void:
+		sketch: bool, pulse := 0.0, slot_time := -1.0) -> void:
+	var step := floori(slot_time)
 	var tag: Array = draft.board.get("tag", [])
 	if selected >= 0:
 		var i: int = draft.board.fixed.size() + selected
@@ -288,18 +290,19 @@ static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		Notation.gesture_stroke(canvas, start, target, brush, tint,
 			draft.board, Notation.STROKE_WIDTH, move.bend, boson_phase, sketch)
 		if free_target and not crossing:
-			point(canvas, pointer, 3 if draft.board.get("free_four_way", false) else 2, true, 0.0, sketch)
+			point(canvas, pointer, draft.preview_slots(brush, step), true, 0.0, sketch, slot_time, "@preview")
 
 	for id in draft.nodes:
 		var node: Dictionary = draft.nodes[id]
 		var at: Vector2 = node.at
-		var left := draft.remaining(id)
+		var slots := draft.slots(id, step)
 		# A completed continuation is now part of a single, uninterrupted line.
-		if node.role == Board.PORT and left == 0:
+		if node.role == Board.PORT and slots.is_empty():
 			continue
-		point(canvas, at, left, id in [source, snap, hover], pulse, sketch)
+		point(canvas, at, slots, id in [source, snap, hover], pulse, sketch, slot_time,
+			id if node.role == Board.JUNCTION else "")
 		if not settled and not tag.is_empty() and id == tag[0]:
-			_tag_badge(canvas, at, left > 0)
+			_tag_badge(canvas, at, not slots.is_empty())
 
 
 # Draw collinear muon segments once at the last edge so antialiased caps
@@ -431,10 +434,11 @@ static func conflict_region(canvas: Node2D, draft: Diagram, region: Dictionary) 
 		canvas.draw_circle(at, 24, ACCENT, false, 2.7, true)
 
 
-# Dice-like layouts keep the count readable at the smallest zoom.
-static func point(canvas: CanvasItem, at: Vector2, left: int, active := false,
-		pulse := 0.0, sketch := false) -> void:
-	var radius := 8.5 if left == 0 else 16.5 + 3.0 * pulse
+# Only open junctions get a drift key. Terminals and loose ends stay centered.
+static func point(canvas: CanvasItem, at: Vector2, slots: Array, active := false,
+		pulse := 0.0, sketch := false, slot_time := -1.0, drift_key := "") -> void:
+	var left := slots.size()
+	var radius := 8.5 if left == 0 else 16.5 + 2.0 * (left - 1) + 3.0 * pulse
 	canvas.draw_circle(at, radius, PAPER, true, -1, true)
 	if sketch:
 		var ring := Sketch.Stamp.CLOSED_POINT if left == 0 else Sketch.Stamp.OPEN_POINT
@@ -444,14 +448,12 @@ static func point(canvas: CanvasItem, at: Vector2, left: int, active := false,
 		canvas.draw_circle(at, radius, INK, false, weight, true)
 	if active:
 		canvas.draw_circle(at, radius + 6.0, ACCENT, false, 1.7, true)
-	var first := -PI / 2 if left == 3 else (PI / 4 if left == 4 else 0.0)
-	var size := radius * (0.30 if left == 1 else 0.215)
+	if left == 0:
+		return
+	var centers := SlotInk.centers(left, slot_time, drift_key)
+	var size: float = radius * SlotInk.SIZES[left - 1]
 	for i in left:
-		var offset := Vector2.ZERO if left == 1 else Vector2.from_angle(first + TAU * i / left) * radius * 0.45
-		if sketch:
-			Sketch.stamp(canvas, at + offset, size * 1.1, INK)
-		else:
-			canvas.draw_circle(at + offset, size, INK, true, -1, true)
+		SlotInk.draw(canvas, at + centers[i] * radius, size, slots[i], maxf(slot_time, 0.0), sketch)
 
 
 static func _label_button(text: Lettering, rect: Rect2, label: String, ink: Color) -> void:

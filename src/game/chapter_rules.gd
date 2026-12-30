@@ -11,10 +11,22 @@ const REVERSED := "~"
 # A board's interactions are immutable throughout a drawing, including undo/redo.
 static func compile_patterns(board: Dictionary) -> Dictionary:
 	var all := P.signatures(board)
-	var groups := {0: all, 3: [], 4: []}
+	var groups := {0: all, 3: [], 4: [], "available": {}}
+	for tool: String in board.tools:
+		for kind: String in P.choices(tool, board.species):
+			for leg: String in P.pair(kind, board.directed, board.get("w_charge", false)):
+				groups.available[leg] = true
 	for legs: Array in all:
 		groups[legs.size()].append(legs)
 	return groups
+
+
+static func choices(board: Dictionary, kind: String) -> Array:
+	var options := P.choices(kind, board.species)
+	if board.directed and P.neutrino(kind):
+		# A neutrino stroke stores geometry. Its fermion flow is shared by both ends.
+		options += options.map(func(k: String) -> String: return k + REVERSED)
+	return options
 
 
 static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, groups: Dictionary, diagnose := false) -> Dictionary:
@@ -27,11 +39,7 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, groups: 
 	var valid := not nodes.is_empty()
 	for i in edges.size():
 		var edge: Array = edges[i]
-		var choices := P.choices(edge[2], board.species)
-		if directed and P.neutrino(edge[2]):
-			# A neutrino stroke stores geometry. Its fermion flow is a shared variable at both ends.
-			choices += choices.map(func(kind: String) -> String: return kind + REVERSED)
-		domains.append(choices)
+		domains.append(choices(board, edge[2]))
 		if edge[0] == edge[1] or not nodes.has(edge[0]) or not nodes.has(edge[1]):
 			valid = false
 			continue
@@ -73,7 +81,7 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, groups: 
 				flexible_ready[id] = true
 	var pieces := Opening.components(links, edges)
 	var connected := pieces.size() == 1
-	var initial := domains.duplicate() if diagnose else []
+	var initial := domains.duplicate()
 	var consistent := _narrow(constraints, domains)
 	var reversed_neutrinos := {}
 	var conflict := {}
@@ -90,6 +98,7 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, groups: 
 	valid = valid and connected
 	return {"links": links, "mismatches": mismatches, "incomplete": incomplete,
 		"components": pieces, "connected": connected, "valid": valid,
+		"flow_domains": domains if consistent else initial,
 		"domains": _particle_domains(domains) if consistent else [], "flexible_ready": flexible_ready,
 		"conflict": conflict, "reversed_neutrinos": reversed_neutrinos}
 
@@ -163,10 +172,25 @@ static func _patterns(node: Dictionary, board: Dictionary, groups: Dictionary) -
 	return pairs
 
 
+# Reuse the validator's matching, including direction and color flow. Only keep
+# interactions whose remaining legs can all be drawn with this palette.
+static func open_legs(id: String, node: Dictionary, board: Dictionary, groups: Dictionary,
+		incident: Array, edges: Array, domains: Array) -> Array:
+	var result := []
+	for pattern: Array in _patterns(node, board, groups):
+		if pattern.size() <= incident.size():
+			continue
+		for legs: Array in _rows(id, pattern, incident, edges, domains, board.directed,
+				board.get("w_charge", false), [], true):
+			if legs.all(func(leg): return groups.available.has(leg)):
+				result.append(legs)
+	return result
+
+
 static func _rows(id: String, pattern: Array, incident: Array, edges: Array, domains: Array,
-		directed: bool, w_charge: bool, prefix := []) -> Array:
+		directed: bool, w_charge: bool, prefix := [], missing := false) -> Array:
 	if prefix.size() == incident.size():
-		return [prefix]
+		return [pattern if missing else prefix]
 	var i: int = incident[prefix.size()]
 	var rows: Array = []
 	for option: String in domains[i]:
@@ -176,7 +200,7 @@ static func _rows(id: String, pattern: Array, incident: Array, edges: Array, dom
 		if slot >= 0:
 			var remaining := pattern.duplicate()
 			remaining.remove_at(slot)
-			rows.append_array(_rows(id, remaining, incident, edges, domains, directed, w_charge, prefix + [option]))
+			rows.append_array(_rows(id, remaining, incident, edges, domains, directed, w_charge, prefix + [option], missing))
 	return rows
 
 

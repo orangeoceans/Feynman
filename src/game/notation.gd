@@ -16,7 +16,6 @@ const EM_INK := Color("#ffd45c")
 const WEAK_INK := Color("#a783c6")
 const BOSON_SCROLL_RATE := 0.26
 const NEUTRAL_CUTOUT := 0.55
-const NEUTRAL_DOT := 0.27
 
 
 static func stroke_ink(kind: String, board: Dictionary, ink: Color) -> Color:
@@ -477,9 +476,7 @@ static func _draw_mark(canvas: CanvasItem, mark: Dictionary, sketch: bool) -> vo
 			else:
 				piece.append_array(PackedVector2Array([tip, base + wing, base]))
 			canvas.draw_colored_polygon(piece, mark.ink)
-		if mark.neutral:
-			canvas.draw_circle(at, radius * 0.21, mark.ink, true, -1, true)
-		else:
+		if not mark.neutral:
 			canvas.draw_polyline(PackedVector2Array([tip, base - wing, base + wing, tip]), mark.ink, 0.8, true)
 	canvas.draw_polyline(outline + PackedVector2Array([outline[0]]), mark.ink, 1.25, true)
 
@@ -487,7 +484,6 @@ static func _draw_mark(canvas: CanvasItem, mark: Dictionary, sketch: bool) -> vo
 static func draw_neutral_marker(canvas: CanvasItem, at: Vector2, radius: float, ink: Color) -> void:
 	var cutout := radius * NEUTRAL_CUTOUT
 	canvas.draw_arc(at, (radius + cutout) * 0.5, 0.0, TAU, 64, ink, radius - cutout, true)
-	canvas.draw_circle(at, radius * NEUTRAL_DOT, ink, true, -1, true)
 
 
 static func draw_ink_path(canvas: CanvasItem, path: PackedVector2Array, ink: Color, width: float,

@@ -10,13 +10,26 @@ Import `project.godot` in Godot 4.3 or newer (standard edition, no .NET required
 godot --path .
 ```
 
-Drag between open circles or tap the start and end in order. Each filled dot inside a circle represents one remaining connection. Open points pulse and release vapor once a second unless reduced motion is enabled. Completed points become small, quiet rings. A loose tip disappears when the line continues through it. Each junction in the opening needs two electron legs and one photon leg. A new stroke bends when it would nearly overlap another line. On boards that allow new junctions, aim into empty space to preview the ring before placing it. A crossing preview appears at half opacity and flashes red if you try to place it. Lines can meet at a shared point. Charged fermion and W arrows follow the stroke from start to end.
+Drag between open circles or tap the start and end in order. Each symbol inside a circle marks one open connection. Open points pulse and release vapor once a second. The symbols drift slowly inside each junction. Reduced motion keeps the points and symbols still. Completed points become small, quiet rings. A loose tip disappears when the line continues through it. Each junction in the opening needs two electron legs and one photon leg. A new stroke bends when it would nearly overlap another line. On boards that allow new junctions, aim into empty space to preview the ring before placing it. A crossing preview appears at half opacity and flashes red if you try to place it. Lines can meet at a shared point. Charged fermion and W arrows follow the stroke from start to end.
+
+Junction symbols show which particles fit the lines already there, using the current palette. A blank terminal keeps a plain white dot. If several combinations work, the junction cycles through them together. A white × means the lines at that junction need correcting before it can be completed.
+
+| Symbol | What fits |
+| --- | --- |
+| White circle, filled or hollow | A charged lepton or a neutrino, respectively |
+| Colored circle, filled or hollow | A down-type or an up-type quark, respectively |
+| Half-filled circle | Either type in that family |
+| Yellow four-leaf shape | A photon |
+| Purple four-point star | A W or Z boson |
+| Solid two-color figure eight | A gluon |
+
+Quark and gluon symbols fade to the next color every half second, cycling through red, green and blue. The two lobes of the gluon stay half a cycle apart. The changing color identifies the particle family. It does not specify a required color charge.
 
 Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. The palette eraser removes one drawn line at a time. The trash can restores the current puzzle to its starting layout, and the two curved arrows undo or redo individual edits. Tap the marked terminal to open its color swatches, even after choosing a color.
 
 During replay, moving quarks are triangles and leptons are circles. The strand count shows the generation. Neutrinos and up-type quarks use dotted strands. Charged leptons and down-type quarks use solid strands. Neutrinos have white arrow badges and can be drawn in either direction. On puzzles with directed rules, a valid diagram shows the inferred neutrino flow.
 
-Particle badges are upright diamonds. While you draw, the diamonds, point rings, and connection dots alternate between two hand-drawn frames in sync with the lines. They settle into clean shapes when you submit a valid diagram. A yellow badge indicates electric charge. Photons use yellow waves and white diamonds with a ring cutout. W and Z bosons share a lavender zigzag. The W zigzag scrolls toward its yellow arrow badge, and the Z has a stationary white ring. The two arrow badges on a colored gluon point in the directions their matching stripes scroll. Reverse swaps the gluon flows or flips a W arrow.
+Particle badges are upright diamonds. While you draw, the diamonds, point rings, and connection symbols alternate between two hand-drawn frames in sync with the lines. They settle into clean shapes when you submit a valid diagram. A yellow badge indicates electric charge. Photons and Z bosons have white diamonds with an empty circular cutout. Photons use yellow waves. W and Z bosons share a lavender zigzag. The W zigzag scrolls in the direction of its yellow arrow badge, and the Z stays still. The two arrow badges on a colored gluon point in the directions their matching stripes scroll. Reverse swaps the gluon flows or flips a W arrow.
 
 For puzzle validation, a W can pair any charged lepton with any neutrino, or any up-type quark with any down-type quark. These pairings work across generations. A Z vertex preserves the flavor on each fermion line. In Mixed Interactions, quark strand count and dash style show flavor while the ink shows color.
 

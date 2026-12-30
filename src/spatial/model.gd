@@ -19,6 +19,7 @@ var draft: Structure
 var settled := false
 var frame := 0
 var _pulse := 0.0
+var _pulse_time := -1.0
 var _open: Array[Node2D] = []
 var ink := Node2D.new()
 var highlights := Node2D.new()
@@ -218,8 +219,9 @@ func _redraw_ink() -> void:
 		child.queue_redraw()
 
 
-func pulse(value: float) -> void:
+func pulse(value: float, time: float) -> void:
 	_pulse = value
+	_pulse_time = time
 	for layer in _open:
 		layer.queue_redraw()
 
@@ -254,7 +256,8 @@ func _point(canvas: Node2D, id: String) -> void:
 	var p := _xy(id)
 	canvas.set_meta(Sketch.FRAME_KEY, frame)
 	canvas.material.set_shader_parameter("opacity", Vector2.ONE * opacity(id))
-	Paper.point(canvas, p, draft.remaining(id), false, _pulse, not settled)
+	Paper.point(canvas, p, draft.slots(id), false, _pulse, not settled, _pulse_time,
+		id if draft.nodes[id].role == Paper.Board.JUNCTION else "")
 
 
 func imprint(canvas: Node2D) -> void:

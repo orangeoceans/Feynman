@@ -2,6 +2,7 @@ extends SceneTree
 
 const B := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
+const Slots := Diagram.Slots
 const Rules := preload("res://src/game/rules.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Notation := preload("res://src/game/notation.gd")
@@ -37,6 +38,8 @@ func _run() -> void:
 	_cloud_chamber()
 	_diagram_tracks()
 	_point_pulses()
+	_connection_slots()
+	_slot_drift()
 	_continuation_rules()
 	_opening_audit()
 	_rounded_strokes()
@@ -173,6 +176,83 @@ func _point_pulses() -> void:
 		game._process(0.5)
 		_expect(chamber._puffs.count == 0, "fully connected points stop emitting before Check")
 	game.free()
+
+
+func _connection_slots() -> void:
+	var boards := {}
+	for board in Chapters.all():
+		boards[board.id] = board
+	var draft := Diagram.new(boards["o-diamond"])
+	var pair := [Slots.LEPTON, Slots.LEPTON]
+	_expect(draft.slots("a") == pair and draft.slots("b") == pair + [Slots.PHOTON],
+		"the opening accounts for each missing leg")
+	_expect(draft.add("a", "b", B.WAVE) and draft.slots("a") == [Slots.BLOCKED]
+		and draft.slots("b") == pair, "a second photon produces a cross only at the impossible end")
+	_expect(draft.undo() and draft.slots("a") == pair and draft.redo()
+		and draft.slots("a") == [Slots.BLOCKED], "undo and redo restore the correct symbols")
+
+	var rails: Dictionary = boards["a-three-rails"]
+	_expect(Diagram.new(rails).slots("a") == [Slots.PHOTON], "a continuous electron can radiate")
+	rails.fixed[1] = ["tr", "a", B.CIRCLE]
+	_expect(Diagram.new(rails).slots("a") == [Slots.BLOCKED], "two incoming electrons leave no legal leg")
+	var first: Dictionary = boards["w-first-w"]
+	draft = Diagram.new(first)
+	_expect(draft.slots("a") == [Slots.WEAK] and draft.slots("w") == [Slots.DEFAULT],
+		"the weak junction shows a star while its unconnected terminal stays unmarked")
+	first.tools = [B.WAVE]
+	_expect(Diagram.new(first).slots("a") == [Slots.BLOCKED], "missing tools cannot complete a junction")
+	_expect(Diagram.new(boards["w-four-ends"]).slots("a") == [Slots.LEPTON, Slots.NEUTRINO],
+		"a required charged lepton and neutrino keep distinct symbols")
+	_expect(Diagram.new(boards["w-z-gauge-loop"]).slots("a", 0) == [Slots.EITHER_LEPTON, Slots.WEAK],
+		"either lepton type can accompany the weak boson")
+	_expect(Slots.combine(1, [["up:r>"], ["down:b<"]]).at(0) == [Slots.EITHER_QUARK],
+		"either quark type gives a half-filled colored circle")
+	draft = Diagram.new(boards["s-quark-loops"])
+	var options := [draft.slots("al", 0), draft.slots("al", 1)]
+	_expect([Slots.QUARK, Slots.QUARK] in options and [Slots.GLUON, Slots.GLUON] in options
+		and draft.slots("al", 2) == options[0], "alternative interactions cycle as complete sets")
+	_expect(Diagram.new(boards["c-switchyard"]).slots("hub") == Slots.plain(4, Slots.GLUON),
+		"four-way gluon junctions show four figure eights")
+	draft = Diagram.new(boards["m-open-construction"])
+	var preview := draft.preview_slots("up:r", 0)
+	_expect(draft.add("left", "", "up:r", Vector2(443, 211)) and preview == draft.slots("@0", 0),
+		"the new junction matches its preview")
+	for i in 4:
+		_expect(Paper.SlotInk.color_at(i * 0.5).is_equal_approx(P.COLORS[P.HUES[i % 3]]),
+			"quark and gluon symbols reach the next color every half second")
+		var time := i * 0.25
+		_expect(Paper.SlotInk.color_at(time, true).is_equal_approx(Paper.SlotInk.color_at(time + 0.75)),
+			"the second lobe stays half a cycle ahead through each fade")
+
+
+func _slot_drift() -> void:
+	const Ink := Paper.SlotInk
+	_expect(Ink.centers(1, -1, "j")[0] == Vector2.ZERO and Ink.centers(1, 2, "")[0] == Vector2.ZERO,
+		"reduced motion and unmarked terminals keep their centered dot")
+	for count in range(1, 5):
+		var start := Ink.centers(count, 0, "a")
+		_expect(start != Ink.centers(count, 2, "a") and start != Ink.centers(count, 0, "b"),
+			"each junction has its own drift, including single symbols")
+		var extent: float = Ink.SIZES[count - 1] * 1.13
+		var clear := true
+		var previous := start
+		var nearest := INF
+		var farthest := 0.0
+		for tick in range(1, 241):
+			var positions := Ink.centers(count, tick / 30.0, "a")
+			for i in count:
+				clear = clear and positions[i].length() + extent < 0.81
+				clear = clear and positions[i].distance_to(previous[i]) < 0.05
+				for j in i:
+					clear = clear and positions[i].distance_to(positions[j]) > 2 * extent
+			if count > 1:
+				var gap := positions[0].distance_to(positions[1])
+				nearest = minf(nearest, gap)
+				farthest = maxf(farthest, gap)
+			previous = positions
+		if count > 1:
+			_expect(farthest - nearest > 0.13, "the spacing between symbols changes as they drift")
+		_expect(clear, "%d symbols drift smoothly without touching the rim or one another" % count)
 
 
 func _diagram_tracks() -> void:
@@ -557,6 +637,10 @@ func _replay_campaign() -> void:
 		var draft := Diagram.new(board)
 		var brush: String = board.brush
 		for move: Array in answers[board.id]:
+			var blocked := draft.nodes.keys().filter(func(id: String) -> bool:
+				var slots := draft.slots(id)
+				return slots.size() != draft.remaining(id) or Slots.BLOCKED in slots)
+			_expect(blocked.is_empty(), "%s step %d has no false blocks %s" % [board.id, draft.strokes.size(), blocked])
 			if move.size() == 3:
 				brush = move[2]
 			if move[1] is Vector2:
