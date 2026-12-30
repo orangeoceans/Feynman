@@ -5,6 +5,7 @@ const Board := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const P := preload("res://src/game/particles.gd")
 const Notation := preload("res://src/game/notation.gd")
+const HadronInk := preload("res://src/game/hadron_ink.gd")
 const SlotInk := preload("res://src/game/slot_ink.gd")
 const Sketch := preload("res://src/game/sketch_ink.gd")
 const Path := preload("res://src/game/stroke_path.gd")
@@ -155,6 +156,8 @@ static func _tool(canvas: Node2D, board: Dictionary, i: int, ink: Color) -> void
 	else:
 		var reach := Vector2(40 if kind in P.COLOR_CURLS else 26, 0)
 		Notation.stroke(canvas, middle - reach, middle + reach, kind, ink, board, 4.0, 5.5)
+		if board.has("hadrons") and kind in P.FLAVORED_COLORS:
+			HadronInk.marks(canvas, middle + Vector2.DOWN * 38, Diagram.ChapterRules.Hadrons.thirds(kind))
 
 
 static func inactive_tools(canvas: Node2D, board: Dictionary, active: String, ink: Color) -> void:
@@ -236,7 +239,8 @@ static func ink_plan(draft: Diagram, settled: bool) -> Dictionary:
 		if Notation.scrolls(kind):
 			animated.append(line)
 		lines.append(line)
-	var plan := {"lines": lines, "animated": animated, "marks": arrows.marks, "crossing": crossing}
+	var plan := {"lines": lines, "animated": animated, "marks": arrows.marks,
+		"clips": arrows.clips, "crossing": crossing}
 	draft.ink_plans[settled] = plan
 	return plan
 
@@ -274,7 +278,18 @@ static func draw_line_ink(canvas: Node2D, draft: Diagram, line: Dictionary, phas
 
 static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: String, pointer: Vector2,
 		snap: String, hover: String, free_target: bool, settled: bool, selected: int, boson_phase: float,
-		sketch: bool, pulse := 0.0, slot_time := -1.0) -> void:
+		sketch: bool, pulse := 0.0, slot_time := -1.0, rejected := false) -> void:
+	for i in draft.board.get("hadrons", []).size():
+		var group: Dictionary = draft.board.hadrons[i]
+		var state: Dictionary = draft.analysis.bundles[i]
+		if brush in P.FLAVORED_COLORS and (source in group.legs or snap in group.legs):
+			state = Diagram.ChapterRules.Hadrons.inspect(group, draft.analysis.links, draft.edges, [source, snap, brush])
+		HadronInk.draw(canvas, draft.nodes, group, state, sketch, rejected, pulse)
+		if rejected and state.fault == HadronInk.Fault.FLOW:
+			for id: String in group.legs:
+				for edge: int in draft.analysis.links[id]:
+					if edge >= draft.board.fixed.size():
+						HadronInk.warn_flow(canvas, ink_plan(draft, settled).clips.get(edge, []), pulse)
 	var step := floori(slot_time)
 	var tag: Array = draft.board.get("tag", [])
 	if selected >= 0:

@@ -563,6 +563,95 @@ func _sketch_symbols() -> void:
 	view.queue_free()
 
 
+# Sample inside the diamond so the outer silhouette cannot satisfy the edge test.
+func _badge_and_stroke_edges() -> void:
+	const KINDS := [B.WAVE, P.Z, P.W, B.CIRCLE, P.NU_E, "up:r", P.CURL, "rg"]
+	var view := SubViewport.new()
+	view.size = Vector2i(48 * KINDS.size(), 144)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.transparent_bg = true
+	root.add_child(view)
+	var ink := Node2D.new()
+	view.add_child(ink)
+	ink.draw.connect(func():
+		for i in KINDS.size():
+			var at := Vector2(24 + 48 * i, 24)
+			var span := Vector2(50, 29)
+			var path := PackedVector2Array([at - span, at + span])
+			var tint := Color(Color.WHITE, 0.5)
+			if P.gluon(KINDS[i]):
+				var badge: Dictionary = Paper.Notation.gluon_geometry(path, KINDS[i], tint, 5, 8).badges[0]
+				badge.center = at
+				Paper.Notation.draw_marks(ink, [badge])
+			else:
+				var marks := Paper.Notation.direction_marks(path, KINDS[i], tint, {"directed": true}, 5)
+				Paper.Notation.draw_marks(ink, marks)
+		Paper.Notation.stroke(ink, Vector2(12, 72), Vector2(372, 72), "rg", Color.WHITE, {})
+		Paper.Notation.stroke(ink, Vector2(12, 120), Vector2(372, 120), P.NU_E, Color.WHITE,
+			{}, 5, 8, 0, 0, PackedVector2Array(), null, true))
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := view.get_texture().get_image()
+	for i in KINDS.size():
+		var center := Vector2i(24 + 48 * i, 24)
+		var partial := 0
+		var peak := 0.0
+		for y in range(-12, 12):
+			for x in range(-12, 12):
+				if Vector2(x + 0.5, y + 0.5).length() > 12:
+					continue
+				var alpha := frame.get_pixelv(center + Vector2i(x, y)).a
+				peak = maxf(peak, alpha)
+				if alpha > 0.04 and alpha < 0.46:
+					partial += 1
+		_expect(frame.get_pixelv(center).a < 0.01 and partial >= 12 and absf(peak - 0.5) < 0.02,
+			"%s has a transparent, antialiased cutout without doubled ink" % KINDS[i])
+	var soft_edges := 0
+	for y in range(58, 86):
+		for x in range(56, 126):
+			var alpha := frame.get_pixel(x, y).a
+			if alpha > 0.05 and alpha < 0.95:
+				soft_edges += 1
+	_expect(soft_edges > 60, "clean gluon stripes have antialiased edges")
+	# Measure ink across the dash at x=96 and the gap before the next one.
+	var thickness := 0.0
+	for y in range(115, 125):
+		thickness += frame.get_pixel(96, y).a
+	_expect(thickness > 2.3 and frame.get_pixel(102, 120).a < 0.1, "neutrino dashes are bold and separate")
+	view.queue_free()
+
+
+func _hadron_symbols() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(240, 96)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.transparent_bg = true
+	root.add_child(view)
+	var ink := Node2D.new()
+	view.add_child(ink)
+	ink.draw.connect(func():
+		for row in 2:
+			var y := 24 + 48 * row
+			Paper.HadronInk._charge(ink, Vector2(24, y), 1, {"thirds": 2}, row == 0, 1.0)
+			Paper.HadronInk._charge(ink, Vector2(72, y), -1, {"thirds": -3}, row == 0, 1.0)
+			Paper.HadronInk._color(ink, Vector2(120, y), ["r", "g"], row == 0, 1.0)
+			Paper.HadronInk._color(ink, Vector2(168, y), ["g", "g"], row == 0, 1.0)
+			Paper.HadronInk._color(ink, Vector2(216, y), ["g", "r", ""], row == 0, 1.0))
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := view.get_texture().get_image()
+	for y in [24, 72]:
+		_expect(frame.get_pixel(13, y + 10).a > 0.9 and frame.get_pixel(35, y + 10).a > 0.9
+			and frame.get_pixel(24, y - 10).a < 0.6, "two thirds light the base of an upward gold triangle")
+		_expect(frame.get_pixel(72, y + 10).a > 0.9 and frame.get_pixel(61, y - 10).a > 0.9
+			and frame.get_pixel(83, y - 10).a > 0.9, "a negative unit points down")
+		_expect(frame.get_pixel(120, y).a < 0.2 and frame.get_pixel(168, y).g > 0.8,
+			"only matching colors close the meson diamond")
+		_expect(frame.get_pixel(205, y + 10).a > 0.9 and frame.get_pixel(227, y + 10).a > 0.9
+			and frame.get_pixel(216, y - 10).a < 0.6, "the missing baryon color stays dim regardless of leg order")
+	view.queue_free()
+
+
 func _palette_opacity() -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(Paper.PALETTE.size * 2)
@@ -794,6 +883,8 @@ func _run() -> void:
 	await _spatial_fade()
 	await _photon_tips()
 	await _sketch_symbols()
+	await _badge_and_stroke_edges()
+	await _hadron_symbols()
 	await _palette_opacity()
 	await _w_badge()
 	await _sketch_frames()

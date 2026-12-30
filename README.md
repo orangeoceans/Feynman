@@ -1,6 +1,6 @@
 # A Videogame Introduction to the Standard Model of Particle Physics
 
-A drawing puzzle with 82 playable boards, including 13 in the arrowless opening, nine in Antiparticles and Crossing, and 15 weak puzzles before the first Z boson. Later chapters cover Strong Force, Gluons, Flavor, and Mixed Interactions.
+A drawing puzzle with 92 playable boards, including 13 in the arrowless opening, nine in Antiparticles and Crossing, and 15 weak puzzles before the first Z boson. Later chapters cover Strong Force, Gluons, Flavor, Mixed Interactions, and Mesons and Baryons.
 
 ## Play
 
@@ -33,6 +33,12 @@ During replay, moving quarks are triangles and leptons are circles. The strand c
 Particle badges are upright diamonds. While you draw, the diamonds, point rings, and connection symbols alternate between two hand-drawn frames in sync with the lines. They settle into clean shapes when you submit a valid diagram. A yellow badge indicates electric charge. Photons and Z bosons have white diamonds with an empty circular cutout. Photons use yellow waves. W and Z bosons share a lavender zigzag. The W zigzag scrolls in the direction of its yellow arrow badge, and the Z stays still. The two arrow badges on a colored gluon point in the directions their matching stripes scroll. Reverse swaps the gluon flows or flips a W arrow.
 
 For puzzle validation, a W can pair any charged lepton with any neutrino, or any up-type quark with any down-type quark. These pairings work across generations. A Z vertex preserves the flavor on each fermion line. In Mixed Interactions, quark strand count and dash style show flavor while the ink shows color.
+
+In chapter 8 each bracket joins the valence lines of one hadron. A meson pairs a color with its anticolor and has opposite arrows. A baryon uses red, green and blue once each, with arrows running together. These drawings show individual components of color singlets.
+
+Each small gold triangle represents one third of the proton charge. An up quark contributes two upward triangles and a down quark one downward triangle. Antiquarks reverse those directions. Opposite triangles cancel in pairs. Try drawing from either end to preview how the gold pieces fill the larger triangle. A white ring means the charges must cancel.
+
+The symbol below the charge shows color. A matching color and anticolor join into a solid diamond. A baryon lights up one triangle each for red, green and blue, in any order.
 
 Each board floats over a green-gray cloud chamber. Tap to start a swirl, or drag your finger or mouse through the mist. Moving the mouse with no button held stirs the mist a quarter as strongly as dragging. The current carries any nearby particle tracks along with it. Check accepts any connected diagram that satisfies its particle rules. It marks separate pieces, unfinished connections, and mismatches without erasing the draft.
 
@@ -118,6 +124,7 @@ Other stanza settings are `font` (`italic`, `roman` or `mono`), `font_size` and 
 
 ## Develop
 
+- [levels/hadrons.json](content/levels/hadrons.json) uses optional `hadrons` groups. Each has `legs` listing two or three terminal IDs from top to bottom, `incoming` for travel into the diagram, and an optional integer `charge` in units of the proton charge. Use `kind: "quark"` and omit `outgoing` to leave flavor, color and direction to the player. A spectator shares its group's connectivity while keeping its own stroke and replay track.
 - `chapters.gd` loads and validates the ordered campaign. Each play session gets a separate copy.
 - `rules.gd` and `chapter_rules.gd` validate the graph without using its geometry. `particles.gd` defines the particle kinds and allowed interactions.
 - `diagram.gd` owns draft edits and undo. `play.gd` handles input and progression. `paper.gd` and `notation.gd` draw the boards using the curve geometry in `stroke_path.gd`.

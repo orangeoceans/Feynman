@@ -624,5 +624,149 @@
         "fraction": 0.2
       }
     ]
+  },
+  "h-color-partners": {
+    "lagrangian": "qcd",
+    "text": "A meson binds a quark to an antiquark. In a positive pion, $u\\bar d$, each gold triangle represents a third of the proton charge. The up quark supplies two thirds and the down antiquark supplies the last third.",
+    "callouts": [
+      {
+        "name": "positive pion",
+        "anchor": "u",
+        "at": [
+          209,
+          171
+        ],
+        "bend": 20,
+        "size": 27
+      }
+    ]
+  },
+  "h-neutral-partners": {
+    "lagrangian": "qcd",
+    "text": "In a $d\\bar d$ pair the electric charges cancel. A gluon can change the colors of both constituents while keeping them matched. The color singlet of a meson combines all three ways of pairing a color with its anticolor.",
+    "callouts": [
+      {
+        "name": "neutral meson",
+        "anchor": "anti",
+        "at": [
+          204,
+          519
+        ],
+        "bend": -16,
+        "size": 27
+      }
+    ]
+  },
+  "h-three-colors": {
+    "lagrangian": "qcd",
+    "text": "The proton is a baryon. Its three valence quarks, $uud$, travel together. The negative charge of the down quark cancels part of the positive charge of the two up quarks. Each term of the color singlet contains red, green and blue.",
+    "callouts": [
+      {
+        "name": "proton",
+        "anchor": "u",
+        "at": [
+          184,
+          169
+        ],
+        "bend": 20,
+        "size": 27
+      }
+    ]
+  },
+  "h-beta-decay": {
+    "lagrangian": "flavor",
+    "text": "A free neutron lives for about fifteen minutes on average. In beta decay one down quark becomes an up quark, turning $udd$ into $uud$. The virtual $W^-$ produces an electron and an electron antineutrino. The other two quarks are called spectators.",
+    "callouts": [
+      {
+        "name": "neutron",
+        "anchor": "d",
+        "at": [
+          218,
+          272
+        ],
+        "bend": 18,
+        "size": 27
+      },
+      {
+        "name": "proton",
+        "anchor": "D",
+        "at": [
+          861,
+          343
+        ],
+        "bend": -8,
+        "size": 27
+      }
+    ]
+  },
+  "h-radiative-pion": {
+    "lagrangian": "ew_gauge",
+    "text": "A negative pion usually decays into a muon and a muon antineutrino. Sometimes a photon emerges too. It can couple to the charged $W$ or to the muon. To predict the decay rate we must add the amplitudes for all emission sites before squaring."
+  },
+  "h-kaon-fork": {
+    "lagrangian": "qcd_weak",
+    "text": "The neutral antikaon $\\bar K^0$ contains a strange quark and a down antiquark. One possible decay turns $s$ into $u$ and creates a $d\\bar u$ pair. Regrouping the quarks gives two charged pions. Their charges add to zero.",
+    "callouts": [
+      {
+        "name": "antikaon",
+        "anchor": "db",
+        "at": [
+          204,
+          150
+        ],
+        "bend": 14,
+        "size": 27
+      }
+    ]
+  },
+  "h-string-breaking": {
+    "lagrangian": "qcd",
+    "text": "Pull a charm quark away from its antiquark and energy builds up in the color field. Above the open-charm threshold, an excited $c\\bar c$ state can produce a light $d\\bar d$ pair. Each heavy quark then leaves in a separate meson, $D^+$ or $D^-$.",
+    "callouts": [
+      {
+        "name": "charmonium",
+        "anchor": "c",
+        "at": [
+          207,
+          192
+        ],
+        "bend": 17,
+        "size": 27
+      },
+      {
+        "name": "D meson",
+        "anchor": "ad",
+        "at": [
+          922,
+          338
+        ],
+        "bend": -12,
+        "size": 27
+      }
+    ]
+  },
+  "h-resolve-a-proton": {
+    "lagrangian": "mixed",
+    "text": "In Compton scattering a proton absorbs a photon and emits another. The photons couple to charged quarks inside the proton. Even for the same external particles, changing the order of these interactions gives a different contribution to the amplitude."
+  },
+  "h-lambda-decay": {
+    "lagrangian": "qcd_weak",
+    "text": "The $\\Lambda^0$ baryon contains $uds$. Its decay to a proton and a negative pion once left a distinctive V in cloud chambers. The neutral parent left no track. The two charged tracks began together, displaced from the point of production.",
+    "callouts": [
+      {
+        "name": "lambda baryon",
+        "anchor": "s",
+        "at": [
+          212,
+          202
+        ],
+        "bend": 18,
+        "size": 27
+      }
+    ]
+  },
+  "h-neutron-capture": {
+    "lagrangian": "qcd_ew",
+    "text": "An electron neutrino can turn a neutron into a proton and an electron. This reaction heats matter behind the shock in a collapsing star. Inside the nucleon, three gluons can meet at a vertex because gluons themselves carry color."
   }
 }

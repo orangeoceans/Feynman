@@ -562,6 +562,8 @@ func _erase() -> void:
 
 func _record(before: Dictionary) -> void:
 	if before != board:
+		if board.has("hadrons"):
+			board.hadrons = board.hadrons.filter(func(group: Dictionary): return Pack.valid_hadron(board.nodes, group))
 		drafts.remember(index)
 		drafts.store(board)
 		_save()

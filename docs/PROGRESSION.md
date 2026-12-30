@@ -12,6 +12,23 @@ Levels 59–66 follow the eight flavor sketches. The first two use photons to se
 
 Levels 68–77 combine the established rules. A W changes quark type while preserving its color. A gluon can change color while preserving exact flavor. The puzzles introduce these constraints on a pair of rails, then use them in radiation diagrams, circular loops, gluon junctions, a free-junction puzzle, and a 4×5 grid. The boards validate the diagram under the same local rules as the rest of the game.
 
+## Mesons and baryons
+
+Levels 83–92 introduce valence groups. The bracket takes its colors from the actual lines. Each gold triangle carries a third of the proton charge. Opposite triangles cancel. Whole charges form a group of three, and a white ring denotes neutrality. The color symbol fills separately as a single-color diamond or a red, green and blue triangle. An open group pulses like an open point.
+
+| Puzzle | What the player discovers |
+| --- | --- |
+| 8.1 Color Partners | Complete a meson with a matching color and reversed arrow. Reversing the down quark’s arrow flips its gold triangle and fills the positive charge. |
+| 8.2 Neutral Partners | Pass a gluon between the two lines while keeping both ends neutral. |
+| 8.3 Three Colors | Choose the missing spectator. Matching the charge alone can repeat a color. |
+| 8.4 Beta Decay | Place a weak vertex and choose a spectator that fits both the neutron and the proton. |
+| 8.5 Radiative Pion | Build a negatively charged pair. Either the W or the muon can emit the photon. |
+| 8.6 Kaon Fork | A neutral meson splits into oppositely charged mesons. A color exchange can precede or follow the weak decay. |
+| 8.7 String Breaking | Infer the flavor of the created pair from the charges of the two charmed mesons. |
+| 8.8 Resolve a Proton | A color must change somewhere along the photon path. Choose where to exchange the gluon. |
+| 8.9 Lambda Decay | Reassemble a proton and a pion while tracking flavor and color separately. |
+| 8.10 Neutron Capture | Route three gluons through a common junction. The middle quark must have the right charge throughout its changes of color. |
+
 ## Earlier revisions
 
 This revision keeps the earlier campaign IDs and save keys. It adds 13 boards and preserves legal routing alternatives, the loop variants, and the unfinished-ring feedback.

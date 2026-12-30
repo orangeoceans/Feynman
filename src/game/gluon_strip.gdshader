@@ -37,7 +37,9 @@ void fragment() {
 	float across = dot(local, vec2(axis.y, -axis.x));
 	float tip = reach * length(vec2(slope, 1.0));
 	float radius = length(vec2(max(along - tip, 0.0), across));
-	float edge = max(0.01, fwidth(radius) * 0.5);
+	// Measure a pixel before the repeating pattern introduces discontinuities.
+	float pixel = max(0.01, length(vec2(dFdx(UV.y), dFdy(UV.y))));
+	float edge = frame < 0.0 ? 0.88 * pixel : max(0.01, fwidth(radius) * 0.5);
 	float alpha = 1.0 - smoothstep(weight * 0.5 - edge, weight * 0.5 + edge, radius);
 	if (frame >= 0.0) {
 		// The same slash in sketch.png as the one-shot replay and thumbnail renderer.
@@ -46,5 +48,6 @@ void fragment() {
 	}
 	float gap = min(badge_gap(first_badge), badge_gap(second_badge));
 	vec4 tint = side < 0.0 ? first_color : second_color;
-	COLOR *= vec4(tint.rgb, tint.a * fade * alpha * step(0.0, gap));
+	float clip = frame < 0.0 ? smoothstep(-pixel, pixel, gap) : step(0.0, gap);
+	COLOR *= vec4(tint.rgb, tint.a * fade * alpha * clip);
 }

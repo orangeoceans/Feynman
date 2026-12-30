@@ -6,7 +6,8 @@
     {"id": "strong", "title": "Strong interactions", "short": "Strong"},
     {"id": "gluons", "title": "Gluons", "short": "Gluons"},
     {"id": "flavor", "title": "Flavor", "short": "Flavor"},
-    {"id": "mixed", "title": "Mixed interactions", "short": "Mixed Interactions"}
+    {"id": "mixed", "title": "Mixed interactions", "short": "Mixed Interactions"},
+    {"id": "hadrons", "title": "Mesons and baryons", "short": "Hadrons"}
   ],
   "spatial": {"id": "spatial", "title": "3D diagrams"}
 }

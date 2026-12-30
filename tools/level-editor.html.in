@@ -133,6 +133,7 @@
   const has = (record, key) => Object.hasOwn(record, key);
   const onBoard = at => Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)
     && at[0] >= x0-.1 && at[0] <= x1+.1 && at[1] >= y0-.1 && at[1] <= y1+.1;
+  const valenceLeg = node => node?.role === "terminal" && (node.kind === "quark" || node.kind.includes(":"));
   function validate(data) {
     if (!object(data) || data.format !== format || data.version !== version || !Array.isArray(data.levels))
       throw Error("Expected a Feynman level pack (version 1).");
@@ -189,6 +190,23 @@
       if (flags.some(k => has(b,k) && typeof b[k] !== "boolean")) fail("Rule flags must be true or false.");
       if ((has(b,"species") || has(b,"forces")) && (!validKinds(b.species) || !validKinds(b.forces) || typeof b.directed !== "boolean"))
         fail("Advanced rules need species, forces and a directed flag.");
+      if (has(b,"hadrons")) {
+        if (!Array.isArray(b.hadrons) || !b.color || !b.directed || !b.species)
+          fail("Hadron groups need colored, directed quarks.");
+        const used = new Set();
+        for (const group of b.hadrons) {
+          const legs = Array.isArray(group) ? group : group?.legs;
+          if (!Array.isArray(legs) || ![2,3].includes(legs.length) ||
+              (!Array.isArray(group) && typeof group.incoming !== "boolean") ||
+              (has(group,"charge") && (!Number.isInteger(group.charge) || Math.abs(group.charge) >= legs.length)))
+            fail("Use a pair or trio of quarks and a whole charge.");
+          for (const id of legs) {
+            if (typeof id !== "string" || used.has(id) || !valenceLeg(b.nodes[id]))
+              fail("Each hadron needs its own quark terminals.");
+            used.add(id);
+          }
+        }
+      }
       for (const key of ["guide","tag"]) {
         const p = b[key];
         if (key === "tag" && !has(b,key)) continue;
@@ -274,6 +292,10 @@
   function change(edit) {
     const before = clone(board);
     edit();
+    if (board.hadrons) {
+      if (!board.directed || !board.color) delete board.hadrons;
+      else board.hadrons = board.hadrons.filter(group => (group.legs || group).every(id => valenceLeg(board.nodes[id])));
+    }
     commit(before);
   }
   function insertLevel(offset) {
@@ -282,6 +304,7 @@
     const random = [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2,"0")).join("");
     const next = {...clone(board), id: "draft-" + random, nodes: {}, fixed: [], guide: []};
     delete next.bends;
+    delete next.hadrons;
     delete next.tag;
     delete next.place_hint;
     drafts.set(next.id, next);

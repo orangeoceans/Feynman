@@ -406,7 +406,8 @@ func _draw() -> void:
 			Paper.draw_edges(self, draft, solved, not solved, session.boson_phase)
 		Paper.overlay(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
-			solved, selected_stroke, session.boson_phase, not solved, _pulse, -1.0 if chamber.still else _pulse_time)
+			solved, selected_stroke, session.boson_phase, not solved, _pulse, -1.0 if chamber.still else _pulse_time,
+			session.rejected)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:
@@ -449,6 +450,9 @@ func _draw() -> void:
 func _draw_note(text: Chamber.Lettering) -> void:
 	if show_hints:
 		Paper.messages(text, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
+	elif session.rejected and draft.board.has("hadrons") and not session.feedback.is_empty():
+		text.line("hadron", Paper.Type.roman, Vector2(87, 794), session.feedback,
+			HORIZONTAL_ALIGNMENT_CENTER, 946, 25, Paper.GRAPHITE)
 	elif _caption_visible():
 		if replay == null:
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)

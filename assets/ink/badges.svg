@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="256" viewBox="0 0 800 200" fill="white" fill-rule="evenodd">
+  <!-- Arrow, neutral, plain, triangle. The arrow is sampled independently of the upright diamond. -->
+  <path d="M10 10H190V190H10Z M50 54L169 100L50 146Z"/>
+  <path d="M218 18H382V182H218Z M300 49a51 51 0 1 0 0 102a51 51 0 1 0 0 -102Z"/>
+  <path d="M418 18H582V182H418Z"/>
+  <path d="M697 16Q700 10 703 16L790 171Q793 177 786 177H614Q607 177 610 171Z"/>
+</svg>

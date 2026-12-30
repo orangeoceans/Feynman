@@ -267,10 +267,12 @@ static func gluon_geometry(path: PackedVector2Array, kind: String, ink: Color, w
 	var disks := badges.map(func(badge: Dictionary) -> PackedVector2Array: return _diamond(badge.center, radius))
 	var slash := _slash(reach, weight)
 	# The widest part of a slash is the flat seam. Only clip near a disk's edge.
-	var margin := slash[0].length()
+	# The clean mask needs transparent padding beyond the nominal stroke.
+	var padded := _slash(reach, weight * 1.8)
+	var margin := padded[0].length()
 	return {"path": path, "lengths": lengths, "length": length, "ink": ink, "weight": weight,
 		"inset": inset, "reach": reach, "pitch": pitch, "colored": colored, "badges": badges,
-		"disks": disks, "slash": slash, "outer": radius + margin,
+		"disks": disks, "slash": slash, "padded": padded, "outer": radius + margin,
 		"inner": maxf(0.0, radius / sqrt(2.0) - margin)}
 
 
@@ -366,7 +368,8 @@ static func _gluon_stripe(canvas: CanvasItem, at: Vector2, axis: Vector2, ink: C
 			return
 		if Geometry2D.get_closest_point_to_segment(center, at, tip).distance_to(center) < shape.outer:
 			clips.append(shape.disks[i])
-	var stripe: PackedVector2Array = Transform2D(axis, -axis.orthogonal(), at) * shape.slash
+	var mask: PackedVector2Array = shape.slash if sketch else shape.padded
+	var stripe := Transform2D(axis, -axis.orthogonal(), at) * mask
 	var pieces: Array[PackedVector2Array] = [stripe]
 	for disk: PackedVector2Array in clips:
 		var outside: Array[PackedVector2Array] = []
@@ -376,10 +379,7 @@ static func _gluon_stripe(canvas: CanvasItem, at: Vector2, axis: Vector2, ink: C
 	for piece in pieces:
 		# A stripe grazing a badge can leave a zero-area fragment.
 		if clips.is_empty() or not Geometry2D.triangulate_polygon(piece).is_empty():
-			if sketch:
-				Sketch.stripe(canvas, piece, at, tip, shape.weight, ink)
-			else:
-				canvas.draw_colored_polygon(piece, ink)
+			Sketch.stripe(canvas, piece, at, tip, shape.weight, ink, sketch)
 
 
 static func _packet_alpha(packets: Array[Vector2], side: int, distance: float, feather: float) -> float:
@@ -447,38 +447,12 @@ static func draw_marks(canvas: CanvasItem, marks: Array[Dictionary], sketch := f
 
 
 static func _draw_mark(canvas: CanvasItem, mark: Dictionary, sketch: bool) -> void:
-	# Keep the outline upright. Only the cutout follows the direction of the stroke.
-	var at: Vector2 = mark.center
-	var radius: float = mark.radius
-	var outline: PackedVector2Array = mark.outline
-	var angle: float = mark.angle
-	if sketch:
-		var kind := Sketch.Stamp.RING if mark.neutral else (Sketch.Stamp.SQUARE if mark.plain else Sketch.Stamp.ARROW)
-		Sketch.diamond(canvas, at, radius, mark.ink, kind, angle)
-		return
-	if mark.plain:
-		canvas.draw_colored_polygon(outline, mark.ink)
-	else:
-		var axis := Vector2.from_angle(angle) * radius
-		var base := at - axis * 0.41
-		var wing := axis.orthogonal() * 0.39
-		var tip := at + axis * 0.60
-		# Split at the opposite corners closest to the arrow axis, leaving a transparent hole.
-		var start := roundi(angle / (PI * 0.5))
-		for half in 2:
-			var k := posmod(start + 2 * half, 4)
-			var piece := PackedVector2Array([outline[k], outline[(k + 1) % 4], outline[(k + 2) % 4]])
-			if mark.neutral:
-				for i in 17:
-					piece.append(at + Vector2.from_angle((k + 2) * PI * 0.5 - PI * i / 16.0) * radius * 0.46)
-			elif half == 0:
-				piece.append_array(PackedVector2Array([base, base - wing, tip]))
-			else:
-				piece.append_array(PackedVector2Array([tip, base + wing, base]))
-			canvas.draw_colored_polygon(piece, mark.ink)
-		if not mark.neutral:
-			canvas.draw_polyline(PackedVector2Array([tip, base - wing, base + wing, tip]), mark.ink, 0.8, true)
-	canvas.draw_polyline(outline + PackedVector2Array([outline[0]]), mark.ink, 1.25, true)
+	var kind := Sketch.Stamp.ARROW
+	if mark.neutral:
+		kind = Sketch.Stamp.RING
+	elif mark.plain:
+		kind = Sketch.Stamp.SQUARE
+	Sketch.diamond(canvas, mark.center, mark.radius, mark.ink, kind, mark.angle, sketch)
 
 
 static func draw_neutral_marker(canvas: CanvasItem, at: Vector2, radius: float, ink: Color) -> void:
@@ -540,6 +514,7 @@ static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2,
 	if count == 1 and not use_dots:
 		draw_ink_path(canvas, Path.centerline(a, b, bend), line_ink, width, clips, brush)
 	else:
+		var thickness := 1.7 if P.neutrino(kind) else 1.0
 		var strand_width := width if count == 1 else width * (0.68 if use_dots else 0.55)
 		for i in count:
 			var offset := 5.2 * (i - (count - 1) * 0.5)
@@ -551,7 +526,7 @@ static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2,
 						continue
 					if sketch:
 						var tangent := path[maxi(j - 1, 0)].direction_to(path[mini(j + 1, path.size() - 1)])
-						Sketch.stamp(canvas, at, strand_width * 0.85, line_ink, Sketch.Stamp.DASH, tangent.angle())
+						Sketch.stamp(canvas, at, strand_width * 0.85, line_ink, Sketch.Stamp.DASH, tangent.angle(), thickness)
 					else:
 						canvas.draw_circle(at, strand_width * 0.5, line_ink, true, -1, true)
 			else:

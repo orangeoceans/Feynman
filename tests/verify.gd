@@ -56,6 +56,7 @@ func _run() -> void:
 	_strong_color_sketches()
 	_flavor_sketches()
 	_mixed_interactions()
+	_hadrons()
 	_practice_levels()
 	_review_changes()
 	_interaction_review()
@@ -1640,7 +1641,7 @@ func _playthrough() -> void:
 
 func _later_rules() -> void:
 	var boards := Chapters.all()
-	_expect(boards.size() == 82, "the campaign has 82 boards")
+	_expect(boards.size() == 92, "the campaign has 92 boards")
 	var by_id := {}
 	for board in boards:
 		by_id[board.id] = board
@@ -1887,7 +1888,7 @@ func _mixed_interactions() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
 	for board: Dictionary in campaign:
-		if board.chapter != 6:
+		if board.chapter not in [6, 7]:
 			continue
 		var moves: Array = moves_by_id[board.id]
 		for touch: bool in [false, true]:
@@ -1916,15 +1917,101 @@ func _mixed_interactions() -> void:
 	_expect(Notation.dotted("charm:g", {}) and Notation.strand_count("charm:g", {"bundles": true}) == 2
 		and Notation.stroke_ink("charm:g", rules, Paper.INK) == P.COLORS.g,
 		"quark flavor and color are legible together")
-	var last: Dictionary = campaign.back()
+	var last: Dictionary = campaign.filter(func(b): return b.id == "m-all-currents").front()
 	var round_trip := Pack.decode(Pack.encode([last]), campaign)
 	_expect(round_trip.has("levels") and round_trip.levels[last.id] == last,
 		"flavored colors and the seventh chapter round-trip through the editor")
-	var box_board: Dictionary = campaign[campaign.size() - 3]
+	var box_board: Dictionary = campaign.filter(func(b): return b.id == "m-neutral-box").front()
 	var box := Diagram.new(box_board)
 	for move: Array in moves_by_id[box_board.id]:
 		box.add(move[0], move[1], move[2] if move[2] != B.WAVE else P.Z)
 	_expect(box.analysis.valid, "a second Z is a legal alternative on the charged side of the neutral box")
+
+
+func _wrong_hadron(board: Dictionary, edits: Dictionary, fault: int) -> void:
+	var draft := Diagram.new(board)
+	var moves: Array = Moves.solutions()[board.id]
+	for i in moves.size():
+		var move: Array = edits.get(i, moves[i])
+		if move[1] is Vector2:
+			draft.add(move[0], "", move[2], move[1])
+		else:
+			draft.add(move[0], move[1], move[2])
+	var state := draft.analysis
+	_expect(state.connected and state.mismatches.is_empty() and state.incomplete.is_empty()
+		and not state.domains.is_empty() and not state.valid
+		and state.bundles.any(func(group): return group.fault == fault),
+		"%s rejects locally consistent strokes for bound-state fault %s" % [board.id, fault])
+
+
+func _hadrons() -> void:
+	const Store := preload("res://src/game/draft_store.gd")
+	var boards := Chapters.all()
+	var chapter := boards.filter(func(b): return b.chapter == 7)
+	_expect(chapter.size() == 10 and chapter.all(func(b): return b.has("hadrons")),
+		"ten meson and baryon puzzles follow Mixed Interactions")
+	const Fault := Diagram.ChapterRules.Hadrons.Fault
+	_wrong_hadron(chapter[0], {0: ["d", "D", "down:r"]}, Fault.FLOW)
+	_wrong_hadron(chapter[0], {0: ["D", "d", "down:g"]}, Fault.COLOR)
+	_wrong_hadron(chapter[1], {0: ["d", "a", "up:b"], 1: ["a", "D", "up:g"]}, Fault.CHARGE)
+	_wrong_hadron(chapter[2], {2: ["v", "V", "up:r"]}, Fault.COLOR)
+	_wrong_hadron(chapter[2], {2: ["v", "V", "down:b"]}, Fault.CHARGE)
+	_wrong_hadron(chapter[3], {4: ["u", "U", "down:g"]}, Fault.CHARGE)
+	_wrong_hadron(chapter[6], {3: ["ad", "g", "up:r"], 4: ["g", "d", "up:g"]}, Fault.CHARGE)
+	_wrong_hadron(chapter[7], {3: ["d", "l", "up:g"], 4: ["l", "r", "up:r"], 5: ["r", "D", "up:r"]}, Fault.CHARGE)
+	_wrong_hadron(chapter[8], {4: ["u", "f", "down:r"], 5: ["f", "V", "down:b"]}, Fault.CHARGE)
+	_wrong_hadron(chapter[9], {5: ["u", "f", "down:g"], 6: ["f", "g", "down:b"],
+		7: ["g", "j", "down:r"], 8: ["j", "U", "down:b"]}, Fault.CHARGE)
+
+	var meson: Dictionary = chapter[0].duplicate(true)
+	meson.hadrons[0].charge = 0.5
+	_expect(Pack.decode(Pack.encode([meson]), boards).has("error"), "fractional targets are invalid")
+	meson.hadrons[0].charge = 1
+	meson.hadrons[0].legs[1] = "D"
+	_expect(Pack.decode(Pack.encode([meson]), boards).has("error"), "a leg cannot belong to two hadrons")
+	meson.hadrons = [["u", "d"], ["U", "D"]]
+	var migrated := Pack.decode(Pack.encode([meson]), boards)
+	_expect(migrated.has("levels") and migrated.levels[meson.id].hadrons[0].incoming,
+		"drafts with the old bracket format still load")
+	var store := Store.new(boards, "")
+	store.insert(boards.size() - 1, 1, boards.back())
+	_expect(not store.level(store.order.back()).has("hadrons"), "a blank insert drops references to old valence legs")
+
+	var beta: Dictionary = chapter[3].duplicate(true)
+	for position in [Vector2(400, 388), Vector2(637, 395)]:
+		var decay := Diagram.new(beta)
+		decay.add("l", "", "down:r", position)
+		decay.add("@0", "D", "up:r")
+		decay.add("b", "@0", P.W)
+		decay.add("q", "b", P.NU_E)
+		decay.add("u", "U", "up:g")
+		_expect(decay.analysis.valid and decay.analysis.links.u.size() == 1,
+			"beta decay allows freely placed vertices and genuine spectators")
+		_expect(Rules.components(decay.analysis.links, decay.edges).size() == 3,
+			"unrelated disconnected rails remain invalid")
+
+	# These alternatives move whole vertices. Acceptance must stay independent of the reference routes.
+	var pion := Diagram.new(chapter[4])
+	pion.add("a", "u", "up:b")
+	pion.add("d", "a", "down:b")
+	pion.add("b", "a", P.W)
+	pion.add("b", "c", B.TRIANGLE)
+	pion.add("p", "b", P.NU_M)
+	pion.add("c", "ph", B.WAVE)
+	_expect(pion.analysis.valid, "the muon can radiate instead of the W")
+	_expect(Replay.new(pion).tracks.any(func(t): return t.kind == B.WAVE and t.to == "light"),
+		"the emitted photon leaves the diagram even when its path bends back")
+	var kaon := Diagram.new(chapter[5])
+	for edge in [["DB", "t", "down:g"], ["b", "t", "rg"], ["a", "b", "up:r"], ["b", "u", "up:g"],
+			["c", "a", P.W], ["au", "c", "up:r"]]:
+		kaon.add(edge[0], edge[1], edge[2])
+	_expect(kaon.analysis.valid, "kaon decay can precede the gluon exchange")
+	var proton := Diagram.new(chapter[7])
+	for edge in [["a", "b", "up:r"], ["b", "c", "up:r"], ["c", "f", "up:r"], ["d", "l", "down:g"],
+			["l", "r", "down:g"], ["r", "D", "down:r"], ["a", "l", B.WAVE], ["f", "r", "rg"],
+			["x", "b", B.WAVE], ["c", "y", B.WAVE]]:
+		proton.add(edge[0], edge[1], edge[2])
+	_expect(proton.analysis.valid, "the proton color exchange can follow both external photons")
 
 
 func _practice_levels() -> void:
@@ -2442,7 +2529,7 @@ func _puzzle_book() -> void:
 	escape.pressed = true
 	root.push_input(escape, true)
 	_expect(not book.visible and game.draft.strokes.size() == 1, "Escape closes the book without clearing the drawing")
-	for chapter in [1, 2, 3, 4, 5, 6, 0]:
+	for chapter in range(1, Chapters.titles.size()) + [0]:
 		var index: int = game.chapter_starts[chapter]
 		_select_level(game, index, chapter % 2 == 0)
 		_expect(game.level == index and not game.completed.has(true),

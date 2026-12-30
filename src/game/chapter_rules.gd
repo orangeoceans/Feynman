@@ -5,6 +5,7 @@ extends RefCounted
 const B := preload("res://src/game/boards.gd")
 const P := preload("res://src/game/particles.gd")
 const Opening := preload("res://src/game/rules.gd")
+const Hadrons := preload("res://src/game/hadrons.gd")
 const REVERSED := "~"
 
 
@@ -79,7 +80,7 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, groups: 
 			constraints.append([incident, candidates, id])
 			if node.get("flexible_capacity", false):
 				flexible_ready[id] = true
-	var pieces := Opening.components(links, edges)
+	var pieces := Opening.components(links, edges, board.get("hadrons", []))
 	var connected := pieces.size() == 1
 	var initial := domains.duplicate()
 	var consistent := _narrow(constraints, domains)
@@ -96,7 +97,12 @@ static func inspect(board: Dictionary, nodes: Dictionary, edges: Array, groups: 
 				if assignment[i][0].ends_with(REVERSED):
 					reversed_neutrinos[i] = true
 	valid = valid and connected
-	return {"links": links, "mismatches": mismatches, "incomplete": incomplete,
+	var bundles := []
+	for group: Dictionary in board.get("hadrons", []):
+		var state := Hadrons.inspect(group, links, edges)
+		bundles.append(state)
+		valid = valid and state.full and state.fault == Hadrons.Fault.NONE
+	return {"bundles": bundles, "links": links, "mismatches": mismatches, "incomplete": incomplete,
 		"components": pieces, "connected": connected, "valid": valid,
 		"flow_domains": domains if consistent else initial,
 		"domains": _particle_domains(domains) if consistent else [], "flexible_ready": flexible_ready,
@@ -151,6 +157,8 @@ static func _patterns(node: Dictionary, board: Dictionary, groups: Dictionary) -
 		if board.get("color", false):
 			if node.kind == P.QUARK:
 				kinds = P.COLORED_QUARKS
+				if board.has("hadrons"):
+					kinds = board.species.filter(func(k): return k in P.FLAVORED_COLORS)
 			elif node.kind == P.CURL:
 				kinds = P.COLOR_CURLS
 				if P.CURL in board.forces:

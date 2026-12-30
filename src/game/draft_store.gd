@@ -64,6 +64,7 @@ func insert(index: int, offset: int, board: Dictionary) -> void:
 	new_level.erase("tag")
 	new_level.erase("place_hint")
 	new_level.erase("bends")
+	new_level.erase("hadrons")
 	edits[id] = new_level
 	order.insert(index + offset, id)
 

@@ -74,6 +74,10 @@ func _draw() -> void:
 				stroke[2], ACCENT if i == edge else Paper.INK, board, 7.0 if i == edge else 4.5, 8.0,
 				Path.bend(stroke), 0.0, PackedVector2Array(), arrows.clips.get(i, []))
 	Notation.draw_marks(self, arrows.marks)
+	if board.has("hadrons"):
+		var draft := Paper.Diagram.new(board)
+		for i in board.hadrons.size():
+			Paper.HadronInk.draw(self, board.nodes, board.hadrons[i], draft.analysis.bundles[i], false)
 	if board.nodes.has(preview_from):
 		Notation.gesture_stroke(self, board.nodes[preview_from].at, preview_to, preview_kind,
 			Color(ACCENT, 0.68), board, 4.5, route(preview_from, preview_to, snap, preview_kind))

@@ -10,7 +10,8 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "assets/figure_notes"
-WIDTH, HEIGHT, COLUMNS = 1000, 192, 4
+# Match the game’s 946 px note area at native scale. 23 rows fit in one WebGL texture.
+WIDTH, HEIGHT, COLUMNS = 946, 178, 4
 
 HEADER = r"""
 \documentclass[11pt]{article}

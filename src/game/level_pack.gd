@@ -215,6 +215,8 @@ static func validate(board: Dictionary, spatial := false) -> String:
 			if node.role != "junction" or not _number(node.capacity) or (node.capacity != 3 and node.capacity != 4):
 				return "Only junctions can specify a capacity of 3 or 4."
 			node.capacity = int(node.capacity)
+	if board.has("hadrons") and not _valid_hadrons(board):
+		return "Use two or three distinct quark terminals per hadron and a whole charge."
 	if not board.get("fixed") is Array or board.fixed.size() > 128:
 		return "Expected an array of up to 128 fixed strokes."
 	var pairs := {}
@@ -259,6 +261,41 @@ static func validate(board: Dictionary, spatial := false) -> String:
 		if pair.size() != 2 or not _pair(nodes, pair[0], pair[1]):
 			return "%s needs two distinct existing nodes." % key
 	return ""
+
+
+static func _valid_hadrons(board: Dictionary) -> bool:
+	if not board.hadrons is Array or not board.get("directed", false) or not board.get("color", false) \
+			or not board.has("species"):
+		return false
+	var used := {}
+	for i in board.hadrons.size():
+		var group = board.hadrons[i]
+		# Older editor drafts stored only a list of fixed valence terminals.
+		if group is Array and not group.is_empty() and group[0] is String and board.nodes.has(group[0]):
+			group = {"legs": group, "incoming": board.nodes[group[0]].at[0] < B.FIELD.get_center().x}
+			board.hadrons[i] = group
+		if not group is Dictionary or not group.get("incoming") is bool or not group.get("legs") is Array \
+				or group.legs.size() not in [2, 3] or not valid_hadron(board.nodes, group):
+			return false
+		if group.has("charge"):
+			var q = group.charge
+			if not _number(q) or q != floor(q) or abs(q) > group.legs.size() - 1:
+				return false
+			group.charge = int(q)
+		for id: String in group.legs:
+			if used.has(id):
+				return false
+			used[id] = true
+	return true
+
+
+static func valid_hadron(nodes: Dictionary, group: Dictionary) -> bool:
+	for id in group.legs:
+		if not id is String or not nodes.has(id) or nodes[id].role != B.TERMINAL:
+			return false
+		if nodes[id].kind != P.QUARK and nodes[id].kind not in P.FLAVORED_COLORS:
+			return false
+	return true
 
 
 static func _number(value: Variant) -> bool:

@@ -9,7 +9,7 @@ const Type := preload("res://src/game/document_type.gd")
 const INDEX := "res://assets/figure_notes/notes.json"
 const CODE_SIZE := 17
 # Tile coordinates in tools/build_figure_notes.py. Leave the controls clear of text.
-const CAPTION_HEIGHT := 117.0
+const CAPTION_HEIGHT := 49.0 / 420.0
 const PROSE_WIDTH := 368.0 / 420.0
 
 static var _index := {}
@@ -47,7 +47,7 @@ func draw(text: Lettering, rect: Rect2, ink: Color, accent: Color, progress := 1
 	var cell := Vector2(tile % columns, floori(float(tile) / columns))
 	var extent := size * minf(rect.size.x / size.x, rect.size.y / size.y)
 	var target := Rect2(rect.position + Vector2.RIGHT * (rect.size.x - extent.x) * 0.5, extent)
-	text.figure(ATLAS, target, Rect2(cell * size, size), ink, source, CAPTION_HEIGHT)
+	text.figure(ATLAS, target, Rect2(cell * size, size), ink, source, size.x * CAPTION_HEIGHT)
 
 
 func _draw_source(canvas: CanvasItem, rect: Rect2, ink: Color, remaining: int) -> void:

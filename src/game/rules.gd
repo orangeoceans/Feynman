@@ -110,7 +110,13 @@ static func _matches(node: Dictionary, ends: Array) -> bool:
 	return false
 
 
-static func components(links: Dictionary, edges: Array) -> Array:
+static func components(links: Dictionary, edges: Array, hadrons := []) -> Array:
+	# Valence legs share an external state. A spectator can travel all the way
+	# through without a vertex. Keep these associations out of the actual ink.
+	var partners := {}
+	for group: Dictionary in hadrons:
+		for id: String in group.legs:
+			partners[id] = group.legs
 	var pieces: Array = []
 	var seen := {}
 	for start: String in links:
@@ -121,6 +127,10 @@ static func components(links: Dictionary, edges: Array) -> Array:
 		var i := 0
 		while i < piece.size():
 			var id := piece[i]
+			for peer: String in partners.get(id, []):
+				if not seen.has(peer):
+					seen[peer] = true
+					piece.append(peer)
 			for link: int in links[id]:
 				var edge: Array = edges[link]
 				var other: String = edge[1] if edge[0] == id else edge[0]

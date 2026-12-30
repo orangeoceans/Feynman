@@ -4,6 +4,8 @@ extends RefCounted
 const ATLAS := preload("res://assets/ink/sketch.png")
 static var slots := _filtered(preload("res://assets/ink/slots.svg"))
 static var _photons := _filtered(preload("res://assets/ink/photons.png"))
+static var _stripe := _filtered(preload("res://assets/ink/stripe.svg"))
+static var _badges := _filtered(preload("res://assets/ink/badges.svg"))
 static var _stamps := _filtered(ATLAS)
 static var _strips := _filtered(ATLAS, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)
 const HALF_WAVES := 40
@@ -114,63 +116,73 @@ static func _zigzag(canvas: CanvasItem, path: PackedVector2Array, tint: Color, w
 
 
 static func stripe(canvas: CanvasItem, piece: PackedVector2Array, start: Vector2, tip: Vector2,
-		width: float, tint: Color) -> void:
+		width: float, tint: Color, sketch: bool) -> void:
 	var axis := start.direction_to(tip)
 	var length := start.distance_to(tip)
 	var uvs := PackedVector2Array()
 	var origin := Vector2(_frame_x(canvas) + 30, (Brush.STRIPE + 0.5) * ROW)
 	for point in piece:
-		var at := point - start
-		var uv := Vector2(84 * at.dot(axis) / length, ROW * at.dot(axis.orthogonal()) / width)
-		uvs.append((origin + uv) / ATLAS_SIZE)
-	canvas.draw_polygon(piece, PackedColorArray([tint]), uvs, _stamps)
+		var along := (point - start).dot(axis)
+		var across := (point - start).dot(axis.orthogonal()) / width
+		if sketch:
+			uvs.append((origin + Vector2(84 * along / length, ROW * across)) / ATLAS_SIZE)
+		else:
+			# Map in units of stroke width so even short stripes keep a round cap.
+			uvs.append(Vector2((5.0 + (along - length) / width) / 6.0, 0.5 + across * 0.5))
+	canvas.draw_polygon(piece, PackedColorArray([tint]), uvs, _stamps if sketch else _stripe)
 
 
 static func stamp(canvas: CanvasItem, center: Vector2, radius: float, tint: Color,
-		kind := Stamp.BLOT, angle := 0.0) -> void:
+		kind := Stamp.BLOT, angle := 0.0, stretch_y := 1.0, sketch := true) -> void:
+	var size := Vector2(radius, radius * stretch_y)
 	var corners := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
 	var uvs := PackedVector2Array()
 	var points := PackedVector2Array()
-	var origin := _stamp_center(canvas, kind)
+	var tile := _tile(canvas, kind, sketch)
 	for corner: Vector2 in corners:
-		points.append(center + ((corner * 2.0 - Vector2.ONE) * radius).rotated(angle))
-		uvs.append((origin + (corner - Vector2.ONE * 0.5) * (STAMP_SIZE - 1.0)) / ATLAS_SIZE)
-	canvas.draw_polygon(points, PackedColorArray([tint]), uvs, _stamps)
+		points.append(center + ((corner * 2.0 - Vector2.ONE) * size).rotated(angle))
+		uvs.append(tile.position + corner * tile.size)
+	var pen := _strips if stretch_y > 1.0 else _stamps
+	canvas.draw_polygon(points, PackedColorArray([tint]), uvs, pen if sketch else _badges)
 
 
-static func _stamp_center(canvas: CanvasItem, kind: Stamp) -> Vector2:
-	return Vector2(_frame_x(canvas), STAMP_Y) + Vector2(kind % 4 + 0.5, (kind >> 2) + 0.5) * STAMP_SIZE
+static func _tile(canvas: CanvasItem, kind: Stamp, sketch: bool) -> Rect2:
+	if not sketch:
+		# badges.svg has one cell each for ARROW, RING, SQUARE and TRIANGLE.
+		return Rect2((kind - Stamp.ARROW) / 4.0, 0, 0.25, 1)
+	var origin := Vector2(_frame_x(canvas), STAMP_Y) + Vector2(kind % 4, kind >> 2) * STAMP_SIZE
+	return Rect2((origin + Vector2.ONE * 0.5) / ATLAS_SIZE, Vector2.ONE * (STAMP_SIZE - 1.0) / ATLAS_SIZE)
 
 
-# Sample the rim from a tilted pen square and the center from the original
-# badge stamp. The two share an inset boundary so translucent ink never stacks.
+# Sample the rim and rotating face in a single mesh. Their shared boundary
+# keeps the badge uniformly translucent even in a replay or preview.
 static func diamond(canvas: CanvasItem, at: Vector2, radius: float, tint: Color,
-		kind: Stamp, angle: float) -> void:
+		kind: Stamp, angle: float, sketch: bool) -> void:
 	const TILT := PI * 0.25
 	const HALF_SIDE := 0.90
-	if kind == Stamp.SQUARE:
-		stamp(canvas, at, radius * HALF_SIDE, tint, kind, TILT)
+	if kind == Stamp.SQUARE or (kind == Stamp.RING and not sketch):
+		stamp(canvas, at, radius * HALF_SIDE, tint, kind, TILT, 1.0, sketch)
 		return
 	const STEPS := 16
-	const HALF_TILE := (STAMP_SIZE - 1.0) * 0.5
-	var rim := _stamp_center(canvas, Stamp.SQUARE)
-	var face := _stamp_center(canvas, kind)
+	var rim := _tile(canvas, Stamp.SQUARE, sketch)
+	var face := _tile(canvas, kind, sketch)
 	var vertices := PackedVector2Array([at])
-	var uv := PackedVector2Array([face / ATLAS_SIZE])
+	var uv := PackedVector2Array([face.get_center()])
 	var indices := PackedInt32Array()
 	for i in STEPS:
 		var axis := Vector2.from_angle(TAU * i / STEPS)
 		var inset := axis * 0.59
 		var edge := axis * (sqrt(2.0) * HALF_SIDE / (absf(axis.x) + absf(axis.y)))
 		vertices.append_array([at + radius * inset, at + radius * inset, at + radius * edge])
-		uv.append((face + axis.rotated(-angle) * HALF_TILE * 0.75) / ATLAS_SIZE)
+		uv.append(face.get_center() + axis.rotated(-angle) * face.size * 0.375)
 		for p: Vector2 in [inset, edge]:
-			uv.append((rim + p.rotated(-TILT) * (HALF_TILE / HALF_SIDE)) / ATLAS_SIZE)
+			uv.append(rim.get_center() + p.rotated(-TILT) * rim.size * (0.5 / HALF_SIDE))
 		var j := 1 + i * 3
 		var k := 1 + ((i + 1) % STEPS) * 3
 		indices.append_array([0, j, k, j+1, j+2, k+1, k+1, j+2, k+2])
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), indices, vertices,
-		PackedColorArray([tint]), uv, PackedInt32Array(), PackedFloat32Array(), _stamps.get_rid())
+		PackedColorArray([tint]), uv, PackedInt32Array(), PackedFloat32Array(),
+		(_stamps if sketch else _badges).get_rid())
 
 
 static func _frame_x(canvas: CanvasItem) -> float:

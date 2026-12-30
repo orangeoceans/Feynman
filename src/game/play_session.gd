@@ -78,12 +78,18 @@ func submit(notes: bool) -> bool:
 		unfinished.assign(draft.analysis.incomplete)
 		if not draft.analysis.connected:
 			pieces = draft.analysis.components.duplicate()
-			feedback = "%d separate pieces. Make one connected diagram." % pieces.size()
+			feedback = "Join the separate pieces into one connected diagram." if draft.board.has("hadrons") \
+				else "%d separate pieces. Make one connected diagram." % pieces.size()
 		elif not draft.analysis.mismatches.is_empty():
 			feedback = _mismatch_note()
 		elif not unfinished.is_empty():
 			feedback = "Finish the open connections at the marked points."
 		else:
+			for i in draft.analysis.get("bundles", []).size():
+				var state: Dictionary = draft.analysis.bundles[i]
+				if state.fault:
+					feedback = Diagram.ChapterRules.Hadrons.message(draft.board.hadrons[i], state)
+					return false
 			conflict = draft.conflict_region()
 			if conflict.get("color_only", false):
 				feedback = "The marked points need different colors on the same line."
