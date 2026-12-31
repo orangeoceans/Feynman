@@ -12,6 +12,7 @@ const Replay := preload("res://src/game/solution_replay.gd")
 const Type := preload("res://src/game/document_type.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
 const Paper := preload("res://src/game/paper.gd")
+const Palette := preload("res://src/game/palette.gd")
 const Model := preload("res://src/spatial/model.gd")
 var failures := 0
 
@@ -168,7 +169,7 @@ func _diagram_impressions() -> void:
 	var wisp := chamber._button_wisps[chamber.front]
 	_expect(wisp.visible and wisp.color.a > 0.0, "Check feeds a small amount of vapor into the mist each step")
 	var shift: Vector2 = game.diagram_offset
-	var edit_ink := _edit_control_points(game.draft.board.tools.size(), shift)
+	var edit_ink := _edit_control_points(game._palette, shift)
 	var editing := points.duplicate()
 	for key in editing:
 		editing[key] += shift
@@ -253,9 +254,9 @@ func _diagram_impressions() -> void:
 	game.queue_free()
 
 
-func _edit_control_points(tools: int, offset: Vector2) -> Dictionary:
+func _edit_control_points(palette: Palette, offset: Vector2) -> Dictionary:
 	return {
-		"palette": Paper.tool_rect(0, tools).get_center() + offset,
+		"palette": palette.tab(palette.groups.keys()[0]).get_center() + offset,
 		"eraser": Paper.ERASE.get_center() + offset,
 		"trash": Paper.RESET.get_center(),
 		"undo": Paper.UNDO.get_center(),
@@ -371,7 +372,7 @@ func _replay_fade() -> void:
 		and frame.get_pixelv(palette_space + shift) == frame.get_pixelv(palette_space + shift - Vector2i(0, 30)),
 		"the editable diagram and transparent palette share the initial shift without an editor icon")
 	game._submit()
-	var edit_ink := _edit_control_points(game.draft.board.tools.size(), Vector2(shift))
+	var edit_ink := _edit_control_points(game._palette, Vector2(shift))
 	await _expect_ink(game, edit_ink, edit_ink.keys(), "the edit controls vaporize as Check accepts the diagram")
 	frame = view.get_texture().get_image()
 	_expect(game._replay_sketch.visible and is_zero_approx(game._replay_ink.modulate.a),
@@ -682,32 +683,33 @@ func _hadron_symbols() -> void:
 	view.queue_free()
 
 
-func _palette_opacity() -> void:
+func _palette_symbols() -> void:
 	var view := SubViewport.new()
-	view.size = Vector2i(Paper.PALETTE.size * 2)
+	view.size = Vector2i(640, 360)
+	view.transparent_bg = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
-	var palette := preload("res://src/game/palette.gd").new()
+	var palette := Palette.new()
 	palette.scale = Vector2.ONE * 2.0
 	view.add_child(palette)
-	var board := B.make([B.SOLID, B.WAVE, P.W, P.Z, P.DASH], B.SOLID)
-	var center := Vector2i((Paper.tool_rect(1, board.tools.size()).get_center() - Paper.PALETTE.position) * 2)
-	for brush in [B.SOLID, B.WAVE]:
-		palette.present(board, brush, false, -Paper.PALETTE.position * 2)
+	palette.configure(B.make([B.SOLID, B.WAVE, P.W, P.Z, P.DASH], B.SOLID))
+	var center := Vector2i((palette.tab(Slots.PHOTON).get_center() - Paper.PALETTE.position) * 2)
+	var leptons: Palette.Group = palette.groups[Slots.LEPTON]
+	var ring := Vector2i((palette.cell(leptons, Palette.Group.MEMBER, P.UP).get_center()
+		- Paper.PALETTE.position) * 2)
+	for brush in [B.SOLID, P.DASH, B.WAVE]:
+		palette.present(brush, false, -Paper.PALETTE.position * 2)
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var pixels := view.get_texture().get_image()
-		var rim := pixels.get_pixelv(center - Vector2i(0, 22)).r8
-		_expect(pixels.get_pixelv(center).r8 < 100, "the photon palette cutout stays empty")
-		if brush == B.WAVE:
-			_expect(rim >= 250, "selecting the photon restores its full brightness")
-			continue
-		var brightest := 0
-		for y in range(0, view.size.y):
-			for x in range(center.x - 65, center.x + 65):
-				brightest = maxi(brightest, pixels.get_pixel(x, y).r8)
-		_expect(rim > 145 and rim < 185 and brightest <= rim + 2,
-			"inactive photon strokes never stack opacity at the badge")
+		var flower := pixels.get_pixelv(center)
+		_expect(flower.r > 0.9 and flower.b < 0.55 and flower.a > 0.95,
+			"the photon tab keeps its gold ink whether selected or idle")
+		var rim := pixels.get_pixelv(center - Vector2i(0, 55))
+		_expect((rim.a > 0.9) == (brush == B.WAVE), "the outline follows the selected family")
+		var hole := pixels.get_pixelv(ring)
+		_expect(hole.r > 0.9 if brush == P.DASH else hole.a < 0.1,
+			"only the selected neutrino has a white backing inside the ring")
 	view.queue_free()
 
 
@@ -952,7 +954,7 @@ func _run() -> void:
 	await _sketch_symbols()
 	await _badge_and_stroke_edges()
 	await _hadron_symbols()
-	await _palette_opacity()
+	await _palette_symbols()
 	await _crossing_preview()
 	await _w_badge()
 	await _sketch_frames()

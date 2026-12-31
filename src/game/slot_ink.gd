@@ -79,6 +79,9 @@ static func color_at(time: float, opposite := false) -> Color:
 static func draw(canvas: CanvasItem, at: Vector2, r: float, kind: int, time: float, sketch: bool,
 		variant: int) -> void:
 	var frame := int(canvas.get_meta(Sketch.FRAME_KEY, 0)) if sketch else 2
+	if kind == Slots.GLUON:
+		gluon(canvas, at, r, color_at(time), color_at(time, true), frame)
+		return
 	var column: int = COLUMNS.get(kind, 0)
 	var cell := Rect2(Vector2(column, frame) * CELL, Vector2.ONE * CELL)
 	var half := Vector2.ONE * r * (32.0 / 24.0)
@@ -97,13 +100,15 @@ static func draw(canvas: CanvasItem, at: Vector2, r: float, kind: int, time: flo
 			ink = Notation.WEAK_INK
 		Slots.QUARK, Slots.UP, Slots.EITHER_QUARK:
 			ink = color_at(time)
-		Slots.GLUON:
-			# Both colors sample the same continuous mask at the waist.
-			rect.size.y = half.y
-			cell.size.y = CELL * 0.5
-			canvas.draw_texture_rect_region(Sketch.slots, rect, cell, color_at(time))
-			rect.position.y = at.y
-			cell.position.y += cell.size.y
-			ink = color_at(time, true)
-
 	canvas.draw_texture_rect_region(Sketch.slots, rect, cell, ink)
+
+
+static func gluon(canvas: CanvasItem, at: Vector2, r: float, top: Color, bottom: Color, frame := 0) -> void:
+	# Both colors sample the same continuous mask at the waist.
+	var half := Vector2.ONE * r * (32.0 / 24.0)
+	var rect := Rect2(at - half, Vector2(half.x * 2.0, half.y))
+	var cell := Rect2(Vector2(COLUMNS[Slots.GLUON], frame) * CELL, Vector2(CELL, CELL * 0.5))
+	canvas.draw_texture_rect_region(Sketch.slots, rect, cell, top)
+	rect.position.y = at.y
+	cell.position.y += cell.size.y
+	canvas.draw_texture_rect_region(Sketch.slots, rect, cell, bottom)

@@ -21,7 +21,7 @@ const REDO := Rect2(353, 36, 60, 64)
 const DEBUG_SKIP := Rect2(432, 36, 84, 64)
 const EDITOR := Rect2(900, 36, 60, 64)
 const BOOK := Rect2(969, 36, 64, 64)
-const PALETTE := Rect2(87, 603, 849, 64)
+const PALETTE := Rect2(87, 603, 849, 215)
 const ERASE := Rect2(867, 606, 66, 58)
 const CHECK := Rect2(954, 603, 79, 64)
 const CHECK_BADGE_SIZE := 48.0
@@ -81,12 +81,6 @@ static func editor_return(text: Lettering) -> void:
 	_label_button(text, EDITOR, "Editor", GRAPHITE)
 
 
-static func tool_rect(i: int, total: int) -> Rect2:
-	var room := ERASE.position.x - PALETTE.position.x - 18
-	var step := minf(100.0, room / total)
-	return Rect2(PALETTE.position.x + i * step, PALETTE.position.y + 4, step, PALETTE.size.y - 8)
-
-
 static func tag_rect(at: Vector2, i: int, total: int) -> Rect2:
 	var width := 65.0
 	var x := clampf(at.x - total * width * 0.5, FIELD.position.x, FIELD.end.x - total * width)
@@ -98,7 +92,7 @@ static func tag_picker(canvas: Node2D, at: Vector2, colors: Array, board: Dictio
 	if colors.is_empty():
 		return
 	var bounds := tag_rect(at, 0, colors.size()).merge(tag_rect(at, colors.size() - 1, colors.size()))
-	_box(canvas, bounds.grow(3), WASH, 12)
+	box(canvas, bounds.grow(3), WASH, 12)
 	for i in colors.size():
 		var rect := tag_rect(at, i, colors.size()).grow(-3)
 		if colors[i] == active:
@@ -118,7 +112,7 @@ static func stroke_actions(canvas: Node2D, at: Vector2, reversible: bool, text: 
 	var bounds := stroke_action_rect(at, 0, reversible)
 	if reversible:
 		bounds = bounds.merge(stroke_action_rect(at, 1, true))
-	_box(canvas, bounds.grow(3), WASH, 12)
+	box(canvas, bounds.grow(3), WASH, 12)
 	for i in (2 if reversible else 1):
 		var rect := stroke_action_rect(at, i, reversible).grow(-3)
 		if text != null:
@@ -137,49 +131,24 @@ static func stroke_actions(canvas: Node2D, at: Vector2, reversible: bool, text: 
 						p, p - Vector2(5, -5) * direction]), GRAPHITE, 2.8, true)
 
 
-static func messages(text: Lettering, status: String, optional: bool, solved: bool, editable: bool) -> void:
-	var font := Type.roman
-	if not solved:
-		var goal := "Optional practice · Make one connected diagram" if optional else "Make one connected diagram"
-		if editable:
-			goal += " · Tap a drawn line to edit"
-		text.line("goal", font, Vector2(87, 122), goal, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
-	if not status.is_empty():
-		text.line("status", font, Vector2(87, 625), status, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
+static func goal(text: Lettering, optional: bool, editable: bool) -> void:
+	var label := "Optional practice · Make one connected diagram" if optional else "Make one connected diagram"
+	if editable:
+		label += " · Tap a drawn line to edit"
+	text.line("goal", Type.roman, Vector2(87, 122), label, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
+
+
+static func status(text: Lettering, message: String, left: float) -> void:
+	if message.is_empty():
+		return
+	var room := PALETTE_ROW.end.x - left
+	var width := Type.roman.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
+	var size := floori(25 * room / maxf(room, width))
+	text.line("status", Type.roman, Vector2(left, 770), message, HORIZONTAL_ALIGNMENT_CENTER, room, size, GRAPHITE)
 
 
 static func _selected(canvas: CanvasItem, at: Vector2) -> void:
 	canvas.draw_line(at + Vector2(-6, 22), at + Vector2(6, 22), INK, 2.2, true)
-
-
-static func _tool(canvas: Node2D, board: Dictionary, i: int, ink: Color) -> void:
-	var middle := tool_rect(i, board.tools.size()).get_center()
-	var kind: String = board.tools[i]
-	if board.has("tag") and kind in P.COLORED_QUARKS:
-		Notation.terminal(canvas, middle, kind, ink, PAPER, board)
-	else:
-		var reach := Vector2(40 if kind in P.COLOR_CURLS else 26, 0)
-		Notation.stroke(canvas, middle - reach, middle + reach, kind, ink, board, 4.0, 5.5)
-		if board.has("hadrons") and kind in P.FLAVORED_COLORS:
-			HadronInk.marks(canvas, middle + Vector2.DOWN * 38, Diagram.ChapterRules.Hadrons.thirds(kind))
-
-
-static func inactive_tools(canvas: Node2D, board: Dictionary, active: String, ink: Color) -> void:
-	for i in board.tools.size():
-		if board.tools[i] != active:
-			_tool(canvas, board, i, ink)
-
-
-static func palette_controls(canvas: Node2D, board: Dictionary, active: String) -> void:
-	var index: int = board.tools.find(active)
-	if index >= 0:
-		_tool(canvas, board, index, INK)
-		if board.tools.size() > 1:
-			_selected(canvas, tool_rect(index, board.tools.size()).get_center())
-	var eraser := ERASE.get_center()
-	if active.is_empty():
-		canvas.draw_circle(eraser, 23, Color(INK, 0.16), true, -1, true)
-	Icons.paint(canvas, eraser, Icons.Glyph.ERASER, INK)
 
 
 static func check_button(canvas: Node2D, solved: bool, checkable: bool, flash: float, next: bool, rejected: bool) -> void:
@@ -485,7 +454,7 @@ static func _label_button(text: Lettering, rect: Rect2, label: String, ink: Colo
 		label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 23, ink)
 
 
-static func _box(canvas: Node2D, bounds: Rect2, fill: Color, radius: int) -> void:
+static func box(canvas: Node2D, bounds: Rect2, fill: Color, radius: int) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.set_corner_radius_all(radius)

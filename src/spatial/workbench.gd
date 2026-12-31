@@ -73,6 +73,7 @@ func open(index: int) -> void:
 	draft = drafts[level]
 	replay = null
 	brush = draft.board.brush
+	_palette.configure(draft.board)
 	erasing = false
 	_refresh()
 	view.home()
@@ -229,12 +230,11 @@ func _controls(at: Vector2) -> bool:
 		erasing = not erasing
 		source = ""
 	else:
-		for i in draft.board.tools.size():
-			if Paper.tool_rect(i, draft.board.tools.size()).has_point(bar):
-				brush = draft.board.tools[i]
-				erasing = false
-				return true
-		return false
+		var picked := _palette.pick(bar, "" if erasing else brush)
+		if picked.is_empty():
+			return false
+		brush = picked
+		erasing = false
 	return true
 
 
@@ -310,7 +310,7 @@ func _draw() -> void:
 	_palette.visible = not solved
 	if not solved:
 		Paper.edit_header(self, draft.can_undo() or draft.can_redo(), draft.can_undo(), draft.can_redo())
-		_palette.present(draft.board, brush, erasing, BAR)
+		_palette.present(brush, erasing, BAR)
 	draw_set_transform(BAR)
 	Paper.check_button(self, solved, true, 0, solved and replay == null, rejected)
 	if solved and replay == null:

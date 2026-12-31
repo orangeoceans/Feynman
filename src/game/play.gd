@@ -84,7 +84,7 @@ var diagram_offset: Vector2:
 	get:
 		if not show_notes or chamber.still or (solved and replay == null):
 			return Vector2.ZERO
-		var shift := Vector2.DOWN * 72.0
+		var shift := Vector2.DOWN * _palette.lift
 		if replay == null:
 			return shift
 		return shift * (1.0 - replay.entrance(replay.story_at(_playback_elapsed())))
@@ -271,6 +271,7 @@ func _start(board: Dictionary, solution: Diagram = null, index := -1) -> void:
 func _show_session(next: Session) -> void:
 	chamber.clear_diagram()
 	session = next
+	_palette.configure(draft.board)
 	_last_emitter = ""
 	_cancel()
 
@@ -474,10 +475,11 @@ func _draw() -> void:
 
 func _draw_note(text: Chamber.Lettering) -> void:
 	if show_hints:
-		Paper.messages(text, _status(), draft.board.get("optional", false), solved, not draft.strokes.is_empty())
-	elif session.rejected and draft.board.has("hadrons") and not session.feedback.is_empty():
-		text.line("hadron", Paper.Type.roman, Vector2(87, 794), session.feedback,
-			HORIZONTAL_ALIGNMENT_CENTER, 946, 25, Paper.GRAPHITE)
+		if not solved:
+			Paper.goal(text, draft.board.get("optional", false), not draft.strokes.is_empty())
+		Paper.status(text, _status(), _palette.panel_end + 18)
+	elif session.rejected and draft.board.has("hadrons"):
+		Paper.status(text, session.feedback, _palette.panel_end + 18)
 	elif _caption_visible():
 		if replay == null:
 			figure.draw(text, Paper.NOTE, Paper.INK, Paper.ACCENT)
@@ -514,13 +516,12 @@ func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
 
 func _draw_edit_controls(canvas: Node2D, shown_brush: String, offset: Vector2) -> void:
 	if canvas == self:
-		_palette.present(draft.board, shown_brush, session.erasing, offset)
+		_palette.present(shown_brush, session.erasing, offset)
 	else:
 		# The chamber takes a one-shot impression on its own canvas.
 		var active := "" if session.erasing else shown_brush
 		canvas.draw_set_transform(offset)
-		Paper.palette_controls(canvas, draft.board, active)
-		Paper.inactive_tools(canvas, draft.board, active, Paper.MUTED)
+		_palette.paint(canvas, active)
 		canvas.draw_set_transform(Vector2.ZERO)
 	Paper.edit_header(canvas, draft.can_undo() or draft.can_redo(),
 		draft.can_undo(), draft.can_redo())
@@ -795,17 +796,18 @@ func _press(screen_at: Vector2, id: int) -> void:
 			return
 	if selected_stroke >= 0 and _stroke_action(at):
 		return
-	for i in draft.board.tools.size():
-		if Paper.tool_rect(i, draft.board.tools.size()).has_point(at):
-			brush = draft.board.tools[i]
-			session.erasing = false
-			session.tag_shortcut = not tag.is_empty() and brush in P.COLORED_QUARKS
-			if session.tag_shortcut:
-				_cancel()
-			elif selected_stroke >= 0 and draft.replace(selected_stroke, brush):
-				session.clear_feedback()
-			queue_redraw()
-			return
+	var active: String = brush if selected_stroke < 0 else draft.strokes[selected_stroke][2]
+	var picked := _palette.pick(at, "" if session.erasing else active)
+	if not picked.is_empty():
+		brush = picked
+		session.erasing = false
+		session.tag_shortcut = not tag.is_empty() and brush in P.COLORED_QUARKS
+		if session.tag_shortcut:
+			_cancel()
+		elif selected_stroke >= 0 and draft.replace(selected_stroke, brush):
+			session.clear_feedback()
+		queue_redraw()
+		return
 	if session.erasing:
 		if Paper.FIELD.has_point(at) and draft.remove(draft.editable_stroke_at(at, 22.0, session.boson_phase)):
 			session.clear_feedback()
@@ -1064,5 +1066,6 @@ func _close_editor() -> void:
 	Input.emulate_mouse_from_touch = false
 	playtesting = false
 	session = campaign
+	_palette.configure(draft.board)
 	campaign = null
 	_cancel()

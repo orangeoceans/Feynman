@@ -3,6 +3,7 @@ extends SceneTree
 const B := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
 const Slots := Diagram.Slots
+const Palette := preload("res://src/game/palette.gd")
 const Rules := preload("res://src/game/rules.gd")
 const Paper := preload("res://src/game/paper.gd")
 const Notation := preload("res://src/game/notation.gd")
@@ -71,6 +72,7 @@ func _run() -> void:
 	_campaign_session()
 	_debug_controls()
 	_level_picker()
+	_palette()
 	_puzzle_book()
 	_book_resume()
 	_neutrino_controls()
@@ -906,7 +908,7 @@ func _weak_boson_notation() -> void:
 	game._process(0.5)
 	_expect(game.session.boson_phase == sampled, "reduced motion keeps gluon stripes still")
 	game._open(boards.map(func(board: Dictionary) -> String: return board.id).find("f-w-choice"))
-	_click(Paper.tool_rect(game.draft.board.tools.find(P.W), game.draft.board.tools.size()).get_center(), false)
+	_choose_brush(game, P.W, false)
 	_drag(_point(game, "j"), _point(game, "w"), false)
 	_expect(game.draft.strokes == [["w", "j", P.W]] and game.draft.analysis.valid,
 		"dragging a W toward the lower terminal follows its visible arrow and conserves charge")
@@ -2308,7 +2310,7 @@ func _revision_controls() -> void:
 	_click(bridge_at, true)
 	_expect(game.selected_stroke == 0 and game._status().contains("replace"), "touch selects only the drawn bridge")
 	var branches: Array = game.draft.strokes.slice(1).duplicate(true)
-	_click(Paper.tool_rect(game.draft.board.tools.find(B.WAVE), game.draft.board.tools.size()).get_center(), true)
+	_choose_brush(game, B.WAVE, true)
 	_expect(game.draft.analysis.valid and game.draft.strokes.slice(1) == branches and game.draft.nodes.has("@0"),
 		"replacing the early stroke preserves both later branches and the junction")
 	game._undo()
@@ -2568,6 +2570,51 @@ func _level_picker() -> void:
 	game.free()
 
 
+func _palette() -> void:
+	var palette := Palette.new()
+	for board in Chapters.all():
+		palette.configure(board)
+		var reachable := []
+		for icon in palette.groups:
+			var group: Palette.Group = palette.groups[icon]
+			var rect := palette.tab(icon)
+			var bounds := palette.panel(group)
+			_expect(rect.position.x >= Paper.PALETTE.position.x and rect.end.x < Paper.ERASE.position.x
+				and bounds.end.y + palette.lift <= Paper.SIZE.y, board.id + " fits the palette on screen")
+			var queue := [palette.pick(rect.get_center(), "")]
+			while not queue.is_empty():
+				var kind: String = queue.pop_back()
+				if kind in reachable:
+					continue
+				reachable.append(kind)
+				for key in group.columns:
+					for value in group.columns[key]:
+						queue.append(palette.pick(palette.cell(group, key, value).get_center(), kind))
+		_expect(reachable.size() == board.tools.size() and board.tools.all(func(t): return t in reachable),
+			board.id + " can select exactly the level's brushes")
+	palette.free()
+
+	var game := Game.instantiate()
+	root.add_child(game)
+	game._open(game.boards.find_custom(func(b): return b.id == "f-maze"))
+	var offset: Vector2 = game.diagram_offset
+	_choose_brush(game, P.NU_T, true)
+	_choose_brush(game, P.Z, false)
+	_click(game._palette.tab(Slots.LEPTON).get_center(), true)
+	_expect(game.brush == P.NU_T and game.diagram_offset == offset,
+		"returning to a tab restores its settings without moving the board")
+	_click(Paper.ERASE.get_center(), true)
+	_click(game._palette.tab(Slots.WEAK).get_center(), false)
+	_expect(game.brush == P.Z and not game.session.erasing, "tapping the weak tab exits erase and restores Z")
+	game._open(game.boards.find_custom(func(b): return b.id == "h-string-breaking"))
+	_choose_brush(game, "charm:g", true)
+	var quarks: Palette.Group = game._palette.groups[Slots.QUARK]
+	_click(game._palette.cell(quarks, Palette.Group.MEMBER, P.DOWN).get_center(), true)
+	_expect(quarks.charges and game.brush == "down:g",
+		"the hadron panel shows thirds and keeps the color when the selected generation is unavailable")
+	game.free()
+
+
 func _puzzle_book() -> void:
 	var previous := Paper.RESET
 	for rect: Rect2 in [Paper.UNDO, Paper.REDO, Paper.DEBUG_SKIP, Paper.EDITOR, Paper.BOOK]:
@@ -2578,9 +2625,6 @@ func _puzzle_book() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
 	_expect(game._startup_level(PackedStringArray(["level=50"])) == 0, "level links cannot bypass normal progression")
-	_expect(Paper.tool_rect(0, 1).position.x == Paper.PALETTE.position.x
-		and Paper.tool_rect(0, 6).position.x == Paper.PALETTE.position.x,
-		"one-tool and multi-tool palettes share the same left edge")
 	_drag(_point(game, "lp"), _point(game, "rp"), false)
 	_click(Paper.UNDO.get_center(), false)
 	_expect(game.draft.strokes.is_empty() and game.draft.can_redo(), "Undo restores the starting diagram")
@@ -2738,11 +2782,22 @@ func _continue_interlude(game, touch: bool) -> void:
 	game._process(game.poem.fade_out_seconds)
 
 
+func _choose_brush(game, kind: String, touch: bool) -> void:
+	var palette: Palette = game._palette
+	var icon := Palette.Group.family(kind)
+	var group: Palette.Group = palette.groups[icon]
+	_click(palette.tab(icon).get_center(), touch)
+	for key in group.columns:
+		var value = group.properties[kind][key]
+		if group.properties[game.brush][key] != value:
+			_click(palette.cell(group, key, value).get_center(), touch)
+	_expect(game.brush == kind, "palette selects " + kind)
+
+
 func _draw_moves(game, moves: Array, touch: bool, snap_offset := Vector2.ZERO) -> void:
 	for move: Array in moves:
 		if move.size() == 3:
-			var index: int = game.draft.board.tools.find(move[2])
-			_click(Paper.tool_rect(index, game.draft.board.tools.size()).get_center(), touch)
+			_choose_brush(game, move[2], touch)
 		var start := _point(game, move[0])
 		if move[1] == null:
 			_click(start, touch)
@@ -2782,7 +2837,9 @@ func _drag(from: Vector2, to: Vector2, touch: bool) -> void:
 
 func _button(at: Vector2, pressed: bool, touch: bool) -> void:
 	var game := root.get_node("Feynman")
-	at = game.to_global(at + game.diagram_offset if Paper.FIELD.has_point(at) or Paper.PALETTE_ROW.has_point(at) else at)
+	if Paper.FIELD.has_point(at) or Paper.PALETTE_ROW.has_point(at) or Paper.PALETTE.has_point(at):
+		at += game.diagram_offset
+	at = game.to_global(at)
 	if touch:
 		var event := InputEventScreenTouch.new()
 		event.index = 2

@@ -137,9 +137,8 @@ func _run() -> void:
 	for i in SOLUTIONS.size():
 		_expect(bench.level == i, "next advances to structure %d" % i)
 		for step: Array in SOLUTIONS[i]:
-			var tools: Array = bench.draft.board.tools
 			if bench.brush != step[2]:
-				_tap(Paper.tool_rect(tools.find(step[2]), tools.size()).get_center() + Workbench.BAR)
+				_tap(bench._palette.tab(Workbench.Palette.Group.family(step[2])).get_center() + Workbench.BAR)
 			var a := view.at(step[0])
 			var b := view.at(step[1])
 			if i == 0:
