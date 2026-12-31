@@ -49,7 +49,7 @@ static func draw(canvas: CanvasItem, nodes: Dictionary, group: Dictionary, state
 		var q := int(group.charge)
 		var count := maxi(1, absi(q))
 		target += Vector2.UP * 24 * count
-		_charge(canvas, target, q, state, sketch, scale + 0.14 * emphasis)
+		_charge(canvas, target, q, state, sketch, scale + 0.14 * emphasis, side)
 		target += Vector2.DOWN * 48 * count
 	_color(canvas, target, state.colors, sketch, scale + 0.14 * mismatch)
 	if rejected and state.fault:
@@ -79,19 +79,29 @@ static func _trio(canvas: CanvasItem, at: Vector2, inks: Array, sketch: bool, sc
 			PI if sign < 0 else 0.0, 1.0, sketch)
 
 
-static func _charge(canvas: CanvasItem, at: Vector2, q: int, state: Dictionary, sketch: bool, scale: float) -> void:
+static func _charge(canvas: CanvasItem, at: Vector2, q: int, state: Dictionary, sketch: bool,
+		scale: float, side := Vector2.RIGHT) -> void:
+	var thirds: int = state.thirds
 	if q == 0:
-		var ink := Color.WHITE if state.full and state.thirds == 0 else Color(1, 1, 1, 0.48)
+		var ink := Color.WHITE if state.full and thirds == 0 else Color(1, 1, 1, 0.48)
 		Sketch.diamond(canvas, at, 19 * scale, ink, Sketch.Stamp.RING, 0, sketch)
-		return
-	var filled: int = state.thirds * signi(q)
-	if filled > 3 * absi(q):
-		filled = 0
+	var filled := thirds * signi(q)
 	for unit in absi(q):
-		var inks := []
-		for i in 3:
-			inks.append(GOLD if 3 * unit + i < filled else Color(GOLD, 0.42))
-		_trio(canvas, at + Vector2.DOWN * 48 * unit, inks, sketch, scale, signi(q))
+		_charge_unit(canvas, at + Vector2.DOWN * 48 * unit, signi(q), filled - 3 * unit, sketch, scale)
+
+	# Keep the target visible. A neutral or opposite target cannot hold the first unit.
+	if absi(thirds) > 3 and filled <= 0:
+		_charge_unit(canvas, at + side * 52, signi(thirds), 3, sketch, scale)
+		_charge_unit(canvas, at + side * 52 + Vector2.DOWN * 48, signi(thirds), absi(thirds) - 3, sketch, scale)
+	elif filled > 3 and absi(q) == 1:
+		_charge_unit(canvas, at + side * 52, signi(thirds), filled - 3, sketch, scale)
+
+
+static func _charge_unit(canvas: CanvasItem, at: Vector2, direction: int, filled: int, sketch: bool, scale: float) -> void:
+	var inks := []
+	for i in 3:
+		inks.append(GOLD if i < filled else Color(GOLD, 0.42))
+	_trio(canvas, at, inks, sketch, scale, direction)
 
 
 static func _color(canvas: CanvasItem, at: Vector2, colors: Array, sketch: bool, scale: float) -> void:

@@ -645,7 +645,7 @@ func _badge_and_stroke_edges() -> void:
 
 func _hadron_symbols() -> void:
 	var view := SubViewport.new()
-	view.size = Vector2i(240, 96)
+	view.size = Vector2i(440, 96)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.transparent_bg = true
 	root.add_child(view)
@@ -656,6 +656,8 @@ func _hadron_symbols() -> void:
 			var y := 24 + 48 * row
 			Paper.HadronInk._charge(ink, Vector2(24, y), 1, {"thirds": 2}, row == 0, 1.0)
 			Paper.HadronInk._charge(ink, Vector2(72, y), -1, {"thirds": -3}, row == 0, 1.0)
+			Paper.HadronInk._charge(ink, Vector2(316, y), 1, {"thirds": 4}, row == 0, 1.0, Vector2.LEFT)
+			Paper.HadronInk._charge(ink, Vector2(364, y), -1, {"thirds": -5}, row == 0, 1.0, Vector2.RIGHT)
 			Paper.HadronInk._color(ink, Vector2(120, y), ["r", "g"], row == 0, 1.0)
 			Paper.HadronInk._color(ink, Vector2(168, y), ["g", "g"], row == 0, 1.0)
 			Paper.HadronInk._color(ink, Vector2(216, y), ["g", "r", ""], row == 0, 1.0))
@@ -667,6 +669,12 @@ func _hadron_symbols() -> void:
 			and frame.get_pixel(24, y - 10).a < 0.6, "two thirds light the base of an upward gold triangle")
 		_expect(frame.get_pixel(72, y + 10).a > 0.9 and frame.get_pixel(61, y - 10).a > 0.9
 			and frame.get_pixel(83, y - 10).a > 0.9, "a negative unit points down")
+		_expect(frame.get_pixel(316, y - 10).a > 0.9 and frame.get_pixel(253, y + 10).a > 0.9
+			and frame.get_pixel(275, y + 10).a < 0.6 and frame.get_pixel(264, y - 10).a < 0.6,
+			"four thirds fill one upward triangle and light one more third to the left")
+		_expect(frame.get_pixel(364, y + 10).a > 0.9 and frame.get_pixel(405, y - 10).a > 0.9
+			and frame.get_pixel(427, y - 10).a > 0.9 and frame.get_pixel(416, y + 10).a < 0.6,
+			"negative five thirds fill one downward triangle and light two more thirds to the right")
 		_expect(frame.get_pixel(120, y).a < 0.2 and frame.get_pixel(168, y).g > 0.8,
 			"only matching colors close the meson diamond")
 		_expect(frame.get_pixel(205, y + 10).a > 0.9 and frame.get_pixel(227, y + 10).a > 0.9
