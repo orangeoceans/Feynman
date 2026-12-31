@@ -8,6 +8,7 @@ const P := preload("res://src/game/particles.gd")
 const Fault := preload("res://src/game/hadrons.gd").Fault
 const GOLD := Notation.EM_INK
 const WARNING := Color("#ff8074")
+const BRACKET_PAD := 29.0
 
 
 static func marks(canvas: CanvasItem, at: Vector2, thirds: int, sketch := false, scale := 1.0) -> void:
@@ -20,8 +21,8 @@ static func marks(canvas: CanvasItem, at: Vector2, thirds: int, sketch := false,
 static func draw(canvas: CanvasItem, nodes: Dictionary, group: Dictionary, state: Dictionary,
 		sketch: bool, rejected := false, pulse := 0.0) -> void:
 	var side := Vector2.LEFT if group.incoming else Vector2.RIGHT
-	var top: Vector2 = nodes[group.legs.front()].at + Vector2.UP * 29
-	var bottom: Vector2 = nodes[group.legs.back()].at + Vector2.DOWN * 29
+	var top: Vector2 = nodes[group.legs.front()].at + Vector2.UP * BRACKET_PAD
+	var bottom: Vector2 = nodes[group.legs.back()].at + Vector2.DOWN * BRACKET_PAD
 	var mid := top.lerp(bottom, 0.5)
 	var arc := PackedVector2Array()
 	var shoulder := side * 72

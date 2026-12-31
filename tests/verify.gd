@@ -316,10 +316,11 @@ func _figure_notes() -> void:
 		_expect((game.figure != null) == notes and (not notes or game.typeout == option.is_empty()),
 			"a successful check respects the caption and typing options %s" % option)
 		game._process(game._solve_pause())
-		_expect(game.diagram_offset == start and game._playback_elapsed() == 0.0,
-			"the diagram and palette hold position until the vapor burst has had half a second")
+		var origin := Vector2.ZERO if game.chamber.still else start
+		_expect(game.diagram_offset == origin and game._playback_elapsed() == 0.0,
+			"the diagram holds during the vapor burst or settles immediately with reduced motion")
 		game._process(game.replay.playback_at(Replay.LEAD * 0.5))
-		_expect(game.diagram_offset.is_equal_approx(start * 0.5), "the diagram rises during the fade")
+		_expect(game.diagram_offset.is_equal_approx(origin * 0.5), "the diagram rises during the fade")
 		game._process(game._play_time())
 		_expect(game.diagram_offset.is_zero_approx() and game.replay == null and (game.figure != null) == notes,
 			"the caption and diagram settle together")
@@ -2580,17 +2581,26 @@ func _palette() -> void:
 			var rect := palette.tab(icon)
 			var bounds := palette.panel(group)
 			_expect(rect.position.x >= Paper.PALETTE.position.x and rect.end.x < Paper.ERASE.position.x
-				and rect.end.y == Paper.SIZE.y - 12 and bounds.end.y == rect.position.y
-				and bounds.position.y >= Paper.FIELD.end.y + palette.lift + 23,
+				and rect.end.y == Paper.SIZE.y - 24 and bounds.end.y == rect.position.y
+				and bounds.position.y >= Paper.PALETTE.position.y
+				and bounds.size.y <= 72 and bounds.end.x <= Paper.ERASE.position.x,
 				board.id + " keeps the tabs docked and open options clear of the drawing area")
+			var right := bounds.position.x
+			for key in group.options:
+				for value in group.options[key]:
+					var cell := palette.cell(group, key, value)
+					_expect(cell.position.x >= right and cell.end.x <= bounds.end.x
+						and cell.size.x >= 56 and cell.size.y >= 56 and cell.position.y == bounds.position.y,
+						board.id + " has separate tap targets on a single row")
+					right = cell.end.x
 			var queue := [palette.pick(rect.get_center(), "")]
 			while not queue.is_empty():
 				var kind: String = queue.pop_back()
 				if kind in reachable:
 					continue
 				reachable.append(kind)
-				for key in group.columns:
-					for value in group.columns[key]:
+				for key in group.options:
+					for value in group.options[key]:
 						queue.append(palette.pick(palette.cell(group, key, value).get_center(), kind))
 		_expect(reachable.size() == board.tools.size() and board.tools.all(func(t): return t in reachable),
 			board.id + " can select exactly the level's brushes")
@@ -2600,6 +2610,10 @@ func _palette() -> void:
 	root.add_child(game)
 	game._open(game.boards.find_custom(func(b): return b.id == "f-maze"))
 	var offset: Vector2 = game.diagram_offset
+	var ys: Array = game.draft.nodes.values().map(func(node): return node.at.y)
+	var top_gap: float = ys.min() + offset.y - 64
+	var bottom_gap: float = game._palette.position.y + game._palette.panel_top - (ys.max() + offset.y)
+	_expect(absf(top_gap - bottom_gap) <= 1, "6.9 has equal space above and below its outer rows")
 	game._process(0.2)
 	_expect(game._palette._time == game._pulse_time and game._palette._frame == game._ink_frame,
 		"palette motion follows the junction animation clock")
@@ -2632,7 +2646,7 @@ func _palette() -> void:
 	for height in [830, 1120, 900]:
 		view.size.y = height
 		var bottom: Vector2 = game._palette.to_global(Paper.ERASE.get_center())
-		_expect(bottom.y == height - 42 and game.to_global(game._button_vapor_origin()).y == bottom.y,
+		_expect(bottom.y == height - 54 and game.to_global(game._button_vapor_origin()).y == bottom.y,
 			"Check, its vapor and the eraser remain on the bottom row after resize")
 		game._press(game.to_local(bottom), game.MOUSE)
 		_expect(game.session.erasing, "the eraser hit area follows the dock")
@@ -2812,7 +2826,7 @@ func _choose_brush(game, kind: String, touch: bool) -> void:
 	var icon := Palette.Group.family(kind)
 	var group: Palette.Group = palette.groups[icon]
 	_click(palette.tab(icon).get_center(), touch)
-	for key in group.columns:
+	for key in group.options:
 		var value = group.properties[kind][key]
 		if group.properties[game.brush][key] != value:
 			_click(palette.cell(group, key, value).get_center(), touch)

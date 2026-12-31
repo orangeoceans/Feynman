@@ -133,12 +133,12 @@ static func stripe(canvas: CanvasItem, piece: PackedVector2Array, start: Vector2
 
 
 static func stamp(canvas: CanvasItem, center: Vector2, radius: float, tint: Color,
-		kind := Stamp.BLOT, angle := 0.0, stretch_y := 1.0, sketch := true) -> void:
+		kind := Stamp.BLOT, angle := 0.0, stretch_y := 1.0, sketch := true, frame := -1) -> void:
 	var size := Vector2(radius, radius * stretch_y)
 	var corners := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
 	var uvs := PackedVector2Array()
 	var points := PackedVector2Array()
-	var tile := _tile(canvas, kind, sketch)
+	var tile := _tile(canvas, kind, sketch, frame)
 	for corner: Vector2 in corners:
 		points.append(center + ((corner * 2.0 - Vector2.ONE) * size).rotated(angle))
 		uvs.append(tile.position + corner * tile.size)
@@ -146,11 +146,12 @@ static func stamp(canvas: CanvasItem, center: Vector2, radius: float, tint: Colo
 	canvas.draw_polygon(points, PackedColorArray([tint]), uvs, pen if sketch else _badges)
 
 
-static func _tile(canvas: CanvasItem, kind: Stamp, sketch: bool) -> Rect2:
+static func _tile(canvas: CanvasItem, kind: Stamp, sketch: bool, frame := -1) -> Rect2:
 	if not sketch:
 		# badges.svg has one cell each for ARROW, RING, SQUARE and TRIANGLE.
 		return Rect2((kind - Stamp.ARROW) / 4.0, 0, 0.25, 1)
-	var origin := Vector2(_frame_x(canvas), STAMP_Y) + Vector2(kind % 4, kind >> 2) * STAMP_SIZE
+	var x := _frame_x(canvas) if frame < 0 else frame * FRAME_WIDTH
+	var origin := Vector2(x, STAMP_Y) + Vector2(kind % 4, kind >> 2) * STAMP_SIZE
 	return Rect2((origin + Vector2.ONE * 0.5) / ATLAS_SIZE, Vector2.ONE * (STAMP_SIZE - 1.0) / ATLAS_SIZE)
 
 

@@ -79,10 +79,13 @@ var _next_level := -1
 var _interlude := Interlude.DISSOLVE
 var _interlude_elapsed := 0.0
 var _poem_ready := false
-# The diagram leaves room for the board's largest panel. The controls stay docked.
+# Center between the visible header and the tallest option strip, independent of the active tab.
+var _board_center_y := 0.0
 var diagram_offset: Vector2:
 	get:
-		return Vector2.DOWN * _palette.lift * _edit_weight() if show_notes and not chamber.still else Vector2.ZERO
+		var bottom := _palette.panel_top + _palette.position.y
+		var shift := roundf((Paper.LEVEL_BASELINE + bottom) * 0.5 - _board_center_y)
+		return Vector2.DOWN * shift * _edit_weight()
 var check_offset: Vector2:
 	get:
 		return (_palette.position + Paper.EDIT_CHECK_OFFSET) * _edit_weight()
@@ -278,6 +281,7 @@ func _start(board: Dictionary, solution: Diagram = null, index := -1) -> void:
 func _show_session(next: Session) -> void:
 	chamber.clear_diagram()
 	session = next
+	_board_center_y = Paper.diagram_center_y(draft.board)
 	_palette.configure(draft.board)
 	_last_emitter = ""
 	_cancel()
@@ -1077,7 +1081,5 @@ func _close_editor() -> void:
 	editor.hide()
 	Input.emulate_mouse_from_touch = false
 	playtesting = false
-	session = campaign
-	_palette.configure(draft.board)
+	_show_session(campaign)
 	campaign = null
-	_cancel()

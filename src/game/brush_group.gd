@@ -10,8 +10,9 @@ const VALUES := [[1, 2, 3], [P.DOWN, P.UP], P.HUES, [P.W, P.Z], P.COLOR_CURLS]
 var symbol: int
 var selected: String
 var properties := {}
-var columns := {}
-var rows := 0
+var options := {}
+var option_start := {}
+var option_count := 0
 var charges := false
 
 
@@ -47,8 +48,9 @@ func _init(icon: int, tools: Array, show_charge: bool) -> void:
 		if values.is_empty() or (key == GENERATION and values == [1]) \
 				or (key == MEMBER and values == [P.DOWN] and not charges):
 			continue
-		columns[key] = values
-		rows = maxi(rows, values.size())
+		options[key] = values
+		option_start[key] = option_count
+		option_count += values.size()
 
 
 # Respect the tapped property first. For sparse palettes keep as many of
@@ -60,7 +62,7 @@ func choose(key: int, value) -> String:
 		if properties[kind][key] != value:
 			continue
 		var matches := 0
-		for other: int in columns:
+		for other: int in options:
 			if properties[kind][other] == properties[selected][other]:
 				matches += 1
 		if matches > score:

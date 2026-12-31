@@ -125,7 +125,7 @@ func _source_motion(fixed: Chamber, moving: Chamber) -> void:
 		moving.mist_evolution_speed = 1.0
 
 
-func _expect_ink(game: Node2D, points: Dictionary, expected: Array, action: String) -> void:
+func _expect_ink(game: Node2D, points: Dictionary, expected: Array, action: String, radius := 7) -> void:
 	# Only new deposits write green. Red may still contain an earlier impression.
 	await RenderingServer.frame_post_draw
 	var chamber: Chamber = game.chamber
@@ -134,7 +134,7 @@ func _expect_ink(game: Node2D, points: Dictionary, expected: Array, action: Stri
 	var found := []
 	for key in points:
 		var pixel := Vector2i(game.to_global(points[key]) * scale)
-		var sample := field.get_region(Rect2i(pixel - Vector2i(7, 7), Vector2i(15, 15))).get_data()
+		var sample := field.get_region(Rect2i(pixel, Vector2i.ONE).grow(radius)).get_data()
 		for offset in range(1, sample.size(), 4):
 			if sample[offset] > 0:
 				found.append(key)
@@ -686,7 +686,7 @@ func _hadron_symbols() -> void:
 
 func _palette_symbols() -> void:
 	var view := SubViewport.new()
-	view.size = Vector2i(640, 410)
+	view.size = Vector2i(640, 290)
 	view.transparent_bg = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
@@ -694,12 +694,12 @@ func _palette_symbols() -> void:
 	palette.scale = Vector2.ONE * 2.0
 	view.add_child(palette)
 	palette.position = -Paper.PALETTE.position * 2
-	palette.configure(B.make([B.SOLID, B.WAVE, P.W, P.Z, P.DASH], B.SOLID))
+	palette.configure(B.make([B.CIRCLE, B.TRIANGLE, P.NU_E, B.WAVE], B.CIRCLE))
 	var center := Vector2i((palette.tab(Slots.PHOTON).get_center() - Paper.PALETTE.position) * 2)
 	var leptons: Palette.Group = palette.groups[Slots.LEPTON]
 	var ring := Vector2i((palette.cell(leptons, Palette.Group.MEMBER, P.UP).get_center()
 		- Paper.PALETTE.position) * 2)
-	for brush in [B.SOLID, P.DASH, B.WAVE]:
+	for brush in [B.CIRCLE, P.NU_E, B.WAVE]:
 		palette.present(brush, false)
 		await process_frame
 		await RenderingServer.frame_post_draw
@@ -711,20 +711,28 @@ func _palette_symbols() -> void:
 		var rim := Rect2i(center + Vector2i(-20, 46), Vector2i(40, 14))
 		_expect(_has_light_pixels(pixels, rim) == (brush == B.WAVE), "the outline follows the selected family")
 		var hole := pixels.get_pixelv(ring)
-		_expect(hole.r > 0.9 if brush == P.DASH else hole.a < 0.1,
+		_expect(hole.r > 0.9 if brush == P.NU_E else hole.a < 0.1,
 			"only the selected neutrino has a white backing inside the ring")
 	var frames := []
-	palette.present(P.DASH, false)
+	palette.present(P.NU_E, false)
 	for pass_index in 2:
 		palette.animate(0.4, 0.7, pass_index)
 		await process_frame
 		await RenderingServer.frame_post_draw
 		frames.append(view.get_texture().get_image())
-	for area in [Rect2i(center - Vector2i(30, 30), Vector2i(60, 60)),
-			Rect2i(ring + Vector2i(-44, -34), Vector2i(88, 10)),
-			Rect2i(center - Vector2i(182, -45), Vector2i(44, 18))]:
-		_expect(frames[0].get_region(area).get_data() != frames[1].get_region(area).get_data(),
-			"the tab icon, selected option and panel outline each alternate between pen strokes")
+	var first := palette.cell(leptons, Palette.Group.MEMBER, P.DOWN)
+	var divider := Vector2i((first.position - Paper.PALETTE.position) * 2) - Vector2i(Palette.GAP, 0)
+	var samples := {
+		"tab icon": Rect2i(center - Vector2i(30, 30), Vector2i(60, 60)),
+		"selection box": Rect2i(ring + Vector2i(-44, -38), Vector2i(88, 12)),
+		"panel outline": Rect2i(center - Vector2i(182, -45), Vector2i(44, 18)),
+		"dotted divider": Rect2i(divider + Vector2i(-10, 14), Vector2i(20, 92)),
+	}
+	for key in samples:
+		var area: Rect2i = samples[key]
+		_expect(_has_light_pixels(frames[0], area) and _has_light_pixels(frames[1], area)
+			and frames[0].get_region(area).get_data() != frames[1].get_region(area).get_data(),
+			"the " + key + " alternates between pen strokes")
 	view.queue_free()
 
 
@@ -873,8 +881,9 @@ func _book_dissolve() -> void:
 	game._open_puzzle_book()
 	_expect(game._book_ink == 1.0 and game.puzzle_book.modulate.a == 0.0,
 		"the diagram begins to fade before the book comes into view")
+	# Keep the unshifted probe clear of the 45 px vapor halo around the centered stroke.
 	await _expect_ink(game, {"shifted stroke": p + game.diagram_offset, "unshifted": p},
-		["shifted stroke"], "opening the book vaporizes the draft in its displayed position")
+		["shifted stroke"], "opening the book vaporizes the draft in its displayed position", 2)
 	_expect(not game.chamber._button_wisps[game.chamber.front].visible, "the hidden button stops emitting in the book")
 	await create_timer(game.PAGE_FADE + 0.08).timeout
 	await RenderingServer.frame_post_draw

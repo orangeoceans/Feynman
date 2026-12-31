@@ -21,8 +21,10 @@ const REDO := Rect2(353, 16, 60, 64)
 const DEBUG_SKIP := Rect2(432, 16, 84, 64)
 const EDITOR := Rect2(900, 16, 60, 64)
 const BOOK := Rect2(969, 16, 64, 64)
-const PALETTE_ROW := Rect2(87, SIZE.y - 72, 946, 60)
-const PALETTE := Rect2(87, PALETTE_ROW.position.y - 138, 849, 198)
+const LEVEL_BASELINE := RESET.position.y + RESET.size.y * 0.5 + 16
+const PALETTE_MARGIN := 24
+const PALETTE_ROW := Rect2(87, SIZE.y - PALETTE_MARGIN - 60, 946, 60)
+const PALETTE := Rect2(87, PALETTE_ROW.position.y - 72, 849, PALETTE_ROW.size.y + 72)
 const ERASE := Rect2(867, PALETTE_ROW.position.y + 1, 66, 58)
 const CHECK := Rect2(954, 603, 79, 64)
 const CHECK_BADGE_SIZE := 48.0
@@ -42,8 +44,26 @@ const ACCENT := Color("#d3eaff")
 const INVALID_INK := Color("#ff695f")
 
 
+# Only use the starting ink so drawing a new line never displaces its endpoints.
+static func diagram_center_y(board: Dictionary) -> float:
+	if board.nodes.is_empty():
+		return FIELD.get_center().y
+	var bounds := Rect2(board.nodes.values().front().at, Vector2.ZERO)
+	for node in board.nodes.values():
+		bounds = bounds.expand(node.at)
+	bounds = bounds.grow(20.0) # Typical outer radius of an open point.
+	for edge: Array in board.fixed:
+		if not is_zero_approx(Path.bend(edge)):
+			for point in Path.for_edge(board.nodes, edge):
+				bounds = bounds.expand(point)
+	for group in board.get("hadrons", []):
+		bounds = bounds.expand(board.nodes[group.legs.front()].at + Vector2.UP * HadronInk.BRACKET_PAD)
+		bounds = bounds.expand(board.nodes[group.legs.back()].at + Vector2.DOWN * HadronInk.BRACKET_PAD)
+	return bounds.get_center().y
+
+
 static func level_number(text: Lettering, chapter: int, number: int) -> void:
-	text.line("level", Type.roman, Vector2(87, RESET.get_center().y + 16), "%d.%d" % [chapter + 1, number],
+	text.line("level", Type.roman, Vector2(87, LEVEL_BASELINE), "%d.%d" % [chapter + 1, number],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 42, INK)
 
 

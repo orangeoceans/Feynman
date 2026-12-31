@@ -8,11 +8,12 @@ const Slots := Group.Slots
 const P := Paper.P
 const Sketch := Paper.Sketch
 const TAB := Vector2(80, Paper.PALETTE_ROW.size.y)
-const ROW := 42.0
-const PAD := 6.0
+const OPTION_WIDTH := 60.0
+const GAP := 12.0
+const PAD := 8.0
 
 var groups := {}
-var lift := 72.0
+var panel_top := Paper.PALETTE_ROW.position.y
 var panel_end := 0.0
 var _active := ""
 var _time := -1.0
@@ -42,7 +43,7 @@ func animate(time: float, pulse: float, frame: int) -> void:
 func configure(board: Dictionary) -> void:
 	groups.clear()
 	panel_end = Paper.PALETTE.position.x
-	lift = 72.0
+	panel_top = Paper.PALETTE_ROW.position.y
 	var hadrons: int = Chapters.catalog.campaign.find_custom(func(c): return c.id == "hadrons")
 	var charges: bool = board.has("hadrons") or (hadrons >= 0 and board.get("chapter", -1) >= hadrons)
 	for icon: int in Group.ORDER:
@@ -51,10 +52,9 @@ func configure(board: Dictionary) -> void:
 			continue
 		var group := Group.new(icon, tools, charges)
 		groups[icon] = group
-		# Leave room for the tallest panel even while another tab is selected.
 		var bounds := panel(group)
 		panel_end = maxf(panel_end, bounds.end.x)
-		lift = minf(lift, bounds.position.y - Paper.FIELD.end.y - 23.0)
+		panel_top = minf(panel_top, bounds.position.y)
 	_active = ""
 	queue_redraw()
 
@@ -66,19 +66,20 @@ func tab(icon: int) -> Rect2:
 
 func panel(group: Group) -> Rect2:
 	var origin := tab(group.symbol).position
-	var height := group.rows * ROW + PAD * 2
-	if group.charges:
-		height = maxf(height, group.columns[Group.MEMBER].size() * 60.0 + PAD * 2)
-	return Rect2(origin - Vector2.DOWN * height, Vector2(group.columns.size() * TAB.x, height))
+	if group.option_count == 0:
+		return Rect2(origin, Vector2.ZERO)
+	var height := Paper.PALETTE.size.y - TAB.y if group.charges else TAB.y
+	var width := group.option_count * OPTION_WIDTH + (group.options.size() - 1) * GAP + PAD * 2
+	return Rect2(origin - Vector2.DOWN * height, Vector2(maxf(width, TAB.x), height))
 
 
 func cell(group: Group, key: int, value) -> Rect2:
 	var bounds := panel(group)
-	var col := group.columns.keys().find(key)
-	var values: Array = group.columns[key]
-	var height := (bounds.size.y - PAD * 2) / values.size()
-	return Rect2(bounds.position + Vector2(col * TAB.x, PAD + values.find(value) * height),
-		Vector2(TAB.x, height))
+	if group.option_count == 1:
+		return bounds
+	var index: int = group.option_start[key] + group.options[key].find(value)
+	var x := PAD + index * OPTION_WIDTH + group.options.keys().find(key) * GAP
+	return Rect2(bounds.position + Vector2.RIGHT * x, Vector2(OPTION_WIDTH, bounds.size.y))
 
 
 func pick(at: Vector2, active: String) -> String:
@@ -91,8 +92,8 @@ func pick(at: Vector2, active: String) -> String:
 		if tab(icon).has_point(at):
 			return group.selected
 		if active in group.properties and panel(group).has_point(at):
-			for key: int in group.columns:
-				for value in group.columns[key]:
+			for key: int in group.options:
+				for value in group.options[key]:
 					if cell(group, key, value).has_point(at):
 						group.selected = group.choose(key, value)
 						return group.selected
@@ -131,14 +132,13 @@ func paint(canvas: Node2D, active: String) -> void:
 
 func _options(canvas: Node2D, group: Group) -> void:
 	var bounds := panel(group)
-	for key: int in group.columns:
-		var x := bounds.position.x + group.columns.keys().find(key) * TAB.x
-		if x > bounds.position.x:
-			for y in range(14, int(bounds.size.y) - 8, 12):
-				_dot(canvas, Vector2(x, bounds.position.y + y), 2.1, Paper.MUTED)
-		for value in group.columns[key]:
+	for key: int in group.options:
+		var values: Array = group.options[key]
+		if group.option_start[key] > 0:
+			var divider := cell(group, key, values[0]).position.x - GAP * 0.5
+			_divider(canvas, divider, bounds)
+		for value in values:
 			var at := cell(group, key, value).get_center()
-			at += Paper.SlotInk.drift(_time, at.x + at.y * 2.0) * 5.0
 			var selected: bool = group.properties[group.selected][key] == value
 			if key == Group.MEMBER and group.charges:
 				at.y -= 9
@@ -147,11 +147,26 @@ func _options(canvas: Node2D, group: Group) -> void:
 			_choice(canvas, at, key, value, selected)
 
 
+func _divider(canvas: Node2D, x: float, bounds: Rect2) -> void:
+	# Uneven spacing and two repeatable pen passes keep the dots from flickering.
+	const DOTS := [Vector2(-0.7, 0.2), Vector2(0.5, -0.9), Vector2(1.1, 0.6),
+		Vector2(-0.4, -0.3), Vector2(-1.1, 0.5), Vector2(0.4, -0.2)]
+	var count := roundi(bounds.size.y / 12.0)
+	for i in count:
+		var mark: Vector2 = DOTS[(i + _frame + int(x / GAP)) % DOTS.size()]
+		var y := bounds.get_center().y + (i - (count - 1) * 0.5) * 9.5
+		Sketch.stamp(canvas, Vector2(x, y) + mark, 2.35 + mark.y * 0.35,
+			Color(Color.WHITE, 0.78), Sketch.Stamp.BLOT, mark.x * 0.45, 1.22)
+
+
 func _choice(canvas: Node2D, at: Vector2, key: int, value, selected: bool) -> void:
 	var ink := Paper.PAPER if selected else Color.WHITE
 	if selected:
 		var width := 52.0 if key in [Group.GENERATION, Group.PAIR] else 38.0
-		Sketch.stamp(canvas, at, width * 0.56, Color.WHITE, Sketch.Stamp.SQUARE, 0, 34.0 / width)
+		# Rock the same pen imprint slightly so the highlight keeps its silhouette.
+		var angle := -0.015 if _frame == 0 else 0.015
+		Sketch.stamp(canvas, at, width * 0.56, Color.WHITE, Sketch.Stamp.SQUARE, angle, 34.0 / width, true, 0)
+	at += Paper.SlotInk.drift(_time, at.x + at.y * 2.0) * 5.0
 	match key:
 		Group.GENERATION:
 			for i in value:
@@ -181,7 +196,7 @@ static func _dot(canvas: Node2D, at: Vector2, r: float, ink: Color) -> void:
 
 func _outline(canvas: Node2D, rect: Rect2, bounds: Rect2) -> void:
 	# Two pen passes around the same hit regions. Bow the longer edges a little.
-	var tilt := 1.0 if _frame == 0 else -1.0
+	var tilt := 0.9 if _frame == 0 else 0.28
 	var a := rect.position + Vector2(4, 3)
 	var b := rect.end - Vector2(4, 3)
 	if bounds.size.x > 0:
