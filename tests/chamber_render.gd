@@ -571,6 +571,16 @@ func _sketch_symbols() -> void:
 	view.queue_free()
 
 
+func _soft_pixels(frame: Image, area: Rect2i) -> int:
+	var count := 0
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var alpha := frame.get_pixel(x, y).a
+			if alpha > 0.05 and alpha < 0.95:
+				count += 1
+	return count
+
+
 # Sample inside the diamond so the outer silhouette cannot satisfy the edge test.
 func _badge_and_stroke_edges() -> void:
 	const KINDS := [B.WAVE, P.Z, P.W, P.HIGGS, B.CIRCLE, P.NU_E, "up:r", P.CURL, "rg"]
@@ -595,6 +605,9 @@ func _badge_and_stroke_edges() -> void:
 				var marks := Paper.Notation.direction_marks(path, KINDS[i], tint, {"directed": true}, 5)
 				Paper.Notation.draw_marks(ink, marks)
 		Paper.Notation.stroke(ink, Vector2(12, 72), Vector2(372, 72), "rg", Color.WHITE, {})
+		var tip := Vector2(393, 72)
+		for barb in [Vector2(16, 8), Vector2(13, -7)]:
+			Paper.Sketch.ribbon(ink, PackedVector2Array([tip, tip + barb]), Color.WHITE, 3, Paper.Sketch.Brush.PEN)
 		for y in [168, 216]:
 			var path := PackedVector2Array([Vector2(12, y), Vector2(372, y)])
 			Paper.Notation.draw_higgs(ink, path, Color.WHITE, 5, [], y == 216)
@@ -617,13 +630,9 @@ func _badge_and_stroke_edges() -> void:
 					partial += 1
 		_expect(frame.get_pixelv(center).a < 0.01 and partial >= 12 and absf(peak - 0.5) < 0.02,
 			"%s has a transparent, antialiased cutout without doubled ink" % KINDS[i])
-	var soft_edges := 0
-	for y in range(58, 86):
-		for x in range(56, 126):
-			var alpha := frame.get_pixel(x, y).a
-			if alpha > 0.05 and alpha < 0.95:
-				soft_edges += 1
-	_expect(soft_edges > 60, "clean gluon stripes have antialiased edges")
+	_expect(_soft_pixels(frame, Rect2i(56, 58, 70, 28)) > 60, "clean gluon stripes have antialiased edges")
+	_expect(_soft_pixels(frame, Rect2i(390, 60, 22, 24)) > 30 and frame.get_pixel(401, 76).a > 0.9,
+		"short label arrowheads have smooth edges and a solid pen core")
 	# Measure ink across the dash at x=96 and the gap before the next one.
 	var thickness := 0.0
 	for y in range(115, 125):

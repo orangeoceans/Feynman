@@ -87,8 +87,6 @@ func submit(notes: bool) -> bool:
 		unfinished.assign(draft.analysis.incomplete)
 		if not draft.analysis.connected:
 			pieces = draft.analysis.components.duplicate()
-			feedback = "Join the separate pieces into one connected diagram." if draft.board.has("hadrons") \
-				else "%d separate pieces. Make one connected diagram." % pieces.size()
 		elif not draft.analysis.mismatches.is_empty():
 			feedback = _mismatch_note()
 		elif not unfinished.is_empty():

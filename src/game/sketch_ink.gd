@@ -66,6 +66,11 @@ static func ribbon(canvas: CanvasItem, path: PackedVector2Array, tint: Color,
 		for i in range(1, end):
 			distances[i] += pad
 		distances[-1] += 2 * pad
+	else:
+		# Crop short strokes to the pen's aspect ratio. Squeezing the full
+		# strip onto an arrowhead blurs its edges at some angles.
+		var texels_per_unit := (ROW - 1.0) / (2.0 * extent)
+		region.size.x = minf(region.size.x, distances[-1] * texels_per_unit / ATLAS_SIZE.x)
 	for i in points.size():
 		var before := points[maxi(i - 1, 0)].direction_to(points[i])
 		var after := points[i].direction_to(points[mini(i + 1, end)])
@@ -82,7 +87,7 @@ static func ribbon(canvas: CanvasItem, path: PackedVector2Array, tint: Color,
 		if i < end:
 			var k := i * 2
 			triangles.append_array([k, k + 1, k + 2, k + 2, k + 1, k + 3])
-	var texture: Texture2D = _photons if wave else (_strips if distances[-1] >= 30 else ATLAS)
+	var texture := _photons if wave else _strips
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), triangles, vertices,
 		PackedColorArray([tint]), uvs, PackedInt32Array(), PackedFloat32Array(), texture.get_rid())
 

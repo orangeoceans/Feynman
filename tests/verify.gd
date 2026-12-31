@@ -459,6 +459,11 @@ func _failed_replay() -> void:
 		"two independent incoming particles each reveal their first illegal junction")
 	_draw_moves(game, [["upper", "lower", B.WAVE]], false)
 	_expect(faults.stops.is_empty() and faults.dim_edges.is_empty(), "repairing both junctions clears both warnings")
+	game._open(game.chapter_starts[7] + 1)
+	game._submit()
+	game._process(game._play_time())
+	_expect(game.session.rejected and game.session.pieces.size() > 1 and game.session.feedback.is_empty(),
+		"8.2 keeps disconnected diagram feedback wordless after replay")
 	game.free()
 
 
@@ -2363,9 +2368,9 @@ func _interaction_review() -> void:
 		"a drop on an existing line cannot create a false junction")
 	_draw_moves(game, [["blp", "brp", B.WAVE]], true)
 	_click(Paper.CHECK.get_center(), true)
-	_expect(game.figure == null and game.session.feedback.begins_with("2 separate pieces") and game.draft.analysis.mismatches.is_empty()
+	_expect(game.figure == null and game.session.feedback.is_empty() and game.draft.analysis.mismatches.is_empty()
 		and game.session.pieces.size() == 2 and game.draft.strokes.size() == 2,
-		"straight photon rows are accepted as strokes and explained as two separate pieces")
+		"straight photon rows keep their two visual groups without a text hint")
 	game._start(blank)
 	_draw_moves(game, [["tlp", "brp", B.WAVE]], false)
 	_click(_point(game, "blp"), false)
@@ -2543,6 +2548,8 @@ func _progression_contrasts() -> void:
 func _poem_progress() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
+	var flock = game.poem.penguins
+	flock._rng.seed = 46
 	_expect(not game.poem.visible and game.position.is_equal_approx((root.get_visible_rect().size - Paper.SIZE) * 0.5),
 		"the opening board is centered and the poem is hidden")
 	_expect(is_equal_approx(game.poem.next_delay, 0.5) and is_equal_approx(game.poem.fade_out_seconds, 0.32)
@@ -2574,12 +2581,22 @@ func _poem_progress() -> void:
 	game._process(game.PAGE_DISSOLVE - 0.8 + 0.001)
 	_expect(not flight.visible and game.poem.visible and game.poem.revealed == 1
 		and game.poem.poetry.get_child(0).text == game.poem.stanzas[0].text, "the first stanza appears after the dissolve")
+	var birds: Array[Node] = flock.get_children()
+	_expect(birds.size() >= 3 and birds.all(func(bird: Sprite2D):
+		var box := bird.transform * bird.get_rect()
+		return not box.intersects(game.poem.TEXT_AREA) and not box.intersects(Paper.CHECK)),
+		"penguins leave the reading area and next button clear")
+	var first_at: Vector2 = birds[0].position
+	var pose: int = birds[0].frame
+	flock._process(birds[0].step)
+	_expect(birds[0].frame != pose and birds[0].position == first_at, "the penguin changes pose in place")
 	game._submit()
 	game._process(game.poem.next_delay - 0.01)
 	_expect(game.poem.revealed == 1, "the next stanza waits half a second even if the player presses Enter early")
 	game._process(0.01)
 	_expect(game.poem.revealed == 2 and game.poem.poetry.get_child(1).text == game.poem.stanzas[1].text
 		and game.poem.poetry.get_child(1).modulate.a == 0.0, "the second stanza begins to appear beneath the first")
+	_expect(flock.get_children() == birds, "the delayed stanza keeps the same flock")
 	game._process(6.0)
 	_expect(game.level == 0 and game.poem.visible, "the poem waits for the reader")
 	_continue_interlude(game, true)
@@ -2589,6 +2606,7 @@ func _poem_progress() -> void:
 	game._submit()
 	game._process(game.PAGE_DISSOLVE)
 	_expect(game.poem.revealed == 2, "returning to the poem shows all previously revealed stanzas")
+	_expect(flock.get_child(0).position != first_at, "the next interlude gets a new arrangement")
 	game._process(game.poem.next_delay)
 	_expect(game.poem.revealed == 3 and game.poem.poetry.get_child(0).text == game.poem.stanzas[0].text,
 		"the third stanza extends the whole poem without replacing earlier text")
@@ -2597,6 +2615,8 @@ func _poem_progress() -> void:
 	game._process(game.PAGE_DISSOLVE)
 	game._process(game.poem.next_delay)
 	_expect(game.poem.revealed == 3, "replaying a cleared level keeps the full poem without revealing another stanza")
+	game.poem.present(false)
+	_expect(not flock.is_processing() and flock.modulate.a == 1.0, "reduced motion keeps the penguins still and visible")
 	game.free()
 
 

@@ -255,7 +255,7 @@ func _step_interlude(dt: float) -> void:
 				_interlude_elapsed = 0.0
 				self_modulate.a = 1.0
 				poem.modulate.a = 1.0
-				poem.present()
+				poem.present(not chamber.still)
 				_poem_ready = _poem_levels.has(level) or not poem.has_next
 			else:
 				self_modulate.a = 1.0 - smoothstep(0.0, PAGE_FADE, _interlude_elapsed)
