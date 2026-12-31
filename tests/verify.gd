@@ -1661,7 +1661,7 @@ func _playthrough() -> void:
 
 func _later_rules() -> void:
 	var boards := Chapters.all()
-	_expect(boards.size() == 102, "the campaign has 102 boards")
+	_expect(boards.size() == 103, "the campaign has 103 boards")
 	var by_id := {}
 	for board in boards:
 		by_id[board.id] = board
@@ -1888,6 +1888,11 @@ func _flavor_sketches() -> void:
 			_draw_moves(game, moves, touch)
 			_expect(game.draft.strokes.size() == moves.size() and game.draft.analysis.valid,
 				"%s clears through %s input" % [board.id, "touch" if touch else "mouse"])
+			if board.id == "f-penguin":
+				_check_penguin(game.draft, "emit")
+				game._start(board)
+				_draw_moves(game, [["left", "right", "top:r"], ["emit", "left", P.W], ["right", "emit"]], touch)
+				_check_penguin(game.draft, "right")
 	game.free()
 
 	var old: Dictionary = OldFlavor.all()["f-pilot"]
@@ -1900,6 +1905,21 @@ func _flavor_sketches() -> void:
 		and packed.levels["f-maze"].tools.has(P.NU_T), "the maze and both tau brushes round-trip")
 	_expect(Notation.strand_count(P.TAU, {}) == 3 and Notation.strand_count(P.NU_T, {}) == 3,
 		"tau and tau neutrino both use three strands")
+
+
+func _check_penguin(draft: Diagram, top_end: String) -> void:
+	_expect(draft.analysis.valid, "the photon can attach to either charged particle in the penguin loop")
+	var mark: Dictionary = FigureNote.new(draft.board.id).callouts.filter(
+		func(m): return m.get("kind") == "top:r").front()
+	var target := FigureNote.Callout.target(draft, mark)
+	_expect(target.is_equal_approx(draft.nodes.left.at.lerp(draft.nodes[top_end].at, mark.fraction)),
+		"the top label follows the player's choice of emission site")
+	var tracks := Replay.new(draft).tracks
+	var photon: Replay.Track = tracks.filter(func(t): return t.kind == B.WAVE).front()
+	_expect(photon.from == "emit" and photon.to == "photon" and tracks.all(func(t: Replay.Track):
+		return (t.mode == Replay.TRAVEL and (t.to != "emit" or t.end == photon.begin)
+			and (t.from != "emit" or t.begin == photon.begin))),
+		"the photon departs when the radiating quark or W reaches its vertex")
 
 
 func _mixed_interactions() -> void:

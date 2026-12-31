@@ -17,6 +17,7 @@
   "qcd_weak": "\\mathcal{L}_{\\rm int}\\supset -\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr)-g_s G^a_\\mu\\bar q\\gamma^\\mu T^a q",
   "qcd_ew": "\\mathcal{L}_{\\rm int}\\supset -e\\, A_\\mu J_{\\rm em}^{\\mu}-\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr)-\\frac{g}{\\cos\\theta_W}Z_\\mu J_Z^\\mu-g_s G^a_\\mu\\bar q\\gamma^\\mu T^a q",
   "flavor": "\\mathcal{L}_{\\rm CC}=-\\frac{g}{\\sqrt{2}}\\bigl(W^+_\\mu J_+^\\mu+\\mathrm{h.c.}\\bigr),\\quad J_+^\\mu=\\bar u_i\\gamma^\\mu P_L V_{ij}d_j+\\bar\\nu_\\ell\\gamma^\\mu P_L\\ell",
+  "penguin": "\\mathcal{L}_{b\\to s\\gamma}^{\\rm eff}\\supset \\frac{4G_F}{\\sqrt{2}}\\,V_{ts}^{*}V_{tb}\\,C_7(\\mu)\\,\\frac{e\\,m_b}{16\\pi^2}\\,\\bar s\\,\\sigma^{\\mu\\nu}P_R b\\,F_{\\mu\\nu}+\\mathrm{h.c.}",
   "higgs_yukawa": "\\mathcal{L}_{Y}\\supset -\\sum\\nolimits_f (m_f/v)\\,h\\bar f f",
   "higgs_z": "\\mathcal{L}\\supset \\frac{m_Z^2}{v}\\,h Z_\\mu Z^\\mu",
   "higgs_w": "\\mathcal{L}\\supset \\frac{2m_W^2}{v}\\,h W^+_\\mu W^{-\\mu}",

@@ -316,7 +316,9 @@ func _stage_electromagnetism(draft: Diagram, ids: Array, incident: Dictionary) -
 			continue
 		var along := _reaches(track.from, track.to, forward)
 		var against := _reaches(track.to, track.from, forward)
-		if not (along or against) \
+		# A radiating W continues through the photon vertex, even if the
+		# two remaining legs there happen to point in opposite directions.
+		if not (along or against) and matter[track.from].size() == 2 and matter[track.to].size() == 2 \
 				and _through_rail(incident[track.from], track.from, track) \
 				and _through_rail(incident[track.to], track.to, track):
 			track.mode = EXCHANGE

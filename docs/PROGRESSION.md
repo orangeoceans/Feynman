@@ -2,19 +2,21 @@
 
 ## Strong Force and Gluons
 
-Strong Force opens at Level 41 with three color-preserving photon diagrams and closes with Color Tree and Photon Ring. Gluons opens at Level 51 with a three-gluon junction, then introduces a four-gluon junction, two curved propagators, quark-mediated fusion, a diamond diagram, and Gluon Weave. Switchyard and Coupled Rings close the chapter by combining three- and four-gluon vertices. Previously edited boards from either chapter import as custom drafts.
+Strong Force opens at Level 46 with three color-preserving photon diagrams and closes with Color Tree and Photon Ring. Gluons opens at Level 56 with a three-gluon junction, then introduces a four-gluon junction, two curved propagators, quark-mediated fusion, a diamond diagram, and Gluon Weave. Switchyard and Coupled Rings close the chapter by combining three- and four-gluon vertices. Previously edited boards from either chapter import as custom drafts.
 
 ## Flavor
 
-Levels 59–66 follow the eight flavor sketches. The first two use photons to set up the generation marks. The next three introduce the tau-neutrino strands and W handoffs across generations. Two electroweak loops and a sparse ladder lead to the 4×4 Flavor Maze at level 67. The maze follows the same rules and accepts alternate legal routes.
+Levels 64–71 follow the eight flavor sketches. The first two use photons to set up the generation marks. The next three introduce the tau-neutrino strands and W handoffs across generations. Two electroweak loops and a sparse ladder lead to the 4×4 Flavor Maze at level 72. The maze follows the same rules and accepts alternate legal routes.
+
+Puzzle 6.10 (level 73) closes the chapter with the penguin diagram for $b \to s\gamma$. A bottom quark enters and a strange quark leaves. The player supplies the loop connecting them to the photon. In this puzzle the virtual quark is the top. Either it or the W can radiate, and both solutions preserve quark flavor at the photon vertex.
 
 ## Mixed Interactions
 
-Levels 68–77 combine the established rules. A W changes quark type while preserving its color. A gluon can change color while preserving exact flavor. The puzzles introduce these constraints on a pair of rails, then use them in radiation diagrams, circular loops, gluon junctions, a free-junction puzzle, and a 4×5 grid. The boards validate the diagram under the same local rules as the rest of the game.
+Levels 74–83 combine the established rules. A W changes quark type while preserving its color. A gluon can change color while preserving exact flavor. The puzzles introduce these constraints on a pair of rails, then use them in radiation diagrams, circular loops, gluon junctions, a free-junction puzzle, and a 4×5 grid. The boards validate the diagram under the same local rules as the rest of the game.
 
 ## Mesons and baryons
 
-Levels 83–92 introduce valence groups. The bracket takes its colors from the actual lines. Each gold triangle carries a third of the proton charge. Opposite triangles cancel. Whole charges form a group of three, and a white ring denotes neutrality. The color symbol fills separately as a single-color diamond or a red, green and blue triangle. An open group pulses like an open point.
+Levels 84–93 introduce valence groups. The bracket takes its colors from the actual lines. Each gold triangle carries a third of the proton charge. Opposite triangles cancel. Whole charges form a group of three, and a white ring denotes neutrality. The color symbol fills separately as a single-color diamond or a red, green and blue triangle. An open group pulses like an open point.
 
 | Puzzle | What the player discovers |
 | --- | --- |
@@ -31,7 +33,7 @@ Levels 83–92 introduce valence groups. The bracket takes its colors from the a
 
 ## The Higgs boson
 
-Levels 93–102 introduce a neutral scalar. A capital H marks an open Higgs slot. White crossbars mark the Higgs line. The game models local Standard Model vertices with massless neutrinos. Internal lines may be virtual. The checker does not simulate momenta or compute rates.
+Levels 94–103 introduce a neutral scalar. A capital H marks an open Higgs slot. White crossbars mark the Higgs line. The game models local Standard Model vertices with massless neutrinos. Internal lines may be virtual. The checker does not simulate momenta or compute rates.
 
 | Puzzle | What the player discovers |
 | --- | --- |

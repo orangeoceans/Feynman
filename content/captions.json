@@ -503,6 +503,35 @@
     "lagrangian": "ew",
     "text": "In 1998 Super-Kamiokande found a deficit of atmospheric muon neutrinos that depended on how far they had traveled. The key quantity was the distance relative to their energy. The lengths of lines on this page are only a drawing convention."
   },
+  "f-penguin": {
+    "lagrangian": "penguin",
+    "text": "A photon cannot change a quark's flavor. How, then, does $b\\to s\\gamma$ occur? In this penguin diagram two weak vertices turn a bottom quark into a virtual top quark and then into a strange quark. Either the top or the $W$ can emit the photon. At low energies the loop acts like a single vertex.",
+    "callouts": [
+      {
+        "name": "bottom quark",
+        "anchor": "b",
+        "at": [207, 324],
+        "bend": 22,
+        "fraction": 0.29
+      },
+      {
+        "name": "top quark",
+        "anchor": "left",
+        "kind": "top:r",
+        "at": [560, 372],
+        "size": 25,
+        "bend": 12,
+        "fraction": 0.26
+      },
+      {
+        "name": "strange quark",
+        "anchor": "s",
+        "at": [913, 324],
+        "bend": -22,
+        "fraction": 0.29
+      }
+    ]
+  },
   "m-charged-current": {
     "lagrangian": "flavor",
     "text": "An up quark has charge $+2e/3$ and a down quark has charge $-e/3$. Their difference is exactly one unit of charge. A $W$ can carry that unit to the lepton line while leaving the quark's color unchanged.",
@@ -601,17 +630,6 @@
     "lagrangian": "qcd_ew",
     "text": "The strange quark belongs to the down sector. In 1963 Cabibbo introduced a mixing angle to relate weak transitions involving down and strange quarks. Its generalization to three generations is the matrix $V$ in the charged current.",
     "callouts": [
-      {
-        "name": "strange quark",
-        "anchor": "dl",
-        "at": [
-          103,
-          468
-        ],
-        "bend": -14,
-        "size": 26,
-        "fraction": 0.19
-      },
       {
         "name": "charm antiquark",
         "anchor": "br",

@@ -139,6 +139,7 @@ static func solutions() -> Dictionary:
 			["d1", "d2", P.TAU], ["d2", "d3", P.NU_M], ["d3", "d4", B.CIRCLE],
 			["b1", "a1", P.W], ["b4", "a4", P.W], ["c1", "d1", P.Z],
 			["c2", "d2", P.W], ["d3", "c3", P.W]],
+		"f-penguin": [["left", "emit", "top:r"], ["emit", "right"], ["right", "left", P.W]],
 		# Mixed Interactions
 		"m-charged-current": [["q", "qr", "down:r"], ["q", "l", P.W]],
 		"m-radiative-pair": [["c", "z", P.W], ["z", "l", P.W], ["c", "pt", B.WAVE],

@@ -247,6 +247,33 @@
       "w_charge": true,
       "species": ["circle", "triangle", "tau", "nu_e", "nu_m", "nu_t"],
       "forces": ["wave", "w", "z"]
+    },
+    {
+      "id": "f-penguin",
+      "tools": ["strange:r", "bottom:r", "top:r", "w", "z"],
+      "brush": "bottom:r",
+      "nodes": {
+        "b": {"at": [112, 466], "role": "terminal", "kind": "bottom:r", "outgoing": true},
+        "left": {"at": [342, 466], "role": "junction", "kind": ""},
+        "emit": {"at": [560, 252], "role": "junction", "kind": ""},
+        "right": {"at": [778, 466], "role": "junction", "kind": ""},
+        "s": {"at": [1008, 466], "role": "terminal", "kind": "strange:r", "outgoing": false},
+        "photon": {"at": [812, 126], "role": "terminal", "kind": "wave"}
+      },
+      "fixed": [
+        ["b", "left", "bottom:r"],
+        ["right", "s", "strange:r"],
+        ["emit", "photon", "wave"]
+      ],
+      "free_junctions": 0,
+      "guide": [],
+      "directed": true,
+      "w_charge": true,
+      "species": ["strange:r", "bottom:r", "top:r"],
+      "forces": ["wave", "w", "z"],
+      "color": true,
+      "bundles": true,
+      "replay_policy": "electromagnetism"
     }
   ]
 }

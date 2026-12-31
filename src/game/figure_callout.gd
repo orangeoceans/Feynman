@@ -18,6 +18,8 @@ static func target(draft: Diagram, mark: Dictionary) -> Vector2:
 		return draft.nodes[id].at
 	for i: int in draft.analysis.links[id]:
 		var edge: Array = draft.edges[i]
+		if mark.has("kind") and edge[2] != mark.kind:
+			continue
 		var other: String = edge[1] if edge[0] == id else edge[0]
 		if anchor is Array and other != anchor[1]:
 			continue
