@@ -5,7 +5,7 @@ signal stanza_shown(label: Label, clip: Rect2)
 const Paper := preload("res://src/game/paper.gd")
 const Type := preload("res://src/game/document_type.gd")
 const Content := preload("res://src/game/content.gd")
-const Penguins := preload("res://src/game/poem_penguins.gd")
+const Backdrop := preload("res://src/game/poem_backdrop.gd")
 const ALIGN := {"left": HORIZONTAL_ALIGNMENT_LEFT, "center": HORIZONTAL_ALIGNMENT_CENTER,
 	"right": HORIZONTAL_ALIGNMENT_RIGHT}
 const TEXT_AREA := Rect2(147, 76, 826, 512)
@@ -18,7 +18,7 @@ var has_next: bool:
 var next_delay: float:
 	get: return stanzas[revealed].delay_seconds if has_next else 0.0
 var scroll := ScrollContainer.new()
-var penguins := Penguins.new()
+var backdrop := Backdrop.new()
 var poetry := VBoxContainer.new()
 var revealed: int:
 	get:
@@ -39,7 +39,7 @@ func _init(data: Dictionary = Content.read("poem")) -> void:
 func _ready() -> void:
 	size = Paper.SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(penguins)
+	add_child(backdrop)
 	scroll.position = TEXT_AREA.position
 	scroll.size = TEXT_AREA.size
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -60,7 +60,7 @@ func _ready() -> void:
 
 func present(animate := true) -> void:
 	_touch = -1
-	penguins.scatter(TEXT_AREA, animate)
+	backdrop.scatter(TEXT_AREA, animate)
 	show()
 	await get_tree().process_frame
 	scroll.scroll_vertical = ceili(scroll.get_v_scroll_bar().max_value)

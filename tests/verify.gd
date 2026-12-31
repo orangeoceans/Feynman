@@ -2548,8 +2548,8 @@ func _progression_contrasts() -> void:
 func _poem_progress() -> void:
 	var game := Game.instantiate()
 	root.add_child(game)
-	var flock = game.poem.penguins
-	flock._rng.seed = 46
+	var backdrop = game.poem.backdrop
+	backdrop._rng.seed = 46
 	_expect(not game.poem.visible and game.position.is_equal_approx((root.get_visible_rect().size - Paper.SIZE) * 0.5),
 		"the opening board is centered and the poem is hidden")
 	_expect(is_equal_approx(game.poem.next_delay, 0.5) and is_equal_approx(game.poem.fade_out_seconds, 0.32)
@@ -2581,22 +2581,53 @@ func _poem_progress() -> void:
 	game._process(game.PAGE_DISSOLVE - 0.8 + 0.001)
 	_expect(not flight.visible and game.poem.visible and game.poem.revealed == 1
 		and game.poem.poetry.get_child(0).text == game.poem.stanzas[0].text, "the first stanza appears after the dissolve")
-	var birds: Array[Node] = flock.get_children()
+	var items: Array[Node] = backdrop.get_children()
+	var birds := items.filter(func(item): return item is Sprite2D)
+	var icons := items.filter(func(item): return not item is Sprite2D)
 	_expect(birds.size() >= 3 and birds.all(func(bird: Sprite2D):
 		var box := bird.transform * bird.get_rect()
 		return not box.intersects(game.poem.TEXT_AREA) and not box.intersects(Paper.CHECK)),
 		"penguins leave the reading area and next button clear")
+	var occupied := [game.poem.TEXT_AREA, Paper.CHECK]
+	for bird: Sprite2D in birds:
+		occupied.append(bird.transform * bird.get_rect())
+	_expect(icons.size() >= 2, "the poem includes several particle symbols")
+	for icon in icons:
+		_expect(icon.radius >= 13.0 and icon.radius <= 48.0
+			and is_equal_approx(icon.modulate.a, remap(icon.radius, 13.0, 48.0, 0.5, 1.2)),
+			"larger particles gain intensity up to 120 percent at the new maximum radius")
+		var half: Vector2 = Vector2.ONE * icon.radius * 1.3
+		var sweep := Rect2(icon.position - half, half * 2.0)
+		_expect(not occupied.any(func(box: Rect2): return box.intersects(sweep)),
+			"spinning particles clear the poem, next button and other artwork throughout a turn")
+		occupied.append(sweep)
+	var by_size := birds.duplicate()
+	by_size.sort_custom(func(a: Sprite2D, b: Sprite2D): return a.scale.y < b.scale.y)
+	_expect(by_size.front().modulate.a >= 0.45 and by_size.back().modulate.a > 1.0
+		and by_size.back().modulate.a <= 1.20, "nearby penguins use the extra brightness above full opacity")
+	for i in range(1, by_size.size()):
+		_expect(by_size[i].modulate.a > by_size[i - 1].modulate.a, "larger penguins are more opaque")
 	var first_at: Vector2 = birds[0].position
 	var pose: int = birds[0].frame
-	flock._process(birds[0].step)
+	backdrop._process(birds[0].step)
 	_expect(birds[0].frame != pose and birds[0].position == first_at, "the penguin changes pose in place")
+	var angles := icons.map(func(icon): return icon.rotation)
+	backdrop._process(0.125)
+	var turns := []
+	for i in icons.size():
+		var turn := absf(angle_difference(angles[i], icons[i].rotation))
+		_expect(turn > 0.0 and turn not in turns, "each particle turns at its own speed")
+		turns.append(turn)
+	_expect(is_equal_approx(turns.max(), PI / 2.0)
+		and icons[turns.find(turns.max())].symbol not in [Slots.LEPTON, Slots.QUARK],
+		"a non-circular icon turns twice per second")
 	game._submit()
 	game._process(game.poem.next_delay - 0.01)
 	_expect(game.poem.revealed == 1, "the next stanza waits half a second even if the player presses Enter early")
 	game._process(0.01)
 	_expect(game.poem.revealed == 2 and game.poem.poetry.get_child(1).text == game.poem.stanzas[1].text
 		and game.poem.poetry.get_child(1).modulate.a == 0.0, "the second stanza begins to appear beneath the first")
-	_expect(flock.get_children() == birds, "the delayed stanza keeps the same flock")
+	_expect(backdrop.get_children() == items, "the delayed stanza keeps the same penguins and icons")
 	game._process(6.0)
 	_expect(game.level == 0 and game.poem.visible, "the poem waits for the reader")
 	_continue_interlude(game, true)
@@ -2606,7 +2637,7 @@ func _poem_progress() -> void:
 	game._submit()
 	game._process(game.PAGE_DISSOLVE)
 	_expect(game.poem.revealed == 2, "returning to the poem shows all previously revealed stanzas")
-	_expect(flock.get_child(0).position != first_at, "the next interlude gets a new arrangement")
+	_expect(backdrop.get_child(0).position != first_at, "the next interlude gets a new arrangement")
 	game._process(game.poem.next_delay)
 	_expect(game.poem.revealed == 3 and game.poem.poetry.get_child(0).text == game.poem.stanzas[0].text,
 		"the third stanza extends the whole poem without replacing earlier text")
@@ -2616,7 +2647,8 @@ func _poem_progress() -> void:
 	game._process(game.poem.next_delay)
 	_expect(game.poem.revealed == 3, "replaying a cleared level keeps the full poem without revealing another stanza")
 	game.poem.present(false)
-	_expect(not flock.is_processing() and flock.modulate.a == 1.0, "reduced motion keeps the penguins still and visible")
+	_expect(not backdrop.is_processing() and backdrop.modulate.a == 1.0,
+		"reduced motion keeps the penguins and particles still and visible")
 	game.free()
 
 
