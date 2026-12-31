@@ -261,8 +261,13 @@ static func draw_higgs(canvas: CanvasItem, path: PackedVector2Array, ink: Color,
 		var at := _point_at(path, distances, d)
 		if clips.any(func(disk): return Geometry2D.is_point_in_polygon(at, disk)):
 			continue
-		var angle := _tangent(path, distances, d, minf(d, 1.0)).angle()
-		Sketch.stamp(canvas, at, width * 1.95, ink, Sketch.Stamp.SQUARE, angle + PI / 2, 0.34, sketch)
+		var tangent := _tangent(path, distances, d, minf(d, 1.0))
+		if sketch:
+			# Stretch along the pen's long axis to use its anisotropic filter.
+			Sketch.stamp(canvas, at, width * 0.66, ink, Sketch.Stamp.SQUARE, tangent.angle(), 3.0)
+		else:
+			var side := tangent.orthogonal() * width * 1.6
+			canvas.draw_line(at - side, at + side, ink, width * 1.08, true)
 
 
 static func draw_gluon(canvas: CanvasItem, path: PackedVector2Array, kind: String, ink: Color,

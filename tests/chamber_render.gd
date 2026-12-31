@@ -570,7 +570,7 @@ func _sketch_symbols() -> void:
 func _badge_and_stroke_edges() -> void:
 	const KINDS := [B.WAVE, P.Z, P.W, P.HIGGS, B.CIRCLE, P.NU_E, "up:r", P.CURL, "rg"]
 	var view := SubViewport.new()
-	view.size = Vector2i(48 * KINDS.size(), 192)
+	view.size = Vector2i(48 * KINDS.size(), 240)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.transparent_bg = true
 	root.add_child(view)
@@ -590,7 +590,9 @@ func _badge_and_stroke_edges() -> void:
 				var marks := Paper.Notation.direction_marks(path, KINDS[i], tint, {"directed": true}, 5)
 				Paper.Notation.draw_marks(ink, marks)
 		Paper.Notation.stroke(ink, Vector2(12, 72), Vector2(372, 72), "rg", Color.WHITE, {})
-		Paper.Notation.draw_higgs(ink, PackedVector2Array([Vector2(12, 168), Vector2(372, 168)]), Color.WHITE, 5)
+		for y in [168, 216]:
+			var path := PackedVector2Array([Vector2(12, y), Vector2(372, y)])
+			Paper.Notation.draw_higgs(ink, path, Color.WHITE, 5, [], y == 216)
 		Paper.Notation.stroke(ink, Vector2(12, 120), Vector2(372, 120), P.NU_E, Color.WHITE,
 			{}, 5, 8, 0, 0, PackedVector2Array(), null, true))
 	await process_frame
@@ -622,11 +624,19 @@ func _badge_and_stroke_edges() -> void:
 	for y in range(115, 125):
 		thickness += frame.get_pixel(96, y).a
 	_expect(thickness > 2.3 and frame.get_pixel(102, 120).a < 0.1, "neutrino dashes are bold and separate")
-	var stripes := 0
-	for x in range(12, 372):
-		if frame.get_pixel(x, 168).a > 0.5 and frame.get_pixel(x - 1, 168).a <= 0.5:
-			stripes += 1
-	_expect(stripes == 34, "a Higgs stroke has dense, separate transverse bars")
+	for y in [168, 216]:
+		var stripes := 0
+		for x in range(12, 372):
+			if frame.get_pixel(x, y).a > 0.5 and frame.get_pixel(x - 1, y).a <= 0.5:
+				stripes += 1
+		_expect(stripes == 34, "a Higgs stroke has dense, separate transverse bars")
+		# Sample both tips of the first bar. Allow up to two antialiased pixels per end.
+		var partial := 0
+		for row in range(y - 12, y + 12):
+			var alpha := frame.get_pixel(17, row).a
+			if alpha > 0.1 and alpha < 0.9:
+				partial += 1
+		_expect(partial <= 4, "Higgs bars have crisp tips in sketch and clean ink")
 	view.queue_free()
 
 
