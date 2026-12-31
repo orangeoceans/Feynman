@@ -169,7 +169,7 @@ func _diagram_impressions() -> void:
 	var wisp := chamber._button_wisps[chamber.front]
 	_expect(wisp.visible and wisp.color.a > 0.0, "Check feeds a small amount of vapor into the mist each step")
 	var shift: Vector2 = game.diagram_offset
-	var edit_ink := _edit_control_points(game._palette, shift)
+	var edit_ink := _edit_control_points(game._palette)
 	var editing := points.duplicate()
 	for key in editing:
 		editing[key] += shift
@@ -254,7 +254,8 @@ func _diagram_impressions() -> void:
 	game.queue_free()
 
 
-func _edit_control_points(palette: Palette, offset: Vector2) -> Dictionary:
+func _edit_control_points(palette: Palette) -> Dictionary:
+	var offset := palette.position
 	return {
 		"palette": palette.tab(palette.groups.keys()[0]).get_center() + offset,
 		"eraser": Paper.ERASE.get_center() + offset,
@@ -357,27 +358,27 @@ func _replay_fade() -> void:
 	var joint := Vector2i(game.to_global(game.draft.nodes.a.at)) + rim
 	var terminal := Vector2i(game.to_global(game.draft.nodes.e.at)) + rim
 	var eraser := Rect2i(game.to_global(Paper.ERASE.get_center() - Vector2(11, 11)), Vector2i(22, 22))
-	var level_number := Rect2i(game.to_global(Vector2(87, 54)), Vector2i(65, 31))
+	var level_number := Rect2i(game.to_global(Vector2(87, 34)), Vector2i(65, 31))
 	var retry := Rect2i(game.to_global(Paper.RETRY.position), Paper.RETRY.size)
 	var editor_area := Rect2i(game.to_global(Paper.EDITOR.position), Paper.EDITOR.size)
-	var palette_space := Vector2i(game.to_global(Paper.PALETTE.position + Vector2(12, 10)))
+	var palette_space := Vector2i(game.to_global(Paper.PALETTE_ROW.position + Vector2(12, 10)))
 	var shift := Vector2i(game.diagram_offset)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var frame := view.get_texture().get_image()
 	_expect(shift.y > 0 and frame.get_pixelv(joint + shift).r8 > 240 and game.figure == null
 		and frame.get_pixelv(joint + shift - rim).r8 < 60 and frame.get_pixelv(terminal + shift - rim).r8 < 60
-		and _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size))
+		and _has_light_pixels(frame, eraser)
 		and not _has_light_pixels(frame, editor_area)
-		and frame.get_pixelv(palette_space + shift) == frame.get_pixelv(palette_space + shift - Vector2i(0, 30)),
-		"the editable diagram and transparent palette share the initial shift without an editor icon")
+		and frame.get_pixelv(palette_space) == frame.get_pixelv(palette_space - Vector2i(0, 30)),
+		"the diagram shifts independently of the transparent bottom palette")
 	game._submit()
-	var edit_ink := _edit_control_points(game._palette, Vector2(shift))
+	var edit_ink := _edit_control_points(game._palette)
 	await _expect_ink(game, edit_ink, edit_ink.keys(), "the edit controls vaporize as Check accepts the diagram")
 	frame = view.get_texture().get_image()
 	_expect(game._replay_sketch.visible and is_zero_approx(game._replay_ink.modulate.a),
 		"the replay begins with the sketch ink still visible")
-	_expect(not _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size)),
+	_expect(not _has_light_pixels(frame, eraser),
 		"the edit controls are hidden on the first accepted frame")
 	_expect(_has_light_pixels(frame, level_number) and not game._can_edit_solution(),
 		"the level number stays visible while the retry button waits for the finished note")
@@ -386,13 +387,13 @@ func _replay_fade() -> void:
 	await RenderingServer.frame_post_draw
 	frame = view.get_texture().get_image()
 	_expect(not game._replay_sketch.visible and frame.get_pixelv(joint + shift).r8 > 240
-		and not _has_light_pixels(frame, Rect2i(eraser.position + shift, eraser.size)),
+		and not _has_light_pixels(frame, eraser),
 		"the clean diagram stays in place for half a second after the controls vanish")
 	game._process(game.replay.playback_at(Replay.LEAD * 0.5))
 	await _expect_ink(game, edit_ink, [], "the slide starts without another control burst")
 	frame = view.get_texture().get_image()
 	var mid := frame.get_pixelv(joint + shift / 2).r8
-	_expect(mid > 100 and mid < 220 and not _has_light_pixels(frame, Rect2i(eraser.position + shift / 2, eraser.size))
+	_expect(mid > 100 and mid < 220 and not _has_light_pixels(frame, eraser)
 		and not game._caption_visible() and not game._replay_sketch.visible,
 		"the clean diagram lifts without the palette and before the caption appears")
 	# Sample just before the moving markers appear on the terminals.
@@ -685,31 +686,45 @@ func _hadron_symbols() -> void:
 
 func _palette_symbols() -> void:
 	var view := SubViewport.new()
-	view.size = Vector2i(640, 360)
+	view.size = Vector2i(640, 410)
 	view.transparent_bg = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
 	var palette := Palette.new()
 	palette.scale = Vector2.ONE * 2.0
 	view.add_child(palette)
+	palette.position = -Paper.PALETTE.position * 2
 	palette.configure(B.make([B.SOLID, B.WAVE, P.W, P.Z, P.DASH], B.SOLID))
 	var center := Vector2i((palette.tab(Slots.PHOTON).get_center() - Paper.PALETTE.position) * 2)
 	var leptons: Palette.Group = palette.groups[Slots.LEPTON]
 	var ring := Vector2i((palette.cell(leptons, Palette.Group.MEMBER, P.UP).get_center()
 		- Paper.PALETTE.position) * 2)
 	for brush in [B.SOLID, P.DASH, B.WAVE]:
-		palette.present(brush, false, -Paper.PALETTE.position * 2)
+		palette.present(brush, false)
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var pixels := view.get_texture().get_image()
 		var flower := pixels.get_pixelv(center)
 		_expect(flower.r > 0.9 and flower.b < 0.55 and flower.a > 0.95,
 			"the photon tab keeps its gold ink whether selected or idle")
-		var rim := pixels.get_pixelv(center - Vector2i(0, 55))
-		_expect((rim.a > 0.9) == (brush == B.WAVE), "the outline follows the selected family")
+		# The two pen passes trace slightly different curves along the lower rim.
+		var rim := Rect2i(center + Vector2i(-20, 46), Vector2i(40, 14))
+		_expect(_has_light_pixels(pixels, rim) == (brush == B.WAVE), "the outline follows the selected family")
 		var hole := pixels.get_pixelv(ring)
 		_expect(hole.r > 0.9 if brush == P.DASH else hole.a < 0.1,
 			"only the selected neutrino has a white backing inside the ring")
+	var frames := []
+	palette.present(P.DASH, false)
+	for pass_index in 2:
+		palette.animate(0.4, 0.7, pass_index)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		frames.append(view.get_texture().get_image())
+	for area in [Rect2i(center - Vector2i(30, 30), Vector2i(60, 60)),
+			Rect2i(ring + Vector2i(-44, -34), Vector2i(88, 10)),
+			Rect2i(center - Vector2i(182, -45), Vector2i(44, 18))]:
+		_expect(frames[0].get_region(area).get_data() != frames[1].get_region(area).get_data(),
+			"the tab icon, selected option and panel outline each alternate between pen strokes")
 	view.queue_free()
 
 

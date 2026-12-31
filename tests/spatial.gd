@@ -99,8 +99,7 @@ func _run() -> void:
 	var view := bench.view
 	var home := view.at("a1")
 	var center := Workbench.Model.FIELD.get_center()
-	var check := Paper.CHECK.get_center() + Workbench.BAR
-	_tap(check)
+	_tap(Paper.CHECK.get_center() + bench.check_offset)
 	_expect(bench.rejected and not view.settled, "unfinished structures remain in sketch mode")
 	_button(home, true, MOUSE_BUTTON_WHEEL_UP)
 	_expect(view.zoom > 1 and view.at("a1").is_equal_approx(home), "zoom holds the cursor anchor")
@@ -130,7 +129,7 @@ func _run() -> void:
 	_expect(bench.draft.strokes.is_empty(), "undo")
 	_tap(Paper.REDO.get_center())
 	_expect(bench.draft.strokes.size() == 1, "redo")
-	_tap(Paper.ERASE.get_center() + Workbench.BAR)
+	_tap(Paper.ERASE.get_center() + bench.palette.position)
 	_tap(home.lerp(view.at("b2"), 0.5))
 	_expect(bench.draft.strokes.is_empty(), "erase an angled stroke")
 	_tap(Paper.RESET.get_center())
@@ -138,7 +137,7 @@ func _run() -> void:
 		_expect(bench.level == i, "next advances to structure %d" % i)
 		for step: Array in SOLUTIONS[i]:
 			if bench.brush != step[2]:
-				_tap(bench._palette.tab(Workbench.Palette.Group.family(step[2])).get_center() + Workbench.BAR)
+				_tap(bench.palette.tab(Workbench.Palette.Group.family(step[2])).get_center() + bench.palette.position)
 			var a := view.at(step[0])
 			var b := view.at(step[1])
 			if i == 0:
@@ -153,13 +152,13 @@ func _run() -> void:
 			_expect(bench.draft.strokes.has(step), "connection %s in %d" % [str(step), i])
 		_expect(bench.draft.analysis.valid, "spatial solution %d" % i)
 		if i == 2:
-			var hit := Vector2(675.0934, 571.8141)
+			var hit := center + Vector2(115.0934, 186.8141)
 			for zoom in [1.0, 0.6, 3.0]:
 				view.navigate(hit, hit, zoom)
 				var pick := view.erase_at(hit)
 				_expect(pick >= 0 and bench.draft.strokes[pick] == ["b0", "b1", S], "Lantern erases the targeted solid")
 			view.home()
-		_tap(check)
+		_tap(Paper.CHECK.get_center() + bench.check_offset)
 		_expect(view.settled and bench.replay != null, "accepted ink is clean")
 		bench._process(0.9)
 		_drag(Vector2(70, 250), Vector2(130, 300))
@@ -168,7 +167,7 @@ func _run() -> void:
 				_expect((view.position + view.actors.transform * track.points[0]).distance_to(view.at(track.from)) < 0.01,
 					"the replay stays attached to the rotating model")
 		bench._process(10)
-		_tap(check)
+		_tap(Paper.CHECK.get_center() + bench.check_offset)
 	var camera := view.orbit
 	_tap(Paper.BOOK.get_center())
 	_expect(book.visible and book._chapter.selected == Chapters.titles.size()
@@ -176,7 +175,7 @@ func _run() -> void:
 		"the book opens on the 3D chapter with solved diagrams")
 	book.hide()
 	_expect(view.orbit == camera and bench.visible and bench.is_processing(), "closing restores the spatial view")
-	_tap(Paper.RETRY.get_center() + Workbench.BAR)
+	_tap(Paper.RETRY.get_center() + bench.check_offset)
 	_expect(not view.settled and bench.draft.analysis.valid, "retry restores an editable sketch")
 	_tap(Paper.BOOK.get_center())
 	_expect(book._solutions.has(game.boards.size()), "the last accepted drawing remains in the book during edits")

@@ -7,7 +7,7 @@ const Paper := preload("res://src/game/paper.gd")
 const Sketch := preload("res://src/game/sketch_ink.gd")
 const Notation := preload("res://src/game/notation.gd")
 const Fade := preload("res://src/spatial/depth.gdshader")
-const FIELD := Rect2(0, 101, 1120, 568)
+const FIELD := Rect2(0, 81, 1120, 588)
 
 var orbit := Vector2.ZERO
 var zoom := 1.0

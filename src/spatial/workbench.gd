@@ -12,14 +12,16 @@ const Paper := preload("res://src/game/paper.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const Notation := preload("res://src/game/notation.gd")
 const Chamber := preload("res://src/game/cloud_chamber.gd")
-const BAR := Vector2(0, 72)
 const MOUSE := -1
 const IDLE := -2
 const TAP := 10.0
 
 enum Gesture { NONE, DRAW, ERASE, ORBIT, PAN, PINCH }
 
-var _palette := Palette.new()
+var palette := Palette.new()
+var check_offset: Vector2:
+	get:
+		return palette.position + (Vector2.DOWN * 72 if completed.has(level) else Paper.EDIT_CHECK_OFFSET)
 var labels := Paper.Lettering.new()
 var view := Model.new()
 var boards := Structure.levels()
@@ -49,7 +51,7 @@ func _ready() -> void:
 	labels.canvas = self
 	labels.enabled = false
 	add_child(view)
-	add_child(_palette)
+	add_child(palette)
 	view.highlights.draw.connect(_draw_handles)
 	open(0)
 
@@ -73,7 +75,7 @@ func open(index: int) -> void:
 	draft = drafts[level]
 	replay = null
 	brush = draft.board.brush
-	_palette.configure(draft.board)
+	palette.configure(draft.board)
 	erasing = false
 	_refresh()
 	view.home()
@@ -211,13 +213,13 @@ func handle(event: InputEvent) -> void:
 
 
 func _controls(at: Vector2) -> bool:
-	var bar := at - BAR
+	var bar := at - palette.position
 	if Paper.BOOK.has_point(at):
 		book_requested.emit()
-	elif Paper.CHECK.has_point(bar):
+	elif Paper.CHECK.has_point(at - check_offset):
 		_submit()
 	elif completed.has(level):
-		if replay == null and Paper.RETRY.has_point(bar):
+		if replay == null and Paper.RETRY.has_point(at - check_offset):
 			completed.erase(level)
 			_refresh()
 		else:
@@ -230,7 +232,7 @@ func _controls(at: Vector2) -> bool:
 		erasing = not erasing
 		source = ""
 	else:
-		var picked := _palette.pick(bar, "" if erasing else brush)
+		var picked := palette.pick(bar, "" if erasing else brush)
 		if picked.is_empty():
 			return false
 		brush = picked
@@ -307,11 +309,11 @@ func _release(at: Vector2, id: int) -> void:
 func _draw() -> void:
 	view.highlights.queue_redraw()
 	var solved := completed.has(level)
-	_palette.visible = not solved
+	palette.visible = not solved
 	if not solved:
 		Paper.edit_header(self, draft.can_undo() or draft.can_redo(), draft.can_undo(), draft.can_redo())
-		_palette.present(brush, erasing, BAR)
-	draw_set_transform(BAR)
+		palette.present(brush, erasing)
+	draw_set_transform(check_offset)
 	Paper.check_button(self, solved, true, 0, solved and replay == null, rejected)
 	if solved and replay == null:
 		Paper.retry_button(self)

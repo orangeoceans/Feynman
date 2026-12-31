@@ -7,7 +7,7 @@ const Chapters := preload("res://src/game/chapters.gd")
 const Slots := Group.Slots
 const P := Paper.P
 const Sketch := Paper.Sketch
-const TAB := Vector2(80, 60)
+const TAB := Vector2(80, Paper.PALETTE_ROW.size.y)
 const ROW := 42.0
 const PAD := 6.0
 
@@ -15,6 +15,28 @@ var groups := {}
 var lift := 72.0
 var panel_end := 0.0
 var _active := ""
+var _time := -1.0
+var _pulse := 0.0
+var _frame := 0
+
+
+func _ready() -> void:
+	get_viewport().size_changed.connect(_dock)
+	_dock()
+
+
+func _dock() -> void:
+	# The page is centered. Extra height below it belongs to the bottom bar.
+	position.y = (get_viewport_rect().size.y - Paper.SIZE.y) * 0.5
+
+
+func animate(time: float, pulse: float, frame: int) -> void:
+	if _time == time and _frame == frame:
+		return
+	_time = time
+	_pulse = pulse
+	_frame = frame
+	queue_redraw()
 
 
 func configure(board: Dictionary) -> void:
@@ -29,25 +51,25 @@ func configure(board: Dictionary) -> void:
 			continue
 		var group := Group.new(icon, tools, charges)
 		groups[icon] = group
-		# Reserve the largest panel so switching particle never moves the board.
+		# Leave room for the tallest panel even while another tab is selected.
 		var bounds := panel(group)
 		panel_end = maxf(panel_end, bounds.end.x)
-		lift = minf(lift, Paper.PALETTE.end.y - bounds.end.y)
+		lift = minf(lift, bounds.position.y - Paper.FIELD.end.y - 23.0)
 	_active = ""
 	queue_redraw()
 
 
 func tab(icon: int) -> Rect2:
 	var x := groups.keys().find(icon) * TAB.x
-	return Rect2(Paper.PALETTE.position + Vector2.RIGHT * x, TAB)
+	return Rect2(Paper.PALETTE_ROW.position + Vector2.RIGHT * x, TAB)
 
 
 func panel(group: Group) -> Rect2:
-	var origin := tab(group.symbol).position + Vector2.DOWN * TAB.y
+	var origin := tab(group.symbol).position
 	var height := group.rows * ROW + PAD * 2
 	if group.charges:
 		height = maxf(height, group.columns[Group.MEMBER].size() * 60.0 + PAD * 2)
-	return Rect2(origin, Vector2(group.columns.size() * TAB.x, height))
+	return Rect2(origin - Vector2.DOWN * height, Vector2(group.columns.size() * TAB.x, height))
 
 
 func cell(group: Group, key: int, value) -> Rect2:
@@ -60,7 +82,7 @@ func cell(group: Group, key: int, value) -> Rect2:
 
 
 func pick(at: Vector2, active: String) -> String:
-	if at.y < Paper.PALETTE.position.y:
+	if not Paper.PALETTE.has_point(at):
 		return ""
 	for icon: int in groups:
 		var group: Group = groups[icon]
@@ -77,8 +99,7 @@ func pick(at: Vector2, active: String) -> String:
 	return ""
 
 
-func present(brush: String, erasing: bool, offset: Vector2) -> void:
-	position = offset
+func present(brush: String, erasing: bool) -> void:
 	show()
 	var active := "" if erasing else brush
 	if active != _active:
@@ -91,6 +112,7 @@ func _draw() -> void:
 
 
 func paint(canvas: Node2D, active: String) -> void:
+	canvas.set_meta(Sketch.FRAME_KEY, _frame)
 	for icon: int in groups:
 		var group: Group = groups[icon]
 		var rect := tab(icon)
@@ -98,16 +120,9 @@ func paint(canvas: Node2D, active: String) -> void:
 			group.selected = active
 			_outline(canvas, rect, panel(group))
 			_options(canvas, group)
-		var kind := group.selected
-		var at := rect.get_center()
-		match icon:
-			Slots.QUARK:
-				_dot(canvas, at, 14, P.COLORS.get(P.quark_color(kind), P.COLORS.r))
-			Slots.GLUON when kind in P.COLOR_CURLS:
-				Paper.SlotInk.gluon(canvas, at, 19, P.COLORS[kind[0]], P.COLORS[kind[1]])
-			_:
-				var radius := 14 if icon == Slots.LEPTON else 18
-				Paper.SlotInk.draw(canvas, at, radius, icon, 0.0, true, 0)
+		var at := rect.get_center() + Paper.SlotInk.drift(_time, icon * 64.0) * 16.0
+		var radius := 14.0 if icon in [Slots.LEPTON, Slots.QUARK] else 18.0
+		Paper.SlotInk.draw(canvas, at, radius + 1.2 * _pulse, icon, maxf(_time, 0.0), true, 0)
 	var eraser := Paper.ERASE.get_center()
 	if active.is_empty():
 		canvas.draw_circle(eraser, 23, Color(Color.WHITE, 0.16), true, -1, true)
@@ -123,6 +138,7 @@ func _options(canvas: Node2D, group: Group) -> void:
 				_dot(canvas, Vector2(x, bounds.position.y + y), 2.1, Paper.MUTED)
 		for value in group.columns[key]:
 			var at := cell(group, key, value).get_center()
+			at += Paper.SlotInk.drift(_time, at.x + at.y * 2.0) * 5.0
 			var selected: bool = group.properties[group.selected][key] == value
 			if key == Group.MEMBER and group.charges:
 				at.y -= 9
@@ -131,16 +147,16 @@ func _options(canvas: Node2D, group: Group) -> void:
 			_choice(canvas, at, key, value, selected)
 
 
-static func _choice(canvas: Node2D, at: Vector2, key: int, value, selected: bool) -> void:
+func _choice(canvas: Node2D, at: Vector2, key: int, value, selected: bool) -> void:
 	var ink := Paper.PAPER if selected else Color.WHITE
 	if selected:
 		var width := 52.0 if key in [Group.GENERATION, Group.PAIR] else 38.0
-		Paper.box(canvas, Rect2(at - Vector2(width * 0.5, 17), Vector2(width, 34)), Color.WHITE, 11)
+		Sketch.stamp(canvas, at, width * 0.56, Color.WHITE, Sketch.Stamp.SQUARE, 0, 34.0 / width)
 	match key:
 		Group.GENERATION:
 			for i in value:
 				var center: Vector2 = at + Vector2.DOWN * (i - (value - 1) * 0.5) * 7.5
-				var half := Vector2(14 + i % 2, -0.6 + 0.35 * i)
+				var half := Vector2(14 + (i + _frame) % 2, -0.6 + 0.35 * i + 0.65 * _frame)
 				canvas.draw_polyline([center - half, center + Vector2(0, -0.35), center + half], ink, 3, true)
 				_dot(canvas, center - half, 1.6, ink)
 				_dot(canvas, center + half, 1.6, ink)
@@ -163,24 +179,33 @@ static func _dot(canvas: Node2D, at: Vector2, r: float, ink: Color) -> void:
 	Sketch.stamp(canvas, at, r, ink, Sketch.Stamp.BLOT)
 
 
-static func _outline(canvas: Node2D, rect: Rect2, bounds: Rect2) -> void:
-	# Trace the tab and its panel with a single continuous, slightly uneven line.
+func _outline(canvas: Node2D, rect: Rect2, bounds: Rect2) -> void:
+	# Two pen passes around the same hit regions. Bow the longer edges a little.
+	var tilt := 1.0 if _frame == 0 else -1.0
 	var a := rect.position + Vector2(4, 3)
-	var b := rect.end - Vector2(4, 0)
-	var corners := PackedVector2Array([a, Vector2(b.x - 1, a.y - 1)])
-	if bounds.size.x > TAB.x:
-		corners.append(Vector2(b.x, b.y))
-		corners.append(Vector2(bounds.end.x - 5, b.y - 1))
+	var b := rect.end - Vector2(4, 3)
 	if bounds.size.x > 0:
-		b = bounds.end - Vector2(4, 2)
+		a.y = bounds.position.y + 3
+	var corners := PackedVector2Array([a + Vector2(tilt, 0)])
+	if bounds.size.x > TAB.x:
+		corners.append(Vector2(bounds.end.x - 5, a.y - tilt))
+		corners.append(Vector2(bounds.end.x - 4 + tilt, rect.position.y - 1))
+		corners.append(Vector2(b.x - tilt, rect.position.y))
+	else:
+		corners.append(Vector2(b.x - tilt, a.y - tilt))
 	corners.append(b)
-	corners.append(Vector2(a.x + 1, b.y + 1))
+	corners.append(Vector2(a.x, b.y + tilt))
 	var path := PackedVector2Array()
 	for i in corners.size():
 		var corner := corners[i]
+		var next := corners[(i + 1) % corners.size()]
 		var start := corner.move_toward(corners[i - 1], 13)
-		var end := corner.move_toward(corners[(i + 1) % corners.size()], 13)
+		var end := corner.move_toward(next, 13)
 		for n in 7:
 			path.append(start.bezier_interpolate(corner, corner, end, n / 6.0))
+		var tip := next.move_toward(corner, 13)
+		var bow := end.direction_to(tip).orthogonal() * tilt * minf(2.2, end.distance_to(tip) * 0.03)
+		for n in range(1, 7):
+			path.append(end.bezier_interpolate(end + bow, tip + bow, tip, n / 7.0))
 	path.append(path[0])
 	canvas.draw_polyline(path, Color.WHITE, 2.8, true)

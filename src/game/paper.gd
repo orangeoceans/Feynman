@@ -15,19 +15,21 @@ const Icons := preload("res://src/game/action_icons.gd")
 
 const SIZE := Vector2(1120, 830)
 const FIELD := Board.FIELD
-const RESET := Rect2(225, 36, 60, 64)
-const UNDO := Rect2(289, 36, 60, 64)
-const REDO := Rect2(353, 36, 60, 64)
-const DEBUG_SKIP := Rect2(432, 36, 84, 64)
-const EDITOR := Rect2(900, 36, 60, 64)
-const BOOK := Rect2(969, 36, 64, 64)
-const PALETTE := Rect2(87, 603, 849, 215)
-const ERASE := Rect2(867, 606, 66, 58)
+const RESET := Rect2(225, 16, 60, 64)
+const UNDO := Rect2(289, 16, 60, 64)
+const REDO := Rect2(353, 16, 60, 64)
+const DEBUG_SKIP := Rect2(432, 16, 84, 64)
+const EDITOR := Rect2(900, 16, 60, 64)
+const BOOK := Rect2(969, 16, 64, 64)
+const PALETTE_ROW := Rect2(87, SIZE.y - 72, 946, 60)
+const PALETTE := Rect2(87, PALETTE_ROW.position.y - 138, 849, 198)
+const ERASE := Rect2(867, PALETTE_ROW.position.y + 1, 66, 58)
 const CHECK := Rect2(954, 603, 79, 64)
 const CHECK_BADGE_SIZE := 48.0
 const RETRY := Rect2(954, 671, 79, 64)
-const PALETTE_ROW := Rect2(87, 603, 946, 64)
-const NOTE := Rect2(PALETTE_ROW.position, Vector2(PALETTE_ROW.size.x, 182))
+const EDIT_CHECK_OFFSET := Vector2.DOWN * (PALETTE_ROW.position.y + PALETTE_ROW.size.y * 0.5
+	- CHECK.position.y - CHECK.size.y * 0.5)
+const NOTE := Rect2(87, CHECK.position.y, 946, 182)
 const TAG_BADGE := Vector2(23, -17)
 const PAPER := Color("#1c2521")
 const INK := Color.WHITE
@@ -41,7 +43,7 @@ const INVALID_INK := Color("#ff695f")
 
 
 static func level_number(text: Lettering, chapter: int, number: int) -> void:
-	text.line("level", Type.roman, Vector2(87, 84), "%d.%d" % [chapter + 1, number],
+	text.line("level", Type.roman, Vector2(87, RESET.get_center().y + 16), "%d.%d" % [chapter + 1, number],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 42, INK)
 
 
@@ -135,7 +137,7 @@ static func goal(text: Lettering, optional: bool, editable: bool) -> void:
 	var label := "Optional practice · Make one connected diagram" if optional else "Make one connected diagram"
 	if editable:
 		label += " · Tap a drawn line to edit"
-	text.line("goal", Type.roman, Vector2(87, 122), label, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
+	text.line("goal", Type.roman, Vector2(87, 102), label, HORIZONTAL_ALIGNMENT_CENTER, 946, 24, GRAPHITE)
 
 
 static func status(text: Lettering, message: String, left: float) -> void:
@@ -144,7 +146,7 @@ static func status(text: Lettering, message: String, left: float) -> void:
 	var room := PALETTE_ROW.end.x - left
 	var width := Type.roman.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
 	var size := floori(25 * room / maxf(room, width))
-	text.line("status", Type.roman, Vector2(left, 770), message, HORIZONTAL_ALIGNMENT_CENTER, room, size, GRAPHITE)
+	text.line("status", Type.roman, Vector2(left, 718), message, HORIZONTAL_ALIGNMENT_CENTER, room, size, GRAPHITE)
 
 
 static func _selected(canvas: CanvasItem, at: Vector2) -> void:

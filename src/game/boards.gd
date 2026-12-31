@@ -11,7 +11,7 @@ const REPLAY_QED := "electromagnetism"
 const REPLAY_COMPTON := "compton"
 const REPLAY_INTERACTIONS := "interactions"
 const REPLAY_POLICIES := [REPLAY_QED, REPLAY_COMPTON, REPLAY_INTERACTIONS]
-const FIELD := Rect2(87, 111, 946, 469)
+const FIELD := Rect2(87, 91, 946, 489)
 
 
 static func continuation(brush: String, kind: String) -> Dictionary:

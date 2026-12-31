@@ -2580,7 +2580,9 @@ func _palette() -> void:
 			var rect := palette.tab(icon)
 			var bounds := palette.panel(group)
 			_expect(rect.position.x >= Paper.PALETTE.position.x and rect.end.x < Paper.ERASE.position.x
-				and bounds.end.y + palette.lift <= Paper.SIZE.y, board.id + " fits the palette on screen")
+				and rect.end.y == Paper.SIZE.y - 12 and bounds.end.y == rect.position.y
+				and bounds.position.y >= Paper.FIELD.end.y + palette.lift + 23,
+				board.id + " keeps the tabs docked and open options clear of the drawing area")
 			var queue := [palette.pick(rect.get_center(), "")]
 			while not queue.is_empty():
 				var kind: String = queue.pop_back()
@@ -2598,6 +2600,14 @@ func _palette() -> void:
 	root.add_child(game)
 	game._open(game.boards.find_custom(func(b): return b.id == "f-maze"))
 	var offset: Vector2 = game.diagram_offset
+	game._process(0.2)
+	_expect(game._palette._time == game._pulse_time and game._palette._frame == game._ink_frame,
+		"palette motion follows the junction animation clock")
+	game.chamber.still = true
+	game._process(0.2)
+	_expect(game._palette._time < 0.0 and game._palette._pulse == 0 and game._palette._frame == 0,
+		"reduced motion stops the icon drift, pulse and pen animation")
+	game.chamber.still = false
 	_choose_brush(game, P.NU_T, true)
 	_choose_brush(game, P.Z, false)
 	_click(game._palette.tab(Slots.LEPTON).get_center(), true)
@@ -2613,6 +2623,21 @@ func _palette() -> void:
 	_expect(quarks.charges and game.brush == "down:g",
 		"the hadron panel shows thirds and keeps the color when the selected generation is unavailable")
 	game.free()
+
+	var view := SubViewport.new()
+	view.size = Vector2i(Paper.SIZE)
+	root.add_child(view)
+	game = Game.instantiate()
+	view.add_child(game)
+	for height in [830, 1120, 900]:
+		view.size.y = height
+		var bottom: Vector2 = game._palette.to_global(Paper.ERASE.get_center())
+		_expect(bottom.y == height - 42 and game.to_global(game._button_vapor_origin()).y == bottom.y,
+			"Check, its vapor and the eraser remain on the bottom row after resize")
+		game._press(game.to_local(bottom), game.MOUSE)
+		_expect(game.session.erasing, "the eraser hit area follows the dock")
+		game._reset()
+	view.free()
 
 
 func _puzzle_book() -> void:
@@ -2837,8 +2862,12 @@ func _drag(from: Vector2, to: Vector2, touch: bool) -> void:
 
 func _button(at: Vector2, pressed: bool, touch: bool) -> void:
 	var game := root.get_node("Feynman")
-	if Paper.FIELD.has_point(at) or Paper.PALETTE_ROW.has_point(at) or Paper.PALETTE.has_point(at):
+	if Paper.FIELD.has_point(at):
 		at += game.diagram_offset
+	elif Paper.CHECK.has_point(at):
+		at += game.check_offset
+	elif Paper.PALETTE.has_point(at):
+		at += game._palette.position
 	at = game.to_global(at)
 	if touch:
 		var event := InputEventScreenTouch.new()

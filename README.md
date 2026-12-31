@@ -27,7 +27,7 @@ Junction symbols show which particles fit the lines already there, using the cur
 
 Quark and gluon symbols fade to the next color every half second, cycling through red, green and blue. The two lobes of the gluon stay half a cycle apart. The changing color identifies the particle family. It does not specify a required color charge.
 
-Tap a symbol in the palette to choose a particle family. The tab opens below it when there are more settings. Pick the strand count for generation, the filled or open circle for the particle type, and the color or color pair. The purple star offers the charged W and neutral Z when both are available. Each tab remembers your last choice on that board. Only combinations offered by the puzzle can be selected.
+Tap a symbol along the bottom of the screen to choose a particle family. Extra settings open above the selected tab. The symbols drift and pulse with the junctions. Color choices keep their own hues as the family icons cycle. Pick the strand count for generation, the filled or open circle for the particle type, and the color or color pair. The purple star offers the charged W and neutral Z when both are available. Each tab remembers your last choice on that board. Only combinations offered by the puzzle can be selected.
 
 Tap a line you drew to replace it with another brush, remove it, or reverse it if it has a direction. The palette eraser removes one drawn line at a time. The trash can restores the current puzzle to its starting layout, and the two curved arrows undo or redo individual edits. Tap the marked terminal to open its color swatches, even after choosing a color.
 

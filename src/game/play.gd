@@ -79,15 +79,13 @@ var _next_level := -1
 var _interlude := Interlude.DISSOLVE
 var _interlude_elapsed := 0.0
 var _poem_ready := false
-# Center the editing area independently of the height of the finished notes.
+# The diagram leaves room for the board's largest panel. The controls stay docked.
 var diagram_offset: Vector2:
 	get:
-		if not show_notes or chamber.still or (solved and replay == null):
-			return Vector2.ZERO
-		var shift := Vector2.DOWN * _palette.lift
-		if replay == null:
-			return shift
-		return shift * (1.0 - replay.entrance(replay.story_at(_playback_elapsed())))
+		return Vector2.DOWN * _palette.lift * _edit_weight() if show_notes and not chamber.still else Vector2.ZERO
+var check_offset: Vector2:
+	get:
+		return (_palette.position + Paper.EDIT_CHECK_OFFSET) * _edit_weight()
 @onready var _replay_group: CanvasGroup = $ReplayDiagram
 @onready var _replay_ink: Node2D = $ReplayDiagram/Ink
 @onready var _replay_sketch: Node2D = $ReplayDiagram/Sketch
@@ -170,11 +168,20 @@ func _toggle_spatial() -> void:
 	queue_redraw()
 
 
+func _edit_weight() -> float:
+	if replay == null or chamber.still:
+		return 0.0 if solved else 1.0
+	return 1.0 - replay.entrance(replay.story_at(_playback_elapsed()))
+
+
 func _layout() -> void:
 	var extent := get_viewport_rect().size
 	position = (extent - Paper.SIZE) * 0.5
 	chamber.position = extent * 0.5 - position
 	chamber.resize(extent)
+	queue_redraw()
+	if workbench != null:
+		workbench.queue_redraw()
 
 
 func _launch_options() -> PackedStringArray:
@@ -298,9 +305,9 @@ func _button_vapor_origin() -> Vector2:
 			or (puzzle_book != null and puzzle_book.visible) or (level_picker != null and level_picker.visible)):
 		return Vector2.INF
 	if _spatial():
-		return Paper.CHECK.get_center() + Workbench.BAR
+		return Paper.CHECK.get_center() + workbench.check_offset
 	if _next_level < 0:
-		return Paper.CHECK.get_center() + diagram_offset
+		return Paper.CHECK.get_center() + check_offset
 	if _interlude == Interlude.READ and _poem_ready:
 		return Paper.CHECK.get_center()
 	return Vector2.INF
@@ -312,7 +319,7 @@ func _process(dt: float) -> void:
 	if _spatial():
 		_animate_ink(dt)
 		workbench.view.wiggle(_ink_frame)
-		_pulse_points(dt, workbench.draft, workbench.view)
+		_pulse_points(dt, workbench.draft, workbench.palette, workbench.view)
 		return
 	if _next_level >= 0:
 		_step_interlude(dt)
@@ -321,7 +328,7 @@ func _process(dt: float) -> void:
 		return
 	_animate_ink(dt)
 	if not solved:
-		_pulse_points(dt, draft)
+		_pulse_points(dt, draft, _palette)
 	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
 			or draft.edges.any(func(edge: Array) -> bool: return Notation.scrolls(edge[2]))):
 		session.boson_phase = fposmod(session.boson_phase + dt * Notation.BOSON_SCROLL_RATE, 1.0)
@@ -345,12 +352,16 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 
-func _pulse_points(dt: float, drawing: Diagram, view: Workbench.Model = null) -> void:
-	if chamber.still or (level_picker != null and level_picker.visible) or (view != null and view.settled):
+func _pulse_points(dt: float, drawing: Diagram, palette: Palette, view: Workbench.Model = null) -> void:
+	if chamber.still:
+		palette.animate(-1, 0, 0)
+		return
+	if (level_picker != null and level_picker.visible) or (view != null and view.settled):
 		return
 	var previous := _pulse_time
 	_pulse_time += dt
 	_pulse = pow(0.5 - 0.5 * cos(TAU * _pulse_time), 3)
+	palette.animate(_pulse_time, _pulse, _ink_frame)
 	if view != null:
 		view.pulse(_pulse, _pulse_time)
 	else:
@@ -500,8 +511,8 @@ func _caption_visible() -> bool:
 func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
 	var canvas := text.canvas
 	if not solved:
-		_draw_edit_controls(canvas, shown_brush, diagram_offset)
-	canvas.draw_set_transform(diagram_offset)
+		_draw_edit_controls(canvas, shown_brush)
+	canvas.draw_set_transform(check_offset)
 	Paper.check_button(canvas, solved, session.checkable(), session.flash, _can_advance(), session.rejected)
 	canvas.draw_set_transform(Vector2.ZERO)
 	if _can_edit_solution():
@@ -514,13 +525,13 @@ func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
 		Paper.editor_return(text)
 
 
-func _draw_edit_controls(canvas: Node2D, shown_brush: String, offset: Vector2) -> void:
+func _draw_edit_controls(canvas: Node2D, shown_brush: String) -> void:
 	if canvas == self:
-		_palette.present(shown_brush, session.erasing, offset)
+		_palette.present(shown_brush, session.erasing)
 	else:
 		# The chamber takes a one-shot impression on its own canvas.
 		var active := "" if session.erasing else shown_brush
-		canvas.draw_set_transform(offset)
+		canvas.draw_set_transform(_palette.position)
 		_palette.paint(canvas, active)
 		canvas.draw_set_transform(Vector2.ZERO)
 	Paper.edit_header(canvas, draft.can_undo() or draft.can_redo(),
@@ -530,7 +541,7 @@ func _draw_edit_controls(canvas: Node2D, shown_brush: String, offset: Vector2) -
 func _draw_acceptance_ink(canvas: Node2D, offset: Vector2, sketch_frame: int) -> void:
 	canvas.draw_set_transform(offset)
 	Paper.diagram(canvas, draft, "", "", Vector2.ZERO, "", "", false, false, -1, session.boson_phase, sketch_frame)
-	_draw_edit_controls(canvas, brush, offset)
+	_draw_edit_controls(canvas, brush)
 
 
 func _draw_departing_page(canvas: Node2D) -> void:
@@ -766,8 +777,7 @@ func _press(screen_at: Vector2, id: int) -> void:
 		if Paper.UNDO.has_point(screen_at) or Paper.REDO.has_point(screen_at):
 			_undo(Paper.REDO.has_point(screen_at))
 			return
-	var at := screen_at - diagram_offset
-	if Paper.CHECK.has_point(at):
+	if Paper.CHECK.has_point(screen_at - check_offset):
 		_submit()
 		return
 	if _can_edit_solution() and Paper.RETRY.has_point(screen_at):
@@ -775,11 +785,13 @@ func _press(screen_at: Vector2, id: int) -> void:
 		return
 	if solved:
 		return
-	if Paper.ERASE.has_point(at):
+	var bar := screen_at - _palette.position
+	if Paper.ERASE.has_point(bar):
 		_cancel()
 		session.erasing = not session.erasing
 		session.tag_shortcut = false
 		return
+	var at := screen_at - diagram_offset
 	var tag: Array = draft.board.get("tag", [])
 	var start := draft.nearest(at, SNAP)
 	var taps_tag: bool = not tag.is_empty() and (start == tag[0]
@@ -797,7 +809,7 @@ func _press(screen_at: Vector2, id: int) -> void:
 	if selected_stroke >= 0 and _stroke_action(at):
 		return
 	var active: String = brush if selected_stroke < 0 else draft.strokes[selected_stroke][2]
-	var picked := _palette.pick(at, "" if session.erasing else active)
+	var picked := _palette.pick(bar, "" if session.erasing else active)
 	if not picked.is_empty():
 		brush = picked
 		session.erasing = false

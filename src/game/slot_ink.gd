@@ -27,6 +27,13 @@ static func _noise() -> FastNoiseLite:
 	return noise
 
 
+static func drift(time: float, lane: float, limit := 0.23) -> Vector2:
+	if time < 0.0:
+		return Vector2.ZERO
+	var shift := Vector2(_drift.get_noise_2d(time, lane), _drift.get_noise_2d(time, lane + 6.0))
+	return (shift * 0.39).limit_length(limit)
+
+
 # Each symbol drifts in two dimensions. Distances are fractions of the ring radius.
 static func centers(count: int, time: float, id: String) -> PackedVector2Array:
 	var moving := time >= 0.0 and not id.is_empty()
@@ -41,8 +48,7 @@ static func centers(count: int, time: float, id: String) -> PackedVector2Array:
 		var offset := Vector2.ZERO if count == 1 else Vector2.from_angle(angle + TAU * i / count) * 0.42
 		if moving:
 			lane += 13.0
-			var shift := Vector2(_drift.get_noise_2d(time, lane), _drift.get_noise_2d(time, lane + 6.0))
-			offset += (shift * 0.39).limit_length(0.18 if count == 4 else 0.23)
+			offset += drift(time, lane, 0.18 if count == 4 else 0.23)
 		points.append(offset.limit_length(reach))
 	if moving and count > 1:
 		_separate(points, 2.0 * extent + 0.018, reach)
