@@ -43,20 +43,27 @@ static func scrolls(kind: String) -> bool:
 
 static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink: Color,
 		board: Dictionary, width := STROKE_WIDTH, amplitude := 8.0, bend := 0.0, phase := 0.0,
-		joins := PackedVector2Array(), clips: Variant = null, sketch := false) -> void:
+		joins := PackedVector2Array(), clips: Variant = null, sketch := false, monochrome := false) -> void:
 	var length := a.distance_to(b)
 	if length < 0.1:
 		return
 	if P.gluon(kind):
-		draw_gluon(canvas, Path.centerline(a, b, bend), kind, ink, width, amplitude, phase, [], sketch)
+		var shape := gluon_geometry(Path.centerline(a, b, bend), kind, ink, width, amplitude)
+		if monochrome:
+			for badge in shape.get("badges", []):
+				badge.ink = ink
+		paint_gluon(canvas, shape, phase, [], sketch)
 		return
 	var marks: Array[Dictionary] = []
 	if clips == null:
 		marks = direction_marks(Path.centerline(a, b, bend), kind, ink, board, width)
 		clips = marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.outline)
-	var line_ink := stroke_ink(kind, board, ink)
+	if monochrome:
+		for mark in marks:
+			mark.ink = ink
+	var line_ink := ink if monochrome else stroke_ink(kind, board, ink)
 	if P.matter(kind):
-		_matter(canvas, a, b, kind, ink, board, width, bend, joins, clips, sketch)
+		_matter(canvas, a, b, kind, line_ink, board, width, bend, joins, clips, sketch)
 	elif kind == P.HIGGS:
 		draw_higgs(canvas, Path.centerline(a, b, bend), line_ink, width, clips, sketch)
 	elif sketch and kind == B.WAVE:
@@ -70,20 +77,18 @@ static func stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink
 
 # W strokes are stored against their displayed charge arrow in level packs.
 static func gesture_stroke(canvas: CanvasItem, a: Vector2, b: Vector2, kind: String, ink: Color,
-		board: Dictionary, width := STROKE_WIDTH, bend := 0.0, phase := 0.0, sketch := false) -> void:
+		board: Dictionary, width := STROKE_WIDTH, bend := 0.0, phase := 0.0, sketch := false, monochrome := false) -> void:
 	var edge := Stroke.gesture(a, b, kind, bend)
-	stroke(canvas, edge[0], edge[1], kind, ink, board, width, 8.0, Path.bend(edge), phase, PackedVector2Array(), null, sketch)
+	stroke(canvas, edge[0], edge[1], kind, ink, board, width, 8.0, Path.bend(edge), phase, PackedVector2Array(), null, sketch, monochrome)
 
 
 static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: Array,
-		board: Dictionary, ink: Color, width := STROKE_WIDTH, reversed_neutrinos: Variant = null) -> Dictionary:
+		board: Dictionary, ink: Color, width := STROKE_WIDTH) -> Dictionary:
 	var links := {}
 	var starts := PackedInt32Array()
 	for i in edges.size():
 		var kind: String = kinds[i]
-		var start := int((kind in P.COLOR_CURLS and kind[0] > kind[1])
-			or (reversed_neutrinos != null and reversed_neutrinos.has(i)))
-		starts.append(start)
+		starts.append(int(kind in P.COLOR_CURLS and kind[0] > kind[1]))
 		for end in 2:
 			var id: String = edges[i][end]
 			if not links.has(id):
@@ -98,7 +103,6 @@ static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: 
 			continue
 		# Neutral strokes and free-direction fermions can continue either way through a port.
 		var free_direction: bool = kind == P.CURL or _neutral_marker(kind) \
-			or (P.neutrino(kind) and reversed_neutrinos == null) \
 			or (P.matter(kind) and not board.get("directed", false))
 		var span: Array[int] = [i]
 		clips[i] = []
@@ -532,9 +536,8 @@ static func _strand_path(a: Vector2, b: Vector2, bend: float, offset: float,
 
 
 static func _matter(canvas: CanvasItem, a: Vector2, b: Vector2,
-		kind: String, ink: Color, board: Dictionary, width: float, bend: float,
+		kind: String, line_ink: Color, board: Dictionary, width: float, bend: float,
 		joins: PackedVector2Array, clips: Array, sketch: bool) -> void:
-	var line_ink := stroke_ink(kind, board, ink)
 	var count := strand_count(kind, board)
 	var use_dots := dotted(kind, board)
 	var brush := Sketch.Brush.PEN if sketch else -1

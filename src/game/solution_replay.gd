@@ -173,8 +173,7 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 	var track := Track.new()
 	track.from = start
 	var from := start
-	var reversed_neutrinos: Dictionary = draft.analysis.get("reversed_neutrinos", {})
-	var along_arrow: bool = (draft.edges[index][0] == start) != reversed_neutrinos.has(index)
+	var along_arrow: bool = draft.edges[index][0] == start
 	while not used.has(index):
 		used[index] = true
 		var edge: Array = draft.edges[index]

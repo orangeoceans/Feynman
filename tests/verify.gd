@@ -72,6 +72,8 @@ func _run() -> void:
 	_debug_controls()
 	_level_picker()
 	_puzzle_book()
+	_book_resume()
+	_neutrino_controls()
 	_draft_recovery()
 	_level_editor()
 	await _playthrough()
@@ -550,6 +552,18 @@ func _opening_replay() -> void:
 			return P.matter(track.kind) and track.from == ids[i] and track.to == ids[i + 1]),
 			"the staircase electron follows %s → %s" % [ids[i], ids[i + 1]])
 
+	var fixture := B.make([B.SOLID], B.SOLID)
+	B.node(fixture, "a", 310, 350, B.JUNCTION)
+	B.node(fixture, "b", 810, 350, B.JUNCTION)
+	B.node(fixture, "tl", 560, 180, B.TERMINAL)
+	fixture.fixed = [["a", "b", B.SOLID]]
+	var pair := Diagram.new(fixture)
+	var covered := pair.propose("b", "a", B.SOLID)
+	_expect(covered.block == Diagram.Block.CROSSING and not pair.commit(covered, false),
+		"drawing back over an occupied connection warns before release")
+	var on_line: Vector2 = pair.nodes.a.at.lerp(pair.nodes.b.at, 0.5) + Vector2.UP * 6
+	_expect(pair.propose("tl", "", B.SOLID, on_line).block == Diagram.Block.ON_INK,
+		"approaching the middle of an existing line warns without a snap target")
 	var arc := Diagram.new(boards[11])
 	arc.add("a", "b", B.SOLID)
 	tracks = Replay.new(arc).tracks
@@ -931,13 +945,16 @@ func _charged_weak_loop() -> void:
 
 	var opposite_gesture := Diagram.new(board)
 	_expect(opposite_gesture.add("b", "a", P.DASH) and opposite_gesture.add("b", "a", B.SOLID)
-		and opposite_gesture.add("b", "r", P.W) and opposite_gesture.analysis.valid
-		and not opposite_gesture.can_reverse(0),
-		"the neutrino path solves in either draw direction without an arrow control")
+		and opposite_gesture.add("b", "r", P.W) and not opposite_gesture.analysis.valid
+		and opposite_gesture.can_reverse(0), "neutrino flow must follow the drawn arrow")
+	_expect(opposite_gesture.replace(0, P.DASH, true) and opposite_gesture.analysis.valid
+		and opposite_gesture.undo() and not opposite_gesture.analysis.valid
+		and opposite_gesture.redo() and opposite_gesture.analysis.valid,
+		"reversing a neutrino repairs its flow and supports undo and redo")
 	var tracks := Replay.new(opposite_gesture).tracks
 	_expect(tracks.any(func(track: Replay.Track) -> bool:
 		return track.kind == P.NU_E and track.from == "a" and track.to == "b" and not track.antiparticle),
-		"the replay follows the inferred neutrino flow instead of the draw gesture")
+		"the replay follows the corrected neutrino arrow")
 
 	var continuation := B.continuation(P.DASH, P.NU_E)
 	continuation.merge({"species": [P.NU_E], "forces": [], "directed": true})
@@ -1168,9 +1185,9 @@ func _direction_marks() -> void:
 				"a neutrino continuation has one white arrow badge")
 			board.directed = true
 			arrows = Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines,
-				[board.fixed[0][2], kind], board, Paper.INK, 5.0, {0: true})
-			_expect(arrows.marks.size() == 1 and cos(arrows.marks[0].angle) > 0.9,
-				"the neutrino arrow follows the resolved fermion flow through a reversed stroke")
+				[board.fixed[0][2], kind], board, Paper.INK)
+			_expect(arrows.marks.size() == 2 and arrows.clips[0] != arrows.clips[1],
+				"opposing neutrino strokes keep their arrows until the player corrects them")
 		else:
 			_expect(arrows.marks.size() == 1 and arrows.marks[0].neutral and arrows.marks[0].ink == Color.WHITE
 				and arrows.clips[0] == arrows.clips[1],
@@ -2403,8 +2420,17 @@ func _poem_progress() -> void:
 	game._finish_replay()
 	game._submit()
 	_expect(game.level == 0 and not game.poem.visible, "the old board stays in place during the dissolve")
-	game._process(game.PAGE_DISSOLVE)
-	_expect(game.poem.visible and game.poem.revealed == 1
+	var flight = game._book_flight
+	game._process(0.35)
+	_expect(flight.visible and flight._thumbnail.visible and flight._draft == game.draft
+		and flight._thumbnail.position.x > Paper.FIELD.get_center().x
+		and flight._thumbnail.position.y < Paper.FIELD.get_center().y,
+		"the accepted drawing travels toward the book while the original fades")
+	game._process(0.45)
+	_expect(not flight._thumbnail.visible and flight._book.scale.x > 1.0 and game.chamber._puffs.count > 0,
+		"the book absorbs the thumbnail with a pulse and vapor")
+	game._process(game.PAGE_DISSOLVE - 0.8 + 0.001)
+	_expect(not flight.visible and game.poem.visible and game.poem.revealed == 1
 		and game.poem.poetry.get_child(0).text == game.poem.stanzas[0].text, "the first stanza appears after the dissolve")
 	game._submit()
 	game._process(game.poem.next_delay - 0.01)
@@ -2586,6 +2612,61 @@ func _puzzle_book() -> void:
 	_select_level(game, color + 1, true)
 	_expect(game.level == color + 1 and game.completed[color] and not game.completed[0],
 		"the newly unlocked level is available from the book")
+	game.free()
+
+
+func _book_resume() -> void:
+	var solutions := Moves.solutions()
+	for touch in [false, true]:
+		var game := Game.instantiate()
+		game.get_node("Music").autoplay = false
+		if touch:
+			game._options = PackedStringArray(["--no-motion"])
+		root.add_child(game)
+		for i in 5:
+			_draw_moves(game, solutions[game.draft.board.id], touch)
+			game._submit()
+			game._finish_replay()
+			if i == 4:
+				_select_level(game, 1, touch)
+			_click(Paper.CHECK.get_center(), touch)
+			_continue_interlude(game, touch)
+		_expect(game.level == 5 and game.poem.revealed == 6,
+			"reviewing a page after a solve advances from the new solution and reveals its stanza")
+		_draw_moves(game, [["tl", "a"]], touch)
+		var interrupted = game.session
+		_select_level(game, 1, touch)
+		_select_level(game, 0, touch)
+		_expect(game.level == 0 and game.solved, "an earlier solution can be reviewed from another page")
+		_click(Paper.CHECK.get_center(), touch)
+		if game.chamber.still:
+			_expect(not game._book_flight.visible and game.level == 5, "reduced motion resumes immediately")
+		else:
+			game._process(game.PAGE_DISSOLVE)
+		_expect(game.level == 5 and game.session == interrupted and game.draft.strokes.size() == 1
+			and not game.poem.visible and game._next_level == -1 and game.finger == game.IDLE,
+			"Next returns directly to the interrupted drawing after browsing solved pages")
+		_click(Paper.UNDO.get_center(), touch)
+		_expect(game.draft.strokes.is_empty() and game.draft.can_redo(), "the restored drawing still accepts input")
+		_select_level(game, 1, touch)
+		_select_level(game, game.chapter_starts[1], touch)
+		_expect(game._next_required() == game.level + 1, "choosing a new puzzle cancels the return to the draft")
+		game.free()
+
+
+func _neutrino_controls() -> void:
+	var game := Game.instantiate()
+	root.add_child(game)
+	var index: int = game.boards.find_custom(func(b): return b.id == "w-outgoing-neutrino")
+	for touch in [false, true]:
+		game._open(index)
+		_draw_moves(game, [["n", "a", P.DASH]], touch)
+		_expect(not game.draft.analysis.valid and game.draft.strokes[0][0] == "n",
+			"the dashed arrow keeps the player's direction even when it breaks flow")
+		_click(_point(game, "a").lerp(_point(game, "n"), 0.5), touch)
+		_click(Paper.stroke_action_rect(game.edit_at, 1, true).get_center(), touch)
+		_expect(game.draft.analysis.valid and game.draft.strokes[0][0] == "a",
+			"the reverse action repairs a neutrino stroke")
 	game.free()
 
 

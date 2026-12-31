@@ -95,6 +95,8 @@ func cancel() -> void:
 
 
 func _process(delta: float) -> void:
+	if not source.is_empty() and not chamber.still:
+		view.highlights.queue_redraw()
 	if flash > 0.0:
 		flash = maxf(0.0, flash - delta)
 		queue_redraw()
@@ -282,7 +284,7 @@ func _release(at: Vector2, id: int) -> void:
 		Gesture.DRAW:
 			if second_tap or not tap:
 				var target := view.pick(at)
-				if not source.is_empty() and draft.can_join(source, target, brush):
+				if not source.is_empty() and not target.is_empty() and target != source:
 					if draft.add(source, target, brush):
 						chamber.disturb(chamber.to_local(to_global(view.at(target))))
 						_refresh()
@@ -325,14 +327,14 @@ func _draw_handles() -> void:
 	var target := view.pick(cursor)
 	var active := not source.is_empty() and gesture in [Gesture.NONE, Gesture.DRAW]
 	if active and Model.FIELD.has_point(cursor):
-		var snap := draft.can_join(source, target, brush)
+		var snap := not target.is_empty() and target != source
 		var end := view.at(target) if snap else cursor
 		var collision := snap and draft.propose(source, target, brush).block == Structure.Block.CROSSING
-		var tint := Color(Color.WHITE, 0.5 if collision else 1.0)
+		var tint := Paper.overlap_ink(-1.0 if chamber.still else chamber.seconds) if collision else Color.WHITE
 		canvas.set_meta(Paper.Sketch.FRAME_KEY, view.frame)
 		canvas.draw_set_transform(view.at(source), 0, Vector2.ONE * view.zoom)
 		Notation.gesture_stroke(canvas, Vector2.ZERO, (end - view.at(source)) / view.zoom,
-			brush, tint, draft.board, Notation.STROKE_WIDTH, 0, 0, true)
+			brush, tint, draft.board, Notation.STROKE_WIDTH, 0, 0, true, collision)
 		canvas.draw_set_transform(Vector2.ZERO)
 	if flash > 0.0:
 		canvas.draw_line(anchor, view.at(blocked), Color(Paper.INVALID_INK, flash / 0.28), 6, true)

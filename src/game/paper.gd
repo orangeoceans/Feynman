@@ -51,12 +51,16 @@ static func edit_header(canvas: Node2D, can_reset: bool, can_undo: bool, can_red
 	Icons.paint(canvas, REDO.get_center(), Icons.Glyph.REDO, _action_ink(canvas, REDO, can_redo))
 
 
+static func book_icon(canvas: Node2D, at: Vector2, size := 41.0, ink := INK) -> void:
+	Icons.paint(canvas, at, Icons.Glyph.BOOK, ink, size)
+
+
 static func navigation(text: Lettering, book_visible: bool, debug_level := 0, total := 0) -> void:
 	if debug_level > 0:
 		_label_button(text, DEBUG_SKIP, "Skip %d" % debug_level, INK if debug_level < total else MUTED)
 	if book_visible:
 		var canvas := text.canvas
-		Icons.paint(canvas, BOOK.get_center(), Icons.Glyph.BOOK, _action_ink(canvas, BOOK, true), 41.0)
+		book_icon(canvas, BOOK.get_center(), 41.0, _action_ink(canvas, BOOK, true))
 
 
 static func hover_button(at: Vector2) -> int:
@@ -212,9 +216,7 @@ static func ink_plan(draft: Diagram, settled: bool) -> Dictionary:
 	if draft.ink_plans.has(settled):
 		return draft.ink_plans[settled]
 	var kinds: Array = range(draft.edges.size()).map(func(i: int) -> String: return draft.stroke_kind(i, settled))
-	var neutrino_flow: Variant = draft.analysis.get("reversed_neutrinos") if draft.analysis.valid else null
-	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds,
-		draft.board, INK, Notation.STROKE_WIDTH, neutrino_flow)
+	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds, draft.board, INK)
 	var earlier: Array[PackedVector2Array] = []
 	var lines := []
 	var animated := []
@@ -276,6 +278,12 @@ static func draw_line_ink(canvas: Node2D, draft: Diagram, line: Dictionary, phas
 		line.bend, phase, line.joins, line.clips, sketch)
 
 
+static func overlap_ink(time: float) -> Color:
+	# Keep the warning visible throughout the pulse. Negative time means reduced motion.
+	var brightness := 1.0 if time < 0.0 else 0.5 + 0.5 * cos(TAU * time)
+	return Color(1.0, 0.15 + 0.14 * brightness, 0.16 + 0.09 * brightness, 0.56 + 0.44 * brightness)
+
+
 static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: String, pointer: Vector2,
 		snap: String, hover: String, free_target: bool, settled: bool, selected: int, boson_phase: float,
 		sketch: bool, pulse := 0.0, slot_time := -1.0, rejected := false) -> void:
@@ -300,10 +308,10 @@ static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		var target: Vector2 = pointer if snap.is_empty() else draft.nodes[snap].at
 		var start: Vector2 = draft.nodes[source].at
 		var move := draft.propose(source, snap, brush, target)
-		var crossing := move.block == Diagram.Block.CROSSING
-		var tint := Color(INK if not snap.is_empty() else GRAPHITE, 0.5 if crossing else 1.0)
+		var crossing := move.overlaps()
+		var tint := overlap_ink(slot_time) if crossing else (GRAPHITE if snap.is_empty() else INK)
 		Notation.gesture_stroke(canvas, start, target, brush, tint,
-			draft.board, Notation.STROKE_WIDTH, move.bend, boson_phase, sketch)
+			draft.board, Notation.STROKE_WIDTH, move.bend, boson_phase, sketch, crossing)
 		if free_target and not crossing:
 			point(canvas, pointer, draft.preview_slots(brush, step), true, 0.0, sketch, slot_time, "@preview")
 

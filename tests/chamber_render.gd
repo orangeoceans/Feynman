@@ -215,8 +215,11 @@ func _diagram_impressions() -> void:
 	await _expect_ink(game, points, [], "next step after advancing")
 	_expect(not game.chamber._diagram_mask.dispersing, "the dispersal impulse lasts for one step")
 	points.erase("level number")
+	game._process(game.BookFlight.ARRIVAL)
+	await _expect_ink(game, {"book": Paper.BOOK.get_center()}, ["book"], "the book releases vapor on arrival")
+	await _expect_ink(game, {"book": Paper.BOOK.get_center()}, [], "the arrival burst fires only once")
 	game.chamber.text_condensation_strength = 0.75
-	game._process(game.PAGE_DISSOLVE)
+	game._process(game.PAGE_DISSOLVE - game.BookFlight.ARRIVAL)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	_expect(game.poem.visible and game.poem.revealed == 1, "the poem opens with the text already revealed")
@@ -700,6 +703,43 @@ func _palette_opacity() -> void:
 	view.queue_free()
 
 
+func _crossing_preview() -> void:
+	var view := SubViewport.new()
+	var kinds := [B.SOLID, B.WAVE, P.W, "up:g", "gb"]
+	view.size = Vector2i(260, kinds.size() * 60)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var ink := Node2D.new()
+	view.add_child(ink)
+	var board := B.make(kinds, B.WAVE)
+	for phase in [0.0, 0.5]:
+		ink.draw.connect(func():
+			for i in kinds.size():
+				var a := Vector2(8, i * 60 + 30)
+				Paper.Notation.gesture_stroke(ink, a, a + Vector2(244, 0), kinds[i],
+					Paper.overlap_ink(phase), board, 5.0, 0, 0, true, true), CONNECT_ONE_SHOT)
+		ink.queue_redraw()
+		await RenderingServer.frame_post_draw
+		var frame := view.get_texture().get_image()
+		for i in kinds.size():
+			var red := 0
+			var other := 0
+			for y in range(i * 60, i * 60 + 60):
+				for x in view.size.x:
+					var c := frame.get_pixel(x, y)
+					if c.a < 0.3:
+						continue
+					if c.r > 2.0 * maxf(c.g, c.b):
+						red += 1
+					else:
+						other += 1
+			_expect(red > 400 and other == 0, "blocked %s strokes and marks stay red throughout the pulse" % kinds[i])
+	_expect(Paper.overlap_ink(0.0).a > Paper.overlap_ink(0.5).a and Paper.overlap_ink(-1) == Paper.overlap_ink(0.0),
+		"blocked previews pulse gently or stay bright with reduced motion")
+	view.queue_free()
+
+
 func _w_badge() -> void:
 	var board := B.make([P.W], P.W)
 	B.node(board, "a", 8, 32, B.TERMINAL, P.W)
@@ -811,7 +851,7 @@ func _book_dissolve() -> void:
 	await _expect_ink(game, {"shifted stroke": p + game.diagram_offset, "unshifted": p},
 		["shifted stroke"], "opening the book vaporizes the draft in its displayed position")
 	_expect(not game.chamber._button_wisps[game.chamber.front].visible, "the hidden button stops emitting in the book")
-	await create_timer(game.PAGE_DISSOLVE + 0.08).timeout
+	await create_timer(game.PAGE_FADE + 0.08).timeout
 	await RenderingServer.frame_post_draw
 	_expect(not game._replay_group.visible and is_equal_approx(game.puzzle_book.modulate.a, 1.0),
 		"the draft fades fully and leaves the transparent book visible")
@@ -905,6 +945,7 @@ func _run() -> void:
 	await _badge_and_stroke_edges()
 	await _hadron_symbols()
 	await _palette_opacity()
+	await _crossing_preview()
 	await _w_badge()
 	await _sketch_frames()
 	await _book_dissolve()

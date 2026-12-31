@@ -1,5 +1,6 @@
 extends Node2D
 
+const BookFlight := preload("res://src/game/book_flight.gd")
 const Palette := preload("res://src/game/palette.gd")
 const LiveInk := preload("res://src/game/live_ink.gd")
 const Session := preload("res://src/game/play_session.gd")
@@ -26,11 +27,14 @@ const COMPARE_TIME := 1.05
 const CROSSING_FLASH := 0.28
 const INK_POLISH := 0.13
 const INK_FRAME_TIME := 0.18
-const PAGE_DISSOLVE := 0.46
+const PAGE_FADE := 0.46
+const PAGE_DISSOLVE := BookFlight.DURATION
 const SOLVE_PAUSE := 0.5
 
 enum Interlude { DISSOLVE, READ, LEAVE }
 
+var _book_flight := BookFlight.new()
+var _book_return: Session
 var _palette := Palette.new()
 var _live := LiveInk.new()
 var session := Session.new()
@@ -117,6 +121,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	add_child(_live)
 	add_child(_palette)
+	add_child(_book_flight)
 	debug_tools = debug_tools or "--debug" in _options or "debug=1" in _options
 	show_hints = show_hints or "--hints" in _options or "hints=1" in _options
 	show_notes = not show_hints and "captions=0" not in _options and "--no-captions" not in _options
@@ -199,6 +204,13 @@ func _open(index: int) -> void:
 	_next_level = -1
 	poem.hide()
 	self_modulate.a = 1.0
+	_book_flight.hide()
+	if _book_return != null and _book_return.level == index:
+		_show_session(_book_return)
+		_book_return = null
+		return
+	if not solutions.has(index):
+		_book_return = null
 	_start(boards[index], solutions.get(index), index)
 
 
@@ -208,8 +220,10 @@ func _advance() -> void:
 	_interlude = Interlude.DISSOLVE
 	_interlude_elapsed = 0.0
 	_poem_ready = false
-	chamber.dissolve_ink(_draw_departing_page)
-	if chamber.still:
+	if not chamber.still:
+		_book_flight.launch(draft, session.boson_phase)
+		chamber.dissolve_ink(_draw_departing_page)
+	else:
 		_step_interlude(0.0)
 
 
@@ -217,7 +231,14 @@ func _step_interlude(dt: float) -> void:
 	_interlude_elapsed += dt
 	match _interlude:
 		Interlude.DISSOLVE:
+			_book_flight.seek(_interlude_elapsed, chamber)
 			if chamber.still or _interlude_elapsed >= PAGE_DISSOLVE:
+				if _book_return != null:
+					_open(_next_level)
+					if not _can_advance():
+						return
+					# The interrupted puzzle was already solved but its poem is still due.
+					_next_level = _next_required()
 				_interlude = Interlude.READ
 				_interlude_elapsed = 0.0
 				self_modulate.a = 1.0
@@ -225,7 +246,7 @@ func _step_interlude(dt: float) -> void:
 				poem.present()
 				_poem_ready = _poem_levels.has(level) or not poem.has_next
 			else:
-				self_modulate.a = 1.0 - smoothstep(0.0, PAGE_DISSOLVE, _interlude_elapsed)
+				self_modulate.a = 1.0 - smoothstep(0.0, PAGE_FADE, _interlude_elapsed)
 		Interlude.READ:
 			if not _poem_ready and _interlude_elapsed >= poem.next_delay:
 				_poem_levels[level] = true
@@ -242,9 +263,13 @@ func _step_interlude(dt: float) -> void:
 
 
 func _start(board: Dictionary, solution: Diagram = null, index := -1) -> void:
-	chamber.clear_diagram()
 	var next := Session.new()
 	next.start(level if index < 0 else index, board, show_notes, solution)
+	_show_session(next)
+
+
+func _show_session(next: Session) -> void:
+	chamber.clear_diagram()
 	session = next
 	_last_emitter = ""
 	_cancel()
@@ -482,7 +507,7 @@ func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
 	var chapter: int = draft.board.chapter
 	var number := level + 1 if playtesting else level - chapter_starts[chapter] + 1
 	Paper.level_number(text, chapter, number)
-	Paper.navigation(text, not playtesting, level + 1 if debug_tools and not playtesting else 0, boards.size())
+	Paper.navigation(text, not playtesting and _next_level < 0, level + 1 if debug_tools and not playtesting else 0, boards.size())
 	if playtesting:
 		Paper.editor_return(text)
 
@@ -537,7 +562,7 @@ func _status() -> String:
 			match draft.nodes[source].role:
 				Boards.PORT: return "Loose tip · Continue the same kind of line"
 				Boards.JUNCTION: return "Junction · Lines can meet here"
-		if brush == P.W or (draft.board.get("directed", false) and P.matter(brush) and not P.neutrino(brush)):
+		if brush == P.W or (draft.board.get("directed", false) and P.matter(brush)):
 			return "The arrow points from start to end"
 		return "Choose an end or empty space" if draft.can_place() else "Choose where the stroke ends"
 	if not session.feedback.is_empty():
@@ -659,6 +684,9 @@ func _choose_from_book(index: int) -> void:
 	if spatial:
 		workbench.open(index - boards.size())
 	elif index != level or solved:
+		# Browsing several completed pages must not replace the interrupted drawing.
+		if _book_return == null and index != level and solutions.has(index):
+			_book_return = session
 		_open(index)
 
 
@@ -699,8 +727,8 @@ func _open_puzzle_book() -> void:
 		chamber.dissolve_diagram(draft, diagram_offset, solved)
 		_book_ink = replay.opacity(replay.story_at(_playback_elapsed())) if replay != null else 1.0
 	_book_transition = create_tween().set_parallel()
-	_book_transition.tween_method(_fade_book_ink, _book_ink, 0.0, PAGE_DISSOLVE).set_trans(Tween.TRANS_SINE)
-	_book_transition.tween_property(puzzle_book, "modulate:a", 1.0, PAGE_DISSOLVE * 0.62).set_delay(PAGE_DISSOLVE * 0.38)
+	_book_transition.tween_method(_fade_book_ink, _book_ink, 0.0, PAGE_FADE).set_trans(Tween.TRANS_SINE)
+	_book_transition.tween_property(puzzle_book, "modulate:a", 1.0, PAGE_FADE * 0.62).set_delay(PAGE_FADE * 0.38)
 
 
 func _fade_book_ink(alpha: float) -> void:
@@ -859,6 +887,8 @@ func _unlocked(index: int) -> bool:
 
 
 func _next_required() -> int:
+	if _book_return != null:
+		return _book_return.level
 	var next := level + 1
 	while next < boards.size() and boards[next].get("optional", false):
 		next += 1
@@ -878,7 +908,7 @@ func _move(at: Vector2) -> void:
 
 func _target() -> String:
 	var near := draft.nearest(pointer, SNAP)
-	return near if draft.can_join(source, near, brush) else ""
+	return near if near != source else ""
 
 
 func _free_target() -> bool:
@@ -902,16 +932,14 @@ func _release(screen_at: Vector2, id: int) -> void:
 	if Paper.FIELD.has_point(at):
 		var target := _target()
 		var move := draft.propose(source, target, brush, at)
-		if move.block == Diagram.Block.CROSSING:
+		if move.overlaps():
 			session.clear_feedback()
-			session.feedback = "Lines can only meet at a shared point."
+			session.feedback = ("Place the junction in empty space. Crossing lines don’t join."
+				if move.block == Diagram.Block.ON_INK else "Lines can only meet at a shared point.")
 			var edge := Diagram.Stroke.gesture(draft.nodes[source].at, move.target, brush, move.bend)
 			session.crossing_path = Notation.trace_path(edge[0], edge[1], brush, draft.board, Diagram.Path.bend(edge), session.boson_phase)
 			session.crossing_gluon = P.gluon(brush)
 			session.crossing_time = CROSSING_FLASH
-		elif move.block == Diagram.Block.ON_INK:
-			session.clear_feedback()
-			session.feedback = "Place the junction in empty space. Crossing lines don’t join."
 		elif (not target.is_empty() or _free_target()) and draft.commit(move, Diagram.Stroke.backwards(brush)):
 			chamber.place_line(draft, diagram_offset)
 			session.clear_feedback()

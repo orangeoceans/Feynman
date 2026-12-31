@@ -20,7 +20,11 @@ class Proposal:
 	var bend := 0.0
 	var block := Block.NONE
 
+	func overlaps() -> bool:
+		return block == Block.CROSSING or block == Block.ON_INK
+
 const POINT_CLEARANCE := 2.5
+const INK_CLEARANCE := 17.0
 var revision := 0
 var ink_plans := {}
 var _pending: Proposal
@@ -132,7 +136,7 @@ func slots(id: String, step := -1) -> Array:
 			_slots[id] = Slots.new([Slots.symbol(stroke_kind(links[0]))] if links.size() == 1 else Slots.plain(count))
 		elif board.has("species"):
 			_slots[id] = Slots.combine(count, ChapterRules.open_legs(id, node, board, _patterns,
-				links, edges, analysis.flow_domains))
+				links, edges, analysis.domains))
 		else:
 			_slots[id] = Slots.opening(board, links, edges, count, id in analysis.mismatches)
 	return _slots[id].at(step)
@@ -146,7 +150,7 @@ func preview_slots(brush: String, step := -1) -> Array:
 			var four: bool = board.get("free_four_way", false)
 			var tip := {"role": Board.JUNCTION, "capacity": 4 if four else 3, "flexible_capacity": four}
 			_slots[key] = Slots.combine(tip.capacity - 1, ChapterRules.open_legs("tip", tip, board,
-				_patterns, [0], [edge], [ChapterRules.choices(board, brush)]))
+				_patterns, [0], [edge], [P.choices(brush, board.species)]))
 		else:
 			_slots[key] = Slots.opening(board, [0], [edge], 2)
 	return _slots[key].at(step)
@@ -156,20 +160,20 @@ func can_place() -> bool:
 	return nodes.size() - board.nodes.size() < board.free_junctions
 
 
-func can_join(from: String, to: String, brush := "") -> bool:
-	if from == to or not can_attach(to):
-		return false
+# A forbidden second connection previews the path it would cover. Authored
+# parallel arcs between the same two points remain distinct.
+func _duplicate(from: String, to: String, brush: String) -> int:
 	for i: int in analysis.links[from]:
 		var edge: Array = edges[i]
 		if to not in [edge[0], edge[1]]:
 			continue
-		if not board.get("parallel_lines", false) or brush.is_empty():
-			return false
+		if not board.get("parallel_lines", false):
+			return i
 		if P.matter(edge[2]) == P.matter(brush):
 			var rise := Path.authored(board, from, to, brush)
 			if is_zero_approx(rise) or is_equal_approx(rise, _bend_from(edge, from)):
-				return false
-	return true
+				return i
+	return -1
 
 
 func _bend_from(edge: Array, from: String) -> float:
@@ -202,7 +206,7 @@ func crosses(from: String, to: String, target: Vector2, rise: float) -> bool:
 
 func over_ink(at: Vector2) -> bool:
 	for path: PackedVector2Array in centerlines:
-		if Path.distance_squared(at, path) < 17.0 ** 2:
+		if Path.distance_squared(at, path) < INK_CLEARANCE ** 2:
 			return true
 	return false
 
@@ -248,15 +252,21 @@ func propose(from: String, to: String, brush: String, at := Vector2.ZERO) -> Pro
 	if not can_attach(from) or not _accepts_brush(from, to, brush):
 		move.block = Block.CONNECTION
 		return move
+	if not to.is_empty() and from != to:
+		var duplicate := _duplicate(from, to, brush)
+		if duplicate >= 0:
+			move.bend = _bend_from(edges[duplicate], from)
+			move.block = Block.CROSSING
+			return move
 	move.bend = preview_bend(from, target, to, brush)
 	if crosses(from, to, target, move.bend):
 		move.block = Block.CROSSING
 	elif to.is_empty():
-		if not can_place():
-			move.block = Block.CONNECTION
-		elif over_ink(target):
+		if target.distance_to(nodes[from].at) > INK_CLEARANCE and over_ink(target):
 			move.block = Block.ON_INK
-	elif not can_join(from, to, brush):
+		elif not can_place():
+			move.block = Block.CONNECTION
+	elif from == to or not can_attach(to):
 		move.block = Block.CONNECTION
 	return move
 
@@ -305,7 +315,7 @@ func can_reverse(index: int) -> bool:
 		return false
 	var kind: String = strokes[index][2]
 	return (kind == P.W or kind in P.COLOR_CURLS
-		or (board.get("directed", false) and P.matter(kind) and not P.neutrino(kind)))
+		or (board.get("directed", false) and P.matter(kind)))
 
 
 func replace(index: int, brush: String, reverse := false) -> bool:
