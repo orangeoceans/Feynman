@@ -64,6 +64,7 @@ func _run() -> void:
 	_interaction_review()
 	_revision_controls()
 	_solution_replay()
+	_failed_replay()
 	_opening_replay()
 	_weave_replay()
 	_replay_campaign()
@@ -365,6 +366,66 @@ func _expect(ok: bool, message: String) -> void:
 		printerr("FAIL: ", message)
 
 
+func _failed_replay() -> void:
+	var game := Game.instantiate()
+	root.add_child(game)
+	game._open(3)
+	var draft: Diagram = game.draft
+	draft.add("j", "b", B.WAVE)
+	var offset: Vector2 = game.diagram_offset
+	var before := draft.strokes.duplicate(true)
+	game._submit()
+	var replay: Replay = game.replay
+	_expect(replay != null and not game.solved and game.figure == null and not game.completed[3]
+		and not game.book_solutions.has(3), "bad checks replay without accepting or revealing a solution")
+	_expect(replay.tracks.size() == 2 and replay.tracks.all(func(t):
+		return t.to == "j" and t.stopped and t.alpha_at(replay.duration) > 0.0)
+		and game.session.faults.arrows.is_empty(), "two incoming particles stop at the type error without emitting")
+	var photon: Replay.Track = replay.tracks.filter(func(t): return t.kind == B.WAVE).front()
+	_expect(photon.bright_segment(1.0)[-1].is_equal_approx(draft.nodes.j.at)
+		and photon.packet_range(1.0).x < photon.distance, "a stopped photon holds its front at the bad point")
+	game._process(replay.play_time * 0.5)
+	_expect(game.diagram_offset == offset, "failed checks stay aligned with the editing position")
+	game._process(replay.play_time)
+	_expect(game.replay == null and game.draft == draft and draft.strokes == before and draft.can_undo()
+		and game.session.faults.stops.has("j"), "return to the same editable draft with its diagnosis")
+	game._undo()
+	_expect(game.session.faults.stops.is_empty() and draft.can_redo(), "undo clears the changed warning")
+
+	game._open(game.chapter_starts[1] + 2)
+	draft = game.draft
+	var moves: Array = Moves.solutions()["a-exchange"]
+	_draw_moves(game, [["a", "tlp", B.SOLID]] + moves.slice(1), true)
+	game._submit()
+	replay = game.replay
+	_expect(replay.tracks.any(func(t): return t.to == "tlp" and t.stopped)
+		and replay.tracks.any(func(t): return t.to == "br" and t.lands)
+		and replay.tracks.all(func(t): return not replay.impacts.has(t.from)),
+		"a backwards join blocks the upper path while the other electron continues")
+	var hints := Paper.swaps(draft, game.session.faults)
+	_expect(hints.size() == 1 and hints.values()[0].stroke == 0 and game.session.faults.arrows.has("a")
+		and game.session.faults.arrows.has("tlp"), "both errors point to one editable badge")
+	_expect(Paper.swaps(draft, game.session.faults, replay.impacts, 0.0).is_empty(),
+		"the arrow warning waits for impact")
+	game._process(replay.play_time)
+	_click(hints.keys()[0], true)
+	_expect(draft.analysis.valid and not game.solved and game.session.faults.arrows.is_empty(),
+		"tapping the swap repairs the direction and leaves Check to the player")
+	game._submit()
+	_expect(game.solved and game.replay.impacts.is_empty(), "corrected checks play the normal solution")
+
+	game._open(5)
+	_draw_moves(game, [["tl", "a", B.SOLID]], false)
+	game._submit()
+	game._process(game._play_time())
+	_draw_moves(game, [["bl", "a", B.SOLID]], false)
+	_expect(not game.session.faults.stops.has("a") and game.session.faults.stops.has("b"),
+		"connecting one junction preserves the other junction's warning")
+	game._reset()
+	_expect(game.session.faults.stops.is_empty(), "reset removes all warnings")
+	game.free()
+
+
 func _solution_replay() -> void:
 	var boards := {}
 	for board in Chapters.all():
@@ -656,6 +717,24 @@ func _expect_compton_replay(draft: Diagram, incoming: String, outgoing: String) 
 			"absorption precedes emission and both tracks span their full strokes")
 
 
+# The alternate direction can also be valid. Verify the suggested fix against
+# the rules instead of comparing it to the authored solution.
+func _check_reversals(draft: Diagram) -> void:
+	for i in draft.strokes.size():
+		if not draft.can_reverse(i):
+			continue
+		var trial: Diagram = draft.copy()
+		if not trial.replace(i, trial.strokes[i][2], true) or trial.analysis.valid:
+			continue
+		var faults := Paper.CheckFeedback.new()
+		faults.inspect(trial)
+		var hints := Paper.swaps(trial, faults)
+		if hints.size() == 1:
+			var index: int = hints.values()[0].stroke
+			trial.replace(index, trial.strokes[index][2], true)
+		_expect(trial.analysis.valid, "%s reversed stroke %d has a working single-swap hint" % [draft.board.id, i])
+
+
 func _replay_campaign() -> void:
 	var answers := Moves.solutions()
 	var boards := Chapters.all()
@@ -673,6 +752,7 @@ func _replay_campaign() -> void:
 				draft.add(move[0], "", brush, move[1])
 			else:
 				draft.add(move[0], board.tag[1] if move[1] == null else move[1], brush)
+		_check_reversals(draft)
 		for mark: Dictionary in FigureNote.new(board.id).callouts:
 			var point := FigureNote.Callout.target(draft, mark)
 			_expect(B.FIELD.has_point(point) and draft.centerlines.any(
@@ -1570,7 +1650,8 @@ func _playthrough() -> void:
 		var touch := i % 2 == 1
 		if i == 0:
 			_click(Paper.CHECK.get_center(), touch)
-			_expect(not game.solved and game.session.flash == 0.0, "Check is inactive on a disconnected board")
+			_expect(not game.solved and game.replay != null and game.replay.impacts.has("lp"),
+				"Check replays the fixed ink even before the first stroke")
 			_drag(_point(game, "lp"), Vector2(320, 329), touch)
 			_expect(game.draft.strokes.is_empty(), "missing a snap target leaves the fixed board intact")
 		if game.draft.board.id == "o-corner":

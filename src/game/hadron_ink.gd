@@ -60,17 +60,6 @@ static func draw(canvas: CanvasItem, nodes: Dictionary, group: Dictionary, state
 			canvas.draw_line(at - arm, at + arm, WARNING, 4, true)
 
 
-# Encircle the original arrow, including a span that continues through ports.
-static func warn_flow(canvas: CanvasItem, outlines: Array, pulse: float) -> void:
-	for diamond: PackedVector2Array in outlines:
-		var center := diamond[0].lerp(diamond[2], 0.5)
-		var rim := PackedVector2Array()
-		for point in diamond:
-			rim.append(point.move_toward(center, -8 - pulse * 5))
-		rim.append(rim[0])
-		canvas.draw_polyline(rim, WARNING, 3, true)
-
-
 # Two pieces along the base, then the tip. Flip the entire cluster for negative charge.
 static func _trio(canvas: CanvasItem, at: Vector2, inks: Array, sketch: bool, scale: float, sign := 1) -> void:
 	const OFFSETS := [Vector2(-11, 10), Vector2(11, 10), Vector2(0, -10)]

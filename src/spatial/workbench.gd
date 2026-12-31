@@ -34,6 +34,7 @@ var chamber: Chamber
 var brush := ""
 var erasing := false
 var rejected := false
+var faults := Paper.CheckFeedback.new()
 var replay: Replay
 var elapsed := 0.0
 var gesture := Gesture.NONE
@@ -73,7 +74,7 @@ func open(index: int) -> void:
 	if not drafts.has(level):
 		drafts[level] = Structure.new(boards[level])
 	draft = drafts[level]
-	replay = null
+	faults = Paper.CheckFeedback.new()
 	brush = draft.board.brush
 	palette.configure(draft.board)
 	erasing = false
@@ -82,6 +83,8 @@ func open(index: int) -> void:
 
 
 func _refresh() -> void:
+	replay = null
+	faults.edited(draft)
 	rejected = false
 	flash = 0.0
 	source = ""
@@ -106,18 +109,23 @@ func _process(delta: float) -> void:
 	if replay != null:
 		elapsed += delta
 		if elapsed >= replay.play_time:
-			replay = null
-			_refresh()
+			_finish_replay()
 		elif elapsed >= 0.0:
 			view.animate(replay, elapsed)
+			view.highlights.queue_redraw()
+
+
+func _finish_replay() -> void:
+	replay = null
+	view.build(draft, completed.has(level))
+	queue_redraw()
 
 
 func _submit() -> void:
 	if finger != IDLE:
 		return
 	if replay != null:
-		replay = null
-		_refresh()
+		_finish_replay()
 	elif completed.has(level):
 		open(level + 1)
 	elif draft.analysis.valid:
@@ -130,7 +138,11 @@ func _submit() -> void:
 		elapsed = 0.0 if chamber.still else -0.5
 		queue_redraw()
 	else:
+		source = ""
 		rejected = true
+		faults.inspect(draft)
+		replay = Replay.new(draft, 0, faults.stops)
+		elapsed = 0.0
 		queue_redraw()
 
 
@@ -314,7 +326,7 @@ func _draw() -> void:
 		Paper.edit_header(self, draft.can_undo() or draft.can_redo(), draft.can_undo(), draft.can_redo())
 		palette.present(brush, erasing)
 	draw_set_transform(check_offset)
-	Paper.check_button(self, solved, true, 0, solved and replay == null, rejected)
+	Paper.check_button(self, true, 0, solved and replay == null)
 	if solved and replay == null:
 		Paper.retry_button(self)
 	draw_set_transform(Vector2.ZERO)
@@ -340,10 +352,11 @@ func _draw_handles() -> void:
 		canvas.draw_set_transform(Vector2.ZERO)
 	if flash > 0.0:
 		canvas.draw_line(anchor, view.at(blocked), Color(Paper.INVALID_INK, flash / 0.28), 6, true)
-	if rejected and not draft.analysis.connected:
+	if rejected and replay == null and not draft.analysis.connected and faults.stops.is_empty():
 		Paper.separate_pieces(canvas, view.at, draft.analysis.components, 0.0, draft.analysis.incomplete)
 	for id in draft.nodes:
-		var bad: bool = rejected and (id in draft.analysis.incomplete or id in draft.analysis.mismatches)
 		var selected: bool = id == source or (id == target and not erasing and gesture in [Gesture.NONE, Gesture.DRAW])
-		if bad or selected:
-			canvas.draw_circle(view.at(id), 22 * view.zoom, Paper.INVALID_INK if bad else Paper.INK, false, 2.5, true)
+		if selected:
+			canvas.draw_circle(view.at(id), 22 * view.zoom, Paper.INK, false, 2.5, true)
+		if faults.stops.has(id) and (replay == null or replay.story_at(elapsed) >= replay.impacts[id]):
+			Paper.point_warning(canvas, view.at(id), draft.remaining(id), view.zoom)

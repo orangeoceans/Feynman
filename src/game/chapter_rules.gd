@@ -152,6 +152,19 @@ static func _patterns(node: Dictionary, board: Dictionary, groups: Dictionary) -
 	return pairs
 
 
+static func accepts(id: String, node: Dictionary, board: Dictionary, groups: Dictionary,
+		incident: Array, edges: Array) -> bool:
+	var domains := []
+	domains.resize(edges.size())
+	for i in incident:
+		domains[i] = P.choices(edges[i][2], board.species)
+	for pattern: Array in _patterns(node, board, groups):
+		if pattern.size() == incident.size() and not _rows(id, pattern, incident, edges, domains,
+				board.directed, board.get("w_charge", false)).is_empty():
+			return true
+	return false
+
+
 # Reuse the validator's matching, including direction and color flow. Only keep
 # interactions whose remaining legs can all be drawn with this palette.
 static func open_legs(id: String, node: Dictionary, board: Dictionary, groups: Dictionary,

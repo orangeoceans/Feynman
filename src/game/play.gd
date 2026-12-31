@@ -172,8 +172,10 @@ func _toggle_spatial() -> void:
 
 
 func _edit_weight() -> float:
+	if not solved:
+		return 1.0
 	if replay == null or chamber.still:
-		return 0.0 if solved else 1.0
+		return 0.0
 	return 1.0 - replay.entrance(replay.story_at(_playback_elapsed()))
 
 
@@ -331,7 +333,7 @@ func _process(dt: float) -> void:
 	if is_instance_valid(editor) and editor.visible:
 		return
 	_animate_ink(dt)
-	if not solved:
+	if not solved and replay == null:
 		_pulse_points(dt, draft, _palette)
 	if not chamber.still and replay == null and ((Notation.scrolls(brush) and not source.is_empty())
 			or draft.edges.any(func(edge: Array) -> bool: return Notation.scrolls(edge[2]))):
@@ -350,7 +352,7 @@ func _process(dt: float) -> void:
 		var previous := _playback_elapsed()
 		session.replay_elapsed += dt
 		if _playback_elapsed() > previous:
-			chamber.trace_replay(replay, previous, _playback_elapsed())
+			chamber.trace_replay(replay, previous, _playback_elapsed(), diagram_offset)
 		if session.replay_elapsed >= _play_time():
 			_finish_replay()
 		queue_redraw()
@@ -448,7 +450,7 @@ func _draw() -> void:
 		Paper.overlay(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
 			solved, selected_stroke, session.boson_phase, not solved, _pulse, -1.0 if chamber.still else _pulse_time,
-			session.rejected)
+			session.faults if session.rejected else null)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:
@@ -461,7 +463,10 @@ func _draw() -> void:
 		if comparing:
 			Paper.companion(self, board, session.comparison.edge, playback - replay.play_time, session.boson_phase)
 		else:
-			replay.draw(self, story_time)
+			replay.draw(self, story_time, diagram_offset)
+		if not solved:
+			draw_set_transform(diagram_offset)
+			Paper.rejection(self, draft, session.faults, replay.impacts, story_time)
 	if crossing_time > 0.0:
 		var alpha := smoothstep(0.0, CROSSING_FLASH * 0.75, crossing_time)
 		var tint := Color(Paper.INVALID_INK, alpha)
@@ -469,14 +474,12 @@ func _draw() -> void:
 			Notation.draw_gluon(self, crossing_path, P.CURL, tint)
 		else:
 			draw_polyline(crossing_path, tint, Notation.STROKE_WIDTH, true)
-	if session.rejected and session.pieces.is_empty():
-		Paper.rejection(self, draft, maxf(session.flash, 0.22))
-	if not session.pieces.is_empty():
-		Paper.separate_pieces(self, func(id): return draft.nodes[id].at, session.pieces, session.flash, session.unfinished)
-	if not session.unfinished.is_empty():
-		Paper.unfinished(self, draft, session.unfinished)
-	if not session.conflict.is_empty():
-		Paper.conflict_region(self, draft, session.conflict)
+	if not solved and replay == null:
+		if not session.pieces.is_empty() and session.faults.stops.is_empty():
+			Paper.separate_pieces(self, func(id): return draft.nodes[id].at, session.pieces, session.flash, session.unfinished)
+		if not session.conflict.is_empty():
+			Paper.conflict_region(self, draft, session.conflict)
+		Paper.rejection(self, draft, session.faults)
 	if selected_stroke >= 0:
 		Paper.stroke_actions(self, edit_at, draft.can_reverse(selected_stroke), labels)
 	if tag_picker:
@@ -493,7 +496,7 @@ func _draw_note(text: Chamber.Lettering) -> void:
 		if not solved:
 			Paper.goal(text, draft.board.get("optional", false), not draft.strokes.is_empty())
 		Paper.status(text, _status(), _palette.panel_end + 18)
-	elif session.rejected and draft.board.has("hadrons"):
+	elif session.rejected and replay == null and draft.board.has("hadrons"):
 		Paper.status(text, session.feedback, _palette.panel_end + 18)
 	elif _caption_visible():
 		if replay == null:
@@ -517,7 +520,7 @@ func _draw_controls(text: Chamber.Lettering, shown_brush: String) -> void:
 	if not solved:
 		_draw_edit_controls(canvas, shown_brush)
 	canvas.draw_set_transform(check_offset)
-	Paper.check_button(canvas, solved, session.checkable(), session.flash, _can_advance(), session.rejected)
+	Paper.check_button(canvas, session.checkable(), session.flash, _can_advance())
 	canvas.draw_set_transform(Vector2.ZERO)
 	if _can_edit_solution():
 		Paper.retry_button(canvas)
@@ -764,6 +767,15 @@ func _notification(what: int) -> void:
 func _press(screen_at: Vector2, id: int) -> void:
 	if finger != IDLE:
 		return
+	var hints := {}
+	if not solved and not aiming and not session.erasing and selected_stroke < 0 and not tag_picker:
+		# Only the swap icons already visible at the time of the tap are interactive.
+		hints = Paper.swaps(draft, session.faults) if replay == null else Paper.swaps(
+			draft, session.faults, replay.impacts, replay.story_at(_playback_elapsed()))
+	if not solved and replay != null:
+		_finish_replay()
+		if Paper.CHECK.has_point(screen_at - check_offset):
+			return
 	if playtesting and Paper.EDITOR.has_point(screen_at):
 		_open_editor()
 		return
@@ -796,6 +808,13 @@ func _press(screen_at: Vector2, id: int) -> void:
 		session.tag_shortcut = false
 		return
 	var at := screen_at - diagram_offset
+	for swap: Vector2 in hints:
+		if swap.distance_to(at) < 20.0:
+			var i: int = hints[swap].stroke
+			if draft.can_reverse(i) and draft.replace(i, draft.strokes[i][2], true):
+				session.clear_feedback()
+			_cancel()
+			return
 	var tag: Array = draft.board.get("tag", [])
 	var start := draft.nearest(at, SNAP)
 	var taps_tag: bool = not tag.is_empty() and (start == tag[0]
@@ -983,6 +1002,7 @@ func _reset() -> void:
 func _undo(redo := false) -> void:
 	if solved:
 		return
+	_finish_replay()
 	_cancel()
 	var changed := draft.redo() if redo else draft.undo()
 	if changed:
@@ -998,13 +1018,15 @@ func _submit() -> void:
 		return
 	if finger != IDLE or not session.checkable():
 		return
+	if replay != null:
+		_finish_replay()
+		return
 	if solved:
-		if replay != null:
-			_finish_replay()
-		elif _can_advance():
+		if _can_advance():
 			_advance()
 		return
 	_cancel()
+	_replay_board = null
 	var offset := diagram_offset
 	if not session.submit(show_notes):
 		return
@@ -1030,7 +1052,7 @@ func _edit_solution() -> void:
 
 
 func _solve_pause() -> float:
-	return 0.0 if chamber.still else SOLVE_PAUSE
+	return 0.0 if chamber.still or not solved else SOLVE_PAUSE
 
 
 func _playback_elapsed() -> float:
@@ -1048,7 +1070,8 @@ func _play_time() -> float:
 func _finish_replay() -> void:
 	if replay == null:
 		return
-	chamber.restore_diagram(draft)
+	if solved:
+		chamber.restore_diagram(draft)
 	session.finish_replay()
 	queue_redraw()
 

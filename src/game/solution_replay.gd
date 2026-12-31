@@ -1,5 +1,5 @@
 extends RefCounted
-## A read-only sketch of a solved diagram, not a simulation of its interactions.
+## A read-only replay of a checked diagram.
 
 const B := preload("res://src/game/boards.gd")
 const Diagram := preload("res://src/game/diagram.gd")
@@ -40,6 +40,8 @@ class Track:
 	var mode := TRAVEL
 	var contact := false
 	var lands := false
+	var stopped := false
+	var initial_phase := 0.0
 	var begin := 0.0
 	var end := 0.0
 
@@ -76,7 +78,7 @@ class Track:
 	func packet_range(phase: float, after_contact := 0.0, counterflow := false) -> Vector2:
 		# On a synced exchange the leading edge makes contact before the packet clears.
 		var clearance := packet_length()
-		var travelled := (distance if contact else distance + clearance) * phase + clearance * after_contact
+		var travelled := (distance if contact or stopped else distance + clearance) * phase + clearance * after_contact
 		var tail := travelled - clearance
 		return Vector2(distance - travelled, distance - tail) if counterflow else Vector2(tail, travelled)
 
@@ -116,11 +118,13 @@ class Track:
 		return points[i].lerp(points[mini(i + 1, points.size() - 1)], sample - i)
 
 	func progress_at(elapsed: float) -> float:
-		return clampf(inverse_lerp(begin, end, elapsed), 0.0, 1.0)
+		return lerpf(initial_phase, 1.0, clampf(inverse_lerp(begin, end, elapsed), 0.0, 1.0))
 
 	func alpha_at(elapsed: float) -> float:
 		if elapsed < begin or begin == end:
 			return 0.0
+		if stopped:
+			return 1.0
 		if contact:
 			return 1.0 - smoothstep(0.0, contact_clear_time(), elapsed - end)
 		if mode != TRAVEL:
@@ -132,6 +136,7 @@ class Track:
 
 
 var tracks: Array[Track] = []
+var impacts := {}
 var duration := 0.0
 var play_time := 0.0
 var _contacts: Array[Vector3] = []
@@ -139,9 +144,11 @@ var _board: Dictionary
 var _boson_phase := 0.0
 
 
-func _init(draft: Diagram, boson_phase := 0.0) -> void:
+func _init(draft: Diagram, boson_phase := 0.0, stops := {}) -> void:
 	_board = draft.board
 	_boson_phase = boson_phase
+	for id in stops:
+		impacts[id] = INF
 	var ids := draft.nodes.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var p: Vector2 = draft.nodes[a].at
@@ -156,7 +163,7 @@ func _init(draft: Diagram, boson_phase := 0.0) -> void:
 	# Ports just break a stroke into pieces. Play one mark through each chain.
 	for role in [false, true]:
 		for id: String in ids:
-			if (draft.nodes[id].role == B.PORT) != role:
+			if (draft.nodes[id].role == B.PORT and not impacts.has(id)) != role:
 				continue
 			for index: int in draft.analysis.links[id]:
 				if used.has(index):
@@ -201,7 +208,7 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 				track.kind = track.kind[1] + track.kind[0]
 		track.to = to
 		var links: Array = draft.analysis.links[to]
-		if draft.nodes[to].role != B.PORT or links.size() != 2:
+		if impacts.has(to) or draft.nodes[to].role != B.PORT or links.size() != 2:
 			break
 		from = to
 		index = links[1] if links[0] == index else links[0]
@@ -225,7 +232,9 @@ func _chain(draft: Diagram, start: String, index: int, rank: Dictionary, used: D
 
 
 func _schedule(draft: Diagram, ids: Array, incident: Dictionary) -> void:
-	if _board.get("replay_policy") in [B.REPLAY_QED, B.REPLAY_COMPTON]:
+	if not impacts.is_empty():
+		_stop_at_faults(draft, ids, incident)
+	elif _board.get("replay_policy") in [B.REPLAY_QED, B.REPLAY_COMPTON]:
 		_stage_electromagnetism(draft, ids, incident)
 	else:
 		_stage_interactions(draft, incident)
@@ -247,17 +256,61 @@ func _schedule(draft: Diagram, ids: Array, incident: Dictionary) -> void:
 			# Leave a terminal just in time rather than slowing the incoming particle.
 			track.begin = maxf(track.begin, track.end - _leg_time(track).x * scale)
 		track.lands = track.mode == TRAVEL and P.matter(track.kind) and draft.nodes[track.to].role == B.TERMINAL
+		if track.stopped:
+			impacts[track.to] = minf(impacts[track.to], track.end)
 	duration = LEAD
 	for track in tracks:
 		if track.mode == EXCHANGE and not _sync_exchange(track, incident):
 			track.begin = maxf(LEAD, track.end - 0.07)
 			track.end = track.begin + _pulse_span(track, EXCHANGE_SPAN)
-		var hold_time := LANDING if track.lands else HOLD
+		var hold_time := LANDING if track.lands or track.stopped else HOLD
 		if track.contact:
 			hold_time = maxf(hold_time, track.contact_clear_time())
 		duration = maxf(duration, track.end + hold_time)
+	for id in impacts:
+		if is_inf(impacts[id]):
+			impacts[id] = duration - HOLD
 	_merge_contacts()
 	play_time = playback_at(duration)
+
+
+# The success choreography assumes complete rails and rings. For a failed
+# check, walk in page order, keeping independent incoming branches alive.
+func _stop_at_faults(draft: Diagram, ids: Array, incident: Dictionary) -> void:
+	var reached := {}
+	var active := []
+	for id: String in ids:
+		var legs: Array = incident[id]
+		if not legs.any(func(t: Track): return t.to == id):
+			reached[id] = true
+		if not reached.has(id) or (impacts.has(id) and draft.nodes[id].role != B.TERMINAL):
+			continue
+		for track: Track in legs:
+			if track.from == id and track.to != id:
+				active.append(track)
+				track.stopped = impacts.has(track.to)
+				reached[track.to] = true
+	# A fragment with no entrance can still show a particle already in flight.
+	# Never restart a path downstream of an earlier collision.
+	if active.is_empty() and not tracks.is_empty():
+		for track in tracks:
+			if draft.nodes[track.to].role == B.TERMINAL:
+				track.reverse()
+				track.antiparticle = _board.get("directed", false) and P.matter(track.kind) and not track.antiparticle
+				active.append(track)
+				track.stopped = impacts.has(track.to)
+		if active.is_empty():
+			var fragment := tracks[0]
+			fragment.initial_phase = 0.35
+			if fragment.from == fragment.to:
+				fragment.mode = NETWORK
+			fragment.stopped = impacts.has(fragment.to)
+			active.append(fragment)
+	for track in tracks:
+		if track not in active:
+			incident[track.from].erase(track)
+			incident[track.to].erase(track)
+	tracks.assign(active)
 
 
 func _stage_electromagnetism(draft: Diagram, ids: Array, incident: Dictionary) -> void:
@@ -615,7 +668,8 @@ func opacity(elapsed: float) -> float:
 	return lerpf(1.0, 0.22, entrance(elapsed))
 
 
-func draw(canvas: Node2D, elapsed: float) -> void:
+func draw(canvas: Node2D, elapsed: float, offset := Vector2.ZERO) -> void:
+	canvas.draw_set_transform(offset)
 	for track in tracks:
 		var alpha := track.alpha_at(elapsed)
 		if alpha <= 0.0 or track.contact:
@@ -631,13 +685,14 @@ func draw(canvas: Node2D, elapsed: float) -> void:
 				if tail > 0.0:
 					var tint := Notation.stroke_ink(track.kind, _board, Color(Paper.INK, alpha * (0.45 - i * 0.08)))
 					canvas.draw_circle(track.at(tail), 5.5 - i, tint, true, -1, true)
-		_draw_particle(canvas, track, phase, alpha)
+		_draw_particle(canvas, track, phase, alpha, offset)
 	# Put the rounded front over the particles' paper outlines at contact.
 	for track in tracks:
 		var alpha := track.alpha_at(elapsed)
 		if track.contact and alpha > 0.0:
 			var clearing := clampf((elapsed - track.end) / track.contact_clear_time(), 0.0, 1.0)
 			_draw_boson(canvas, track, track.progress_at(elapsed), alpha, clearing)
+	canvas.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_boson(canvas: Node2D, track: Track, phase: float, alpha: float, clearing := 0.0) -> void:
@@ -648,7 +703,7 @@ func _draw_boson(canvas: Node2D, track: Track, phase: float, alpha: float, clear
 		return
 	if P.gluon(track.kind):
 		var packets: Array[Vector2] = [track.packet_range(phase, clearing)]
-		if track.kind in P.COLOR_CURLS:
+		if track.kind in P.COLOR_CURLS and not track.stopped:
 			packets.append(track.packet_range(phase, clearing, true))
 		Notation.draw_gluon(canvas, track.points, track.kind, ink, Notation.STROKE_WIDTH, 8.0, _boson_phase, packets)
 		return
@@ -657,7 +712,7 @@ func _draw_boson(canvas: Node2D, track: Track, phase: float, alpha: float, clear
 		canvas.draw_circle(track.at(phase), Notation.STROKE_WIDTH * 0.5, ink, true, -1, true)
 
 
-func _draw_particle(canvas: Node2D, track: Track, phase: float, alpha: float) -> void:
+func _draw_particle(canvas: Node2D, track: Track, phase: float, alpha: float, offset: Vector2) -> void:
 	var at := track.at(phase)
 	var ink := Color(Paper.INK, alpha)
 	var paper := Color(Paper.PAPER, alpha)
@@ -667,9 +722,9 @@ func _draw_particle(canvas: Node2D, track: Track, phase: float, alpha: float) ->
 		Notation.draw_neutral_marker(canvas, at, Notation.ELECTRON_RADIUS, ink)
 		return
 	if shape == P.QUARK:
-		canvas.draw_set_transform(at, 0.0, Vector2.ONE * QUARK_MARKER_SCALE)
+		canvas.draw_set_transform(at + offset, 0.0, Vector2.ONE * QUARK_MARKER_SCALE)
 		Notation.terminal(canvas, Vector2.ZERO, track.kind, ink, paper, _board)
-		canvas.draw_set_transform(Vector2.ZERO)
+		canvas.draw_set_transform(offset)
 	else:
 		Notation.terminal(canvas, at, track.kind, ink, paper, _board)
 	if _board.get("directed", false) and shape == B.CIRCLE:

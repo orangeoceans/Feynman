@@ -97,6 +97,7 @@ static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: 
 	var markers: Array[Dictionary] = []
 	var clips := {}
 	var gluons := {}
+	var badges := {}
 	for i in edges.size():
 		var kind: String = kinds[i]
 		if clips.has(i) or not (P.gluon(kind) or _has_marker(kind)):
@@ -136,14 +137,15 @@ static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: 
 		if kind in P.COLOR_CURLS and starts[i] == 1:
 			kind = kind[1] + kind[0]
 		if P.gluon(kind):
-			gluons[i] = {"path": path, "kind": kind}
+			gluons[i] = {"path": path, "kind": kind, "span": span}
 			continue
 		var marks := direction_marks(path, kind, ink, board, width)
 		markers.append_array(marks)
 		var disks := marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.outline)
 		for index in span:
 			clips[index] = disks
-	return {"marks": markers, "clips": clips, "gluons": gluons}
+			badges[index] = marks
+	return {"marks": markers, "clips": clips, "gluons": gluons, "badges": badges}
 
 
 static func _neutral_marker(kind: String) -> bool:

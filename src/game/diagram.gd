@@ -318,6 +318,30 @@ func can_reverse(index: int) -> bool:
 		or (board.get("directed", false) and P.matter(kind)))
 
 
+# At most four legs. Try the editable orientations against the original rules.
+func direction_options(id: String, group: Variant = null) -> Dictionary:
+	var links: Array = analysis.links[id].duplicate()
+	if group != null:
+		links = group.legs.map(func(leg): return analysis.links[leg][0])
+	var editable := links.filter(func(i): return can_reverse(i - board.fixed.size()))
+	var rows := []
+	var trial := edges.duplicate()
+	for mask in 1 << editable.size():
+		var flips := []
+		for bit in editable.size():
+			var i: int = editable[bit]
+			var flip := (mask & (1 << bit)) != 0
+			trial[i] = Stroke.retype(edges[i], edges[i][2], flip)
+			if flip:
+				flips.append(i)
+		if group != null:
+			if ChapterRules.Hadrons.inspect(group, analysis.links, trial).fault == ChapterRules.Hadrons.Fault.NONE:
+				rows.append(flips)
+		elif ChapterRules.accepts(id, nodes[id], board, _patterns, links, trial):
+			rows.append(flips)
+	return {"links": links, "rows": rows}
+
+
 func replace(index: int, brush: String, reverse := false) -> bool:
 	if index < 0 or index >= strokes.size() or (reverse and not can_reverse(index)):
 		return false

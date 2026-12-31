@@ -12,6 +12,7 @@ const Path := preload("res://src/game/stroke_path.gd")
 const Lettering := preload("res://src/game/chamber_text.gd")
 const Type := preload("res://src/game/document_type.gd")
 const Icons := preload("res://src/game/action_icons.gd")
+const CheckFeedback := preload("res://src/game/check_feedback.gd")
 
 const SIZE := Vector2(1120, 830)
 const FIELD := Board.FIELD
@@ -146,11 +147,15 @@ static func stroke_actions(canvas: Node2D, at: Vector2, reversible: bool, text: 
 				canvas.draw_line(mid + Vector2(-11, -8), mid + Vector2(11, -8), GRAPHITE, 2.5, true)
 				canvas.draw_line(mid + Vector2(-4, -12), mid + Vector2(4, -12), GRAPHITE, 2.5, true)
 			else:
-				for direction: int in [-1, 1]:
-					var p := mid + Vector2(10, -6) * direction
-					canvas.draw_line(p, p - Vector2(20 * direction, 0), GRAPHITE, 2.8, true)
-					canvas.draw_polyline(PackedVector2Array([p - Vector2(5, 5) * direction,
-						p, p - Vector2(5, -5) * direction]), GRAPHITE, 2.8, true)
+				_swap_icon(canvas, mid, GRAPHITE)
+
+
+static func _swap_icon(canvas: CanvasItem, mid: Vector2, tint: Color) -> void:
+	for direction: int in [-1, 1]:
+		var p := mid + Vector2(10, -6) * direction
+		canvas.draw_line(p, p - Vector2(20 * direction, 0), tint, 2.8, true)
+		canvas.draw_polyline(PackedVector2Array([p - Vector2(5, 5) * direction,
+			p, p - Vector2(5, -5) * direction]), tint, 2.8, true)
 
 
 static func goal(text: Lettering, optional: bool, editable: bool) -> void:
@@ -173,14 +178,12 @@ static func _selected(canvas: CanvasItem, at: Vector2) -> void:
 	canvas.draw_line(at + Vector2(-6, 22), at + Vector2(6, 22), INK, 2.2, true)
 
 
-static func check_button(canvas: Node2D, solved: bool, checkable: bool, flash: float, next: bool, rejected: bool) -> void:
+static func check_button(canvas: Node2D, enabled: bool, flash: float, next: bool) -> void:
 	var mark := CHECK.get_center()
 	if next:
 		next_arrow(canvas)
-	elif rejected:
-		Icons.paint(canvas, mark, Icons.Glyph.CROSS_BADGE, INK, CHECK_BADGE_SIZE)
 	else:
-		var check_color := INK if solved or checkable else HALO
+		var check_color := INK if enabled else HALO
 		Icons.paint(canvas, mark, Icons.Glyph.CHECK_BADGE, check_color, CHECK_BADGE_SIZE + 2.0 * flash)
 
 
@@ -229,11 +232,13 @@ static func ink_plan(draft: Diagram, settled: bool) -> Dictionary:
 		if P.gluon(kind):
 			var run: Dictionary = arrows.gluons[i]
 			line.gluon = Notation.gluon_geometry(run.path, run.kind, INK, Notation.STROKE_WIDTH, 8.0)
+			for index in run.span:
+				arrows.badges[index] = line.gluon.get("badges", [])
 		if Notation.scrolls(kind):
 			animated.append(line)
 		lines.append(line)
 	var plan := {"lines": lines, "animated": animated, "marks": arrows.marks,
-		"clips": arrows.clips, "crossing": crossing}
+		"clips": arrows.clips, "badges": arrows.badges, "crossing": crossing}
 	draft.ink_plans[settled] = plan
 	return plan
 
@@ -277,18 +282,15 @@ static func overlap_ink(time: float) -> Color:
 
 static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: String, pointer: Vector2,
 		snap: String, hover: String, free_target: bool, settled: bool, selected: int, boson_phase: float,
-		sketch: bool, pulse := 0.0, slot_time := -1.0, rejected := false) -> void:
+		sketch: bool, pulse := 0.0, slot_time := -1.0, faults: CheckFeedback = null) -> void:
 	for i in draft.board.get("hadrons", []).size():
 		var group: Dictionary = draft.board.hadrons[i]
 		var state: Dictionary = draft.analysis.bundles[i]
 		if brush in P.FLAVORED_COLORS and (source in group.legs or snap in group.legs):
 			state = Diagram.ChapterRules.Hadrons.inspect(group, draft.analysis.links, draft.edges, [source, snap, brush])
-		HadronInk.draw(canvas, draft.nodes, group, state, sketch, rejected, pulse)
-		if rejected and state.fault == HadronInk.Fault.FLOW:
-			for id: String in group.legs:
-				for edge: int in draft.analysis.links[id]:
-					if edge >= draft.board.fixed.size():
-						HadronInk.warn_flow(canvas, ink_plan(draft, settled).clips.get(edge, []), pulse)
+		var warn: bool = faults != null and (state.fault != HadronInk.Fault.FLOW
+			or not group.legs.any(func(id): return faults.arrows.has(id)))
+		HadronInk.draw(canvas, draft.nodes, group, state, sketch, warn, pulse)
 	var step := floori(slot_time)
 	var tag: Array = draft.board.get("tag", [])
 	if selected >= 0:
@@ -413,25 +415,55 @@ static func placement_hint(canvas: CanvasItem, point: Array) -> void:
 		canvas.draw_arc(at, 20.0, start, start + 0.61, 9, HALO, 2.0, true)
 
 
-static func rejection(canvas: Node2D, draft: Diagram, strength: float) -> void:
-	var tint := GRAPHITE
-	tint.a = strength * 0.9
-	var radius := lerpf(34.0, 15.0, strength)
-	for id in draft.analysis.mismatches:
-		var at: Vector2 = draft.nodes[id].at
-		canvas.draw_circle(at, radius, tint, false, 2.7, true)
-		var badge := at + Vector2(19, -19)
-		canvas.draw_circle(badge, 7.5, PAPER, true, -1, true)
-		for d in [-3.5, 3.5]:
-			var side := Vector2(3.5, d)
-			canvas.draw_line(badge - side, badge + side, GRAPHITE, 1.9, true)
+static func fault_cross(canvas: CanvasItem, at: Vector2, radius := 15.0) -> void:
+	# Dark keyline keeps the red ink legible on yellow and red badges.
+	for width in [8.0, 4.5]:
+		for side in [Vector2(1, 0.94), Vector2(-0.92, 1)]:
+			var arm: Vector2 = side * radius
+			canvas.draw_line(at - arm, at + arm, PAPER if width > 5 else INVALID_INK, width, true)
 
 
-static func unfinished(canvas: Node2D, draft: Diagram, ids: Array[String]) -> void:
-	for id in ids:
-		for quarter in 4:
-			var angle := quarter * PI * 0.5
-			canvas.draw_arc(draft.nodes[id].at, 23, angle + 0.18, angle + 1.39, 10, GRAPHITE, 2.8, true)
+static func point_warning(canvas: CanvasItem, at: Vector2, remaining: int, scale := 1.0) -> void:
+	# On an open point, leave the missing particle symbols readable.
+	if remaining > 0:
+		fault_cross(canvas, at + Vector2(14, -14) * scale, 8 * scale)
+	else:
+		fault_cross(canvas, at, 15 * scale)
+
+
+# The hit region and warning share the badge geometry, including curved strokes,
+# multi-part continuations and both arrows of a gluon.
+static func swaps(draft: Diagram, faults: CheckFeedback, impacts := {}, elapsed := INF) -> Dictionary:
+	var result := {}
+	for id in faults.arrows:
+		if elapsed < impacts.get(id, INF):
+			continue
+		for edge: Array in faults.arrows[id]:
+			var index := draft.edges.find(edge)
+			var marks: Array = ink_plan(draft, false).badges.get(index, [])
+			if marks.is_empty():
+				continue
+			var mid: Vector2 = marks.front().center.lerp(marks.back().center, 0.5)
+			var offset := Vector2.from_angle(marks.front().angle).orthogonal() * 39
+			if offset.y > 0:
+				offset = -offset
+			if not FIELD.has_point(mid + offset) or not draft.nearest(mid + offset, 33).is_empty():
+				offset = -offset
+			result[mid + offset] = {"stroke": index - draft.board.fixed.size(), "marks": marks}
+	return result
+
+
+static func rejection(canvas: CanvasItem, draft: Diagram, faults: CheckFeedback,
+		impacts := {}, elapsed := INF) -> void:
+	for id in faults.stops:
+		if not faults.arrows.has(id) and elapsed >= impacts.get(id, INF):
+			point_warning(canvas, draft.nodes[id].at, draft.remaining(id))
+	var hints := swaps(draft, faults, impacts, elapsed)
+	for at: Vector2 in hints:
+		for badge in hints[at].marks:
+			fault_cross(canvas, badge.center, minf(15, badge.radius * 0.8))
+		canvas.draw_circle(at, 17, PAPER, true, -1, true)
+		_swap_icon(canvas, at, INVALID_INK)
 
 
 static func conflict_region(canvas: Node2D, draft: Diagram, region: Dictionary) -> void:

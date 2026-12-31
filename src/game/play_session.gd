@@ -5,6 +5,7 @@ const Diagram := preload("res://src/game/diagram.gd")
 const Replay := preload("res://src/game/solution_replay.gd")
 const FigureNote := preload("res://src/game/figure_note.gd")
 const Boards := preload("res://src/game/boards.gd")
+const CheckFeedback := preload("res://src/game/check_feedback.gd")
 
 var level := 0
 var draft: Diagram
@@ -26,6 +27,7 @@ var feedback := ""
 var pieces: Array = []
 var unfinished: Array[String] = []
 var conflict := {}
+var faults := CheckFeedback.new()
 
 var reviewing: bool:
 	get: return solved and replay == null
@@ -47,6 +49,7 @@ func clear_crossing() -> void:
 
 
 func clear_feedback() -> void:
+	faults.edited(draft)
 	flash = 0.0
 	clear_crossing()
 	rejected = false
@@ -57,7 +60,7 @@ func clear_feedback() -> void:
 
 
 func checkable() -> bool:
-	return draft.analysis.connected or not draft.strokes.is_empty()
+	return not draft.nodes.is_empty()
 
 
 func _mismatch_note() -> String:
@@ -73,8 +76,13 @@ func _mismatch_note() -> String:
 func submit(notes: bool) -> bool:
 	clear_feedback()
 	flash = 1.0
+	replay_elapsed = 0.0
 	if not draft.analysis.valid:
 		rejected = true
+		if draft.analysis.connected and draft.analysis.mismatches.is_empty() and draft.analysis.incomplete.is_empty():
+			conflict = draft.conflict_region()
+		faults.inspect(draft, conflict)
+		replay = Replay.new(draft, boson_phase, faults.stops)
 		unfinished.assign(draft.analysis.incomplete)
 		if not draft.analysis.connected:
 			pieces = draft.analysis.components.duplicate()
@@ -90,7 +98,6 @@ func submit(notes: bool) -> bool:
 				if state.fault:
 					feedback = Diagram.ChapterRules.Hadrons.message(draft.board.hadrons[i], state)
 					return false
-			conflict = draft.conflict_region()
 			if conflict.get("color_only", false):
 				feedback = "The marked points need different colors on the same line."
 			elif not conflict.is_empty():
@@ -102,7 +109,6 @@ func submit(notes: bool) -> bool:
 	figure = FigureNote.new(draft.board.id) if notes else null
 	replay = Replay.new(draft, boson_phase)
 	comparison = draft.companion()
-	replay_elapsed = 0.0
 	return true
 
 

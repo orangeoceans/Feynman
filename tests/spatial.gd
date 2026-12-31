@@ -100,7 +100,11 @@ func _run() -> void:
 	var home := view.at("a1")
 	var center := Workbench.Model.FIELD.get_center()
 	_tap(Paper.CHECK.get_center() + bench.check_offset)
-	_expect(bench.rejected and not view.settled, "unfinished structures remain in sketch mode")
+	_expect(bench.rejected and bench.replay != null and not view.settled,
+		"unfinished structures replay without accepting")
+	bench._process(bench.replay.play_time)
+	_expect(bench.replay == null and not bench.faults.stops.is_empty() and not view.settled,
+		"spatial warnings stay attached to the draft after replay")
 	_button(home, true, MOUSE_BUTTON_WHEEL_UP)
 	_expect(view.zoom > 1 and view.at("a1").is_equal_approx(home), "zoom holds the cursor anchor")
 	_drag(center, center + Vector2(30, 20), MOUSE_BUTTON_RIGHT)

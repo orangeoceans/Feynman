@@ -330,7 +330,7 @@ func emit_particle(kind: String, at: Vector2) -> void:
 		_sweep = 0.0
 
 
-func trace_replay(replay: Replay, previous: float, now: float) -> void:
+func trace_replay(replay: Replay, previous: float, now: float, offset := Vector2.ZERO) -> void:
 	if still:
 		return
 	# Several game frames may arrive before the next simulation step.
@@ -338,7 +338,7 @@ func trace_replay(replay: Replay, previous: float, now: float) -> void:
 		_drops.count = 0
 		_wakes_pending = true
 	_drops.append_wakes(replay, replay.story_at(previous), replay.story_at(now),
-		-position - fog.position, track_brightness)
+		offset - position - fog.position, track_brightness)
 
 
 func _update_tracks(dt: float) -> void:
