@@ -7,7 +7,7 @@ const Strip := preload("res://src/game/gluon_strip.gdshader")
 const Sketch := preload("res://src/game/sketch_ink.gd")
 
 var _draft: Paper.Diagram
-var _revision := -1
+var _plan := {}
 var _settled := false
 var _frame := -1
 var _phase := 0.0
@@ -30,11 +30,12 @@ func _ready() -> void:
 		layer.draw.connect(_draw_frame.bind(layer, i))
 
 
-func present(draft: Paper.Diagram, settled: bool, frame: int, phase: float) -> void:
-	var changed := _draft != draft or _revision != draft.revision or _settled != settled
+func present(draft: Paper.Diagram, settled: bool, frame: int, phase: float, dim_edges := {}) -> void:
+	var plan := Paper.ink_plan(draft, settled, dim_edges)
+	var changed := not is_same(_plan, plan)
 	if changed:
 		_draft = draft
-		_revision = draft.revision
+		_plan = plan
 		_settled = settled
 		_rebuild()
 	frame = 0 if settled else frame
@@ -69,7 +70,7 @@ func _rebuild() -> void:
 		layer.free()
 	_strips.clear()
 	_waves.clear()
-	for line: Dictionary in Paper.ink_plan(_draft, _settled).animated:
+	for line: Dictionary in _plan.animated:
 		if not line.has("gluon"):
 			_waves.append(line)
 		elif not line.gluon.is_empty():
@@ -78,7 +79,7 @@ func _rebuild() -> void:
 
 func _draw_frame(layer: Node2D, index: int) -> void:
 	layer.set_meta(Sketch.FRAME_KEY, index)
-	Paper.draw_edges(layer, _draft, _settled, not _settled, 0.0, true)
+	Paper.draw_edges(layer, _draft, _settled, not _settled, 0.0, true, _plan)
 
 
 func _draw_waves() -> void:

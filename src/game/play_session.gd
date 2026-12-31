@@ -83,6 +83,7 @@ func submit(notes: bool) -> bool:
 			conflict = draft.conflict_region()
 		faults.inspect(draft, conflict)
 		replay = Replay.new(draft, boson_phase, faults.stops)
+		faults.record(draft, replay.tracks, replay.impacts)
 		unfinished.assign(draft.analysis.incomplete)
 		if not draft.analysis.connected:
 			pieces = draft.analysis.components.duplicate()

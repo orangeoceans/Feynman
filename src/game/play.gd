@@ -443,14 +443,15 @@ func _draw() -> void:
 		set_meta(Paper.Sketch.FRAME_KEY, _ink_frame)
 		if _live.visible:
 			_live.position = diagram_offset
-			_live.present(draft, solved, _ink_frame, session.boson_phase)
+			_live.present(draft, solved, _ink_frame, session.boson_phase, session.faults.dim_edges)
 		else:
 			# Authored crossings require interleaved drawing order.
-			Paper.draw_edges(self, draft, solved, not solved, session.boson_phase)
+			var plan := Paper.ink_plan(draft, solved, session.faults.dim_edges)
+			Paper.draw_edges(self, draft, solved, not solved, session.boson_phase, false, plan)
 		Paper.overlay(self, draft, brush, source, pointer.clamp(Paper.FIELD.position, Paper.FIELD.end),
 			_target() if drawing else "", hover, drawing and _free_target() and not _drop_on_ink(),
 			solved, selected_stroke, session.boson_phase, not solved, _pulse, -1.0 if chamber.still else _pulse_time,
-			session.faults if session.rejected else null)
+			session.faults if session.rejected or not session.faults.dim_junctions.is_empty() else null)
 		if drawing and _drop_on_ink():
 			Paper.blocked_drop(self, pointer)
 	else:
@@ -466,7 +467,7 @@ func _draw() -> void:
 			replay.draw(self, story_time, diagram_offset)
 		if not solved:
 			draw_set_transform(diagram_offset)
-			Paper.rejection(self, draft, session.faults, replay.impacts, story_time)
+			Paper.rejection(self, draft, session.faults, story_time)
 	if crossing_time > 0.0:
 		var alpha := smoothstep(0.0, CROSSING_FLASH * 0.75, crossing_time)
 		var tint := Color(Paper.INVALID_INK, alpha)
@@ -770,8 +771,8 @@ func _press(screen_at: Vector2, id: int) -> void:
 	var hints := {}
 	if not solved and not aiming and not session.erasing and selected_stroke < 0 and not tag_picker:
 		# Only the swap icons already visible at the time of the tap are interactive.
-		hints = Paper.swaps(draft, session.faults) if replay == null else Paper.swaps(
-			draft, session.faults, replay.impacts, replay.story_at(_playback_elapsed()))
+		var elapsed := INF if replay == null else replay.story_at(_playback_elapsed())
+		hints = Paper.swaps(draft, session.faults, elapsed)
 	if not solved and replay != null:
 		_finish_replay()
 		if Paper.CHECK.has_point(screen_at - check_offset):

@@ -5,13 +5,18 @@ const Diagram := preload("res://src/game/diagram.gd")
 const Hadrons := Diagram.ChapterRules.Hadrons
 
 var stops := {}
+var impacts := {}
 var arrows := {}
+var dim_edges := {}
+var dim_junctions := {}
+var _revision := -1
 var _connections := {}
 var _options := {}
 
 
 func inspect(draft: Diagram, conflict := {}) -> void:
 	stops.clear()
+	impacts.clear()
 	arrows.clear()
 	_connections.clear()
 	var analysis := draft.analysis
@@ -54,10 +59,40 @@ func inspect(draft: Diagram, conflict := {}) -> void:
 	_options.clear()
 
 
+# The replay may stop before reaching some of the errors found by the rules.
+func record(draft: Diagram, tracks: Array, hit_times: Dictionary) -> void:
+	_revision = draft.revision
+	impacts = hit_times.duplicate()
+	dim_edges.clear()
+	dim_junctions.clear()
+	for i in draft.edges.size():
+		dim_edges[i] = true
+	for id in draft.nodes:
+		if draft.nodes[id].role == Diagram.Board.JUNCTION:
+			dim_junctions[id] = true
+	for track in tracks:
+		for i in track.edges:
+			dim_edges.erase(i)
+		dim_junctions.erase(track.from)
+		dim_junctions.erase(track.to)
+	for id in arrows.keys():
+		if not impacts.has(id) and (stops.has(id) or dim_junctions.has(id)):
+			arrows.erase(id)
+
+
+func marks_junction(draft: Diagram, id: String, elapsed := INF) -> bool:
+	return impacts.has(id) and elapsed >= impacts[id] and draft.nodes[id].role == Diagram.Board.JUNCTION \
+		and not arrows.has(id)
+
+
 func edited(draft: Diagram) -> void:
+	if _revision != draft.revision:
+		dim_edges.clear()
+		dim_junctions.clear()
 	for id: String in _connections.keys():
 		if draft.analysis.valid or not draft.nodes.has(id) or _connections[id] != _incident(draft, id):
 			stops.erase(id)
+			impacts.erase(id)
 			arrows.erase(id)
 			_connections.erase(id)
 

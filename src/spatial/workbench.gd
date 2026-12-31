@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 
 func _finish_replay() -> void:
 	replay = null
-	view.build(draft, completed.has(level))
+	view.build(draft, completed.has(level), faults)
 	queue_redraw()
 
 
@@ -142,6 +142,7 @@ func _submit() -> void:
 		rejected = true
 		faults.inspect(draft)
 		replay = Replay.new(draft, 0, faults.stops)
+		faults.record(draft, replay.tracks, replay.impacts)
 		elapsed = 0.0
 		queue_redraw()
 
@@ -354,9 +355,10 @@ func _draw_handles() -> void:
 		canvas.draw_line(anchor, view.at(blocked), Color(Paper.INVALID_INK, flash / 0.28), 6, true)
 	if rejected and replay == null and not draft.analysis.connected and faults.stops.is_empty():
 		Paper.separate_pieces(canvas, view.at, draft.analysis.components, 0.0, draft.analysis.incomplete)
+	var story_time := INF if replay == null else replay.story_at(elapsed)
 	for id in draft.nodes:
 		var selected: bool = id == source or (id == target and not erasing and gesture in [Gesture.NONE, Gesture.DRAW])
 		if selected:
 			canvas.draw_circle(view.at(id), 22 * view.zoom, Paper.INK, false, 2.5, true)
-		if faults.stops.has(id) and (replay == null or replay.story_at(elapsed) >= replay.impacts[id]):
+		if faults.marks_junction(draft, id, story_time):
 			Paper.point_warning(canvas, view.at(id), draft.remaining(id), view.zoom)

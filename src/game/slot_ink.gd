@@ -83,10 +83,10 @@ static func color_at(time: float, opposite := false) -> Color:
 
 
 static func draw(canvas: CanvasItem, at: Vector2, r: float, kind: int, time: float, sketch: bool,
-		variant: int) -> void:
+		variant: int, tint := Color.WHITE) -> void:
 	var frame := int(canvas.get_meta(Sketch.FRAME_KEY, 0)) if sketch else 2
 	if kind == Slots.GLUON:
-		gluon(canvas, at, r, color_at(time), color_at(time, true), frame)
+		gluon(canvas, at, r, color_at(time) * tint, color_at(time, true) * tint, frame)
 		return
 	var column: int = COLUMNS.get(kind, 0)
 	var cell := Rect2(Vector2(column, frame) * CELL, Vector2.ONE * CELL)
@@ -106,7 +106,7 @@ static func draw(canvas: CanvasItem, at: Vector2, r: float, kind: int, time: flo
 			ink = Notation.WEAK_INK
 		Slots.QUARK, Slots.UP, Slots.EITHER_QUARK:
 			ink = color_at(time)
-	canvas.draw_texture_rect_region(Sketch.slots, rect, cell, ink)
+	canvas.draw_texture_rect_region(Sketch.slots, rect, cell, ink * tint)
 
 
 static func gluon(canvas: CanvasItem, at: Vector2, r: float, top: Color, bottom: Color, frame := 0) -> void:

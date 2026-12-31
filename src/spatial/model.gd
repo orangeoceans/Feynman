@@ -170,7 +170,7 @@ func erase_at(cursor: Vector2) -> int:
 	return closest
 
 
-func build(drawing: Structure, solved: bool) -> void:
+func build(drawing: Structure, solved: bool, faults: Paper.CheckFeedback = null) -> void:
 	draft = drawing
 	_project_nodes()
 	settled = solved
@@ -179,12 +179,17 @@ func build(drawing: Structure, solved: bool) -> void:
 	_open.clear()
 	for child in ink.get_children():
 		child.free()
-	for edge: Array in draft.edges:
+	for i in draft.edges.size():
+		var edge: Array = draft.edges[i]
 		var line := _layer()
+		if faults != null and faults.dim_edges.has(i):
+			line.self_modulate = Paper.UNREACHED
 		line.set_meta("edge", edge)
 		line.draw.connect(_stroke.bind(line, edge))
 	for id in draft.nodes:
 		var point := _layer()
+		if faults != null and faults.dim_junctions.has(id):
+			point.self_modulate = Paper.UNREACHED
 		point.draw.connect(_point.bind(point, id))
 		if draft.remaining(id) > 0:
 			_open.append(point)

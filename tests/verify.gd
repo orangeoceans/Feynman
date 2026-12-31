@@ -389,6 +389,8 @@ func _failed_replay() -> void:
 	game._process(replay.play_time)
 	_expect(game.replay == null and game.draft == draft and draft.strokes == before and draft.can_undo()
 		and game.session.faults.stops.has("j"), "return to the same editable draft with its diagnosis")
+	_expect(game.session.faults.marks_junction(draft, "j") and not game.session.faults.marks_junction(draft, "b"),
+		"1.4 marks only the illegal interaction and leaves the photon terminal clear")
 	game._undo()
 	_expect(game.session.faults.stops.is_empty() and draft.can_redo(), "undo clears the changed warning")
 
@@ -403,9 +405,10 @@ func _failed_replay() -> void:
 		and replay.tracks.all(func(t): return not replay.impacts.has(t.from)),
 		"a backwards join blocks the upper path while the other electron continues")
 	var hints := Paper.swaps(draft, game.session.faults)
-	_expect(hints.size() == 1 and hints.values()[0].stroke == 0 and game.session.faults.arrows.has("a")
-		and game.session.faults.arrows.has("tlp"), "both errors point to one editable badge")
-	_expect(Paper.swaps(draft, game.session.faults, replay.impacts, 0.0).is_empty(),
+	_expect(hints.size() == 1 and hints.values()[0].stroke == 0 and game.session.faults.arrows.keys() == ["tlp"],
+		"the first blocked join points to the editable badge without a second downstream warning")
+	_expect(not game.session.faults.marks_junction(draft, "a"), "a swap hint replaces the junction cross")
+	_expect(Paper.swaps(draft, game.session.faults, 0.0).is_empty(),
 		"the arrow warning waits for impact")
 	game._process(replay.play_time)
 	_click(hints.keys()[0], true)
@@ -415,14 +418,47 @@ func _failed_replay() -> void:
 	_expect(game.solved and game.replay.impacts.is_empty(), "corrected checks play the normal solution")
 
 	game._open(5)
-	_draw_moves(game, [["tl", "a", B.SOLID]], false)
+	_draw_moves(game, [["tl", "tr", B.SOLID], ["bl", "a", B.SOLID], ["b", "br", B.SOLID]], false)
+	draft = game.draft
 	game._submit()
+	var faults: Paper.CheckFeedback = game.session.faults
+	_expect(game.replay.impacts.keys() == ["a"] and game.replay.tracks.size() == 2,
+		"1.6 never schedules an impact beyond the first blocked junction")
+	_expect(not faults.marks_junction(draft, "a", 0.0) and faults.marks_junction(draft, "a", game.replay.impacts.a),
+		"the first warning appears on contact")
 	game._process(game._play_time())
-	_draw_moves(game, [["bl", "a", B.SOLID]], false)
-	_expect(not game.session.faults.stops.has("a") and game.session.faults.stops.has("b"),
-		"connecting one junction preserves the other junction's warning")
+	_expect(faults.marks_junction(draft, "a") and not faults.marks_junction(draft, "b"),
+		"1.6 marks only the first open junction the particle encounters")
+	_expect(faults.dim_edges.keys() == [0, 3] and faults.dim_junctions.keys() == ["b"],
+		"the untouched photon, far junction and exit darken while both active branches stay bright")
+	var checked := Paper.ink_plan(draft, false, faults.dim_edges)
+	var original := Paper.ink_plan(draft, false)
+	_expect(checked.lines[0].ink == Notation.EM_INK * Paper.UNREACHED and checked.badges[0][0].ink == Paper.UNREACHED
+		and checked.lines[1].ink == Paper.INK and original.badges[0][0].ink == Paper.INK,
+		"unreached waves and badges darken together without tinting the original drawing")
+	game.session.clear_feedback()
+	_expect(not faults.dim_edges.is_empty() and not faults.dim_junctions.is_empty(),
+		"clearing a gesture without changing the drawing preserves the last path")
+	game._undo()
+	_expect(faults.dim_edges.is_empty() and faults.dim_junctions.is_empty() and faults.marks_junction(draft, "a"),
+		"an unrelated edit restores all brightness and keeps the untouched junction warning")
+	game._undo(true)
+	_expect(faults.dim_edges.is_empty() and faults.dim_junctions.is_empty(), "redo does not revive stale shading")
+	game._submit()
+	game._submit()
+	_expect(game.replay == null and faults.dim_junctions.has("b"), "skipping a repeat replay keeps its path")
 	game._reset()
-	_expect(game.session.faults.stops.is_empty(), "reset removes all warnings")
+	_expect(game.session.faults.stops.is_empty() and game.session.faults.dim_edges.is_empty()
+		and game.session.faults.dim_junctions.is_empty(), "reset removes all warnings and shading")
+	game._start(B.bridge(B.CIRCLE, B.CIRCLE))
+	game._submit()
+	draft = game.draft
+	faults = game.session.faults
+	_expect(faults.marks_junction(draft, "upper") and faults.marks_junction(draft, "lower")
+		and faults.dim_junctions.is_empty() and faults.dim_edges.keys() == [1, 3],
+		"two independent incoming particles each reveal their first illegal junction")
+	_draw_moves(game, [["upper", "lower", B.WAVE]], false)
+	_expect(faults.stops.is_empty() and faults.dim_edges.is_empty(), "repairing both junctions clears both warnings")
 	game.free()
 
 
@@ -728,6 +764,8 @@ func _check_reversals(draft: Diagram) -> void:
 			continue
 		var faults := Paper.CheckFeedback.new()
 		faults.inspect(trial)
+		var replay := Replay.new(trial, 0.0, faults.stops)
+		faults.record(trial, replay.tracks, replay.impacts)
 		var hints := Paper.swaps(trial, faults)
 		if hints.size() == 1:
 			var index: int = hints.values()[0].stroke

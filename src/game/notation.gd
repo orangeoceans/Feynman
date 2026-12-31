@@ -140,6 +140,8 @@ static func diagram_marks(nodes: Dictionary, edges: Array, paths: Array, kinds: 
 			gluons[i] = {"path": path, "kind": kind, "span": span}
 			continue
 		var marks := direction_marks(path, kind, ink, board, width)
+		for mark in marks:
+			mark.edge = i
 		markers.append_array(marks)
 		var disks := marks.map(func(mark: Dictionary) -> PackedVector2Array: return mark.outline)
 		for index in span:

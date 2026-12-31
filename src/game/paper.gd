@@ -36,6 +36,7 @@ const NOTE := Rect2(87, CHECK.position.y, 946, 182)
 const TAG_BADGE := Vector2(23, -17)
 const PAPER := Color("#1c2521")
 const INK := Color.WHITE
+const UNREACHED := Color(0.44, 0.44, 0.44)
 const GRAPHITE := Color("#f0f4fa")
 const MUTED := Color(1, 1, 1, 0.62)
 const HALO := Color(1, 1, 1, 0.49)
@@ -206,11 +207,16 @@ static func diagram(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 
 
 # Build once per revision and reveal state. Keep individual authored edges for picking.
-static func ink_plan(draft: Diagram, settled: bool) -> Dictionary:
-	if draft.ink_plans.has(settled):
-		return draft.ink_plans[settled]
+static func ink_plan(draft: Diagram, settled: bool, dim_edges := {}) -> Dictionary:
+	# The check has one fixed set of paths per revision. Keep book and replay ink pristine.
+	var key := &"clean" if settled else (&"sketch" if dim_edges.is_empty() else &"checked")
+	if draft.ink_plans.has(key):
+		return draft.ink_plans[key]
 	var kinds: Array = range(draft.edges.size()).map(func(i: int) -> String: return draft.stroke_kind(i, settled))
 	var arrows := Notation.diagram_marks(draft.nodes, draft.edges, draft.centerlines, kinds, draft.board, INK)
+	for mark in arrows.marks:
+		if dim_edges.has(mark.edge):
+			mark.ink *= UNREACHED
 	var earlier: Array[PackedVector2Array] = []
 	var lines := []
 	var animated := []
@@ -227,11 +233,17 @@ static func ink_plan(draft: Diagram, settled: bool) -> Dictionary:
 		earlier.append(path)
 		if P.gluon(kind) and not arrows.gluons.has(i):
 			continue
+		var tint := UNREACHED if dim_edges.has(i) else INK
 		var line := {"path": path, "kind": kind, "gaps": gaps, "clips": arrows.clips.get(i, []),
+			"ink": Notation.stroke_ink(kind, draft.board, INK) * tint,
 			"bend": Path.bend(draft.edges[i]), "joins": draft.bundle_joins(i, settled)}
 		if P.gluon(kind):
 			var run: Dictionary = arrows.gluons[i]
 			line.gluon = Notation.gluon_geometry(run.path, run.kind, INK, Notation.STROKE_WIDTH, 8.0)
+			if dim_edges.has(i) and not line.gluon.is_empty():
+				line.gluon.ink *= UNREACHED
+				for badge in line.gluon.badges:
+					badge.ink *= UNREACHED
 			for index in run.span:
 				arrows.badges[index] = line.gluon.get("badges", [])
 		if Notation.scrolls(kind):
@@ -239,12 +251,12 @@ static func ink_plan(draft: Diagram, settled: bool) -> Dictionary:
 		lines.append(line)
 	var plan := {"lines": lines, "animated": animated, "marks": arrows.marks,
 		"clips": arrows.clips, "badges": arrows.badges, "crossing": crossing}
-	draft.ink_plans[settled] = plan
+	draft.ink_plans[key] = plan
 	return plan
 
 
 static func draw_edges(canvas: Node2D, draft: Diagram, settled: bool, sketch: bool,
-		boson_phase: float, split := false) -> void:
+		boson_phase: float, split := false, plan := {}) -> void:
 	var guide: Array = draft.board.guide
 	if not guide.is_empty() and draft.strokes.is_empty():
 		var a: Vector2 = draft.nodes[guide[0]].at
@@ -258,7 +270,8 @@ static func draw_edges(canvas: Node2D, draft: Diagram, settled: bool, sketch: bo
 	if not tag.is_empty() and draft.can_attach(tag[0]):
 		Notation.stroke(canvas, draft.nodes[tag[0]].at, draft.nodes[tag[1]].at,
 			P.QUARK, MUTED, draft.board, Notation.STROKE_WIDTH, 8.0, 0.0, 0.0, PackedVector2Array(), null, sketch)
-	var plan := ink_plan(draft, settled)
+	if plan.is_empty():
+		plan = ink_plan(draft, settled)
 	for line: Dictionary in plan.lines:
 		for point: Vector2 in line.gaps:
 			canvas.draw_circle(point, 18, PAPER, true, -1, true)
@@ -270,8 +283,8 @@ static func draw_edges(canvas: Node2D, draft: Diagram, settled: bool, sketch: bo
 
 
 static func draw_line_ink(canvas: Node2D, draft: Diagram, line: Dictionary, phase: float, sketch: bool) -> void:
-	Notation.stroke(canvas, line.path[0], line.path[-1], line.kind, INK, draft.board, Notation.STROKE_WIDTH, 8.0,
-		line.bend, phase, line.joins, line.clips, sketch)
+	Notation.stroke(canvas, line.path[0], line.path[-1], line.kind, line.ink, draft.board, Notation.STROKE_WIDTH, 8.0,
+		line.bend, phase, line.joins, line.clips, sketch, true)
 
 
 static func overlap_ink(time: float) -> Color:
@@ -315,8 +328,9 @@ static func overlay(canvas: Node2D, draft: Diagram, brush: String, source: Strin
 		# A completed continuation is now part of a single, uninterrupted line.
 		if node.role == Board.PORT and slots.is_empty():
 			continue
+		var ink := UNREACHED if faults != null and faults.dim_junctions.has(id) else INK
 		point(canvas, at, slots, id in [source, snap, hover], pulse, sketch, slot_time,
-			id, node.role == Board.JUNCTION)
+			id, node.role == Board.JUNCTION, ink)
 		if not settled and not tag.is_empty() and id == tag[0]:
 			_tag_badge(canvas, at, not slots.is_empty())
 
@@ -433,10 +447,10 @@ static func point_warning(canvas: CanvasItem, at: Vector2, remaining: int, scale
 
 # The hit region and warning share the badge geometry, including curved strokes,
 # multi-part continuations and both arrows of a gluon.
-static func swaps(draft: Diagram, faults: CheckFeedback, impacts := {}, elapsed := INF) -> Dictionary:
+static func swaps(draft: Diagram, faults: CheckFeedback, elapsed := INF) -> Dictionary:
 	var result := {}
 	for id in faults.arrows:
-		if elapsed < impacts.get(id, INF):
+		if elapsed < faults.impacts.get(id, INF):
 			continue
 		for edge: Array in faults.arrows[id]:
 			var index := draft.edges.find(edge)
@@ -453,12 +467,11 @@ static func swaps(draft: Diagram, faults: CheckFeedback, impacts := {}, elapsed 
 	return result
 
 
-static func rejection(canvas: CanvasItem, draft: Diagram, faults: CheckFeedback,
-		impacts := {}, elapsed := INF) -> void:
-	for id in faults.stops:
-		if not faults.arrows.has(id) and elapsed >= impacts.get(id, INF):
+static func rejection(canvas: CanvasItem, draft: Diagram, faults: CheckFeedback, elapsed := INF) -> void:
+	for id in faults.impacts:
+		if faults.marks_junction(draft, id, elapsed):
 			point_warning(canvas, draft.nodes[id].at, draft.remaining(id))
-	var hints := swaps(draft, faults, impacts, elapsed)
+	var hints := swaps(draft, faults, elapsed)
 	for at: Vector2 in hints:
 		for badge in hints[at].marks:
 			fault_cross(canvas, badge.center, minf(15, badge.radius * 0.8))
@@ -482,16 +495,16 @@ static func conflict_region(canvas: Node2D, draft: Diagram, region: Dictionary) 
 
 # Each point has a stable pen variation. Only junctions drift.
 static func point(canvas: CanvasItem, at: Vector2, slots: Array, active := false,
-		pulse := 0.0, sketch := false, slot_time := -1.0, id := "", drift := true) -> void:
+		pulse := 0.0, sketch := false, slot_time := -1.0, id := "", drift := true, ink := INK) -> void:
 	var left := slots.size()
 	var radius := 8.5 if left == 0 else 16.5 + 2.0 * (left - 1) + 3.0 * pulse
 	canvas.draw_circle(at, radius, PAPER, true, -1, true)
 	if sketch:
 		var ring := Sketch.Stamp.CLOSED_POINT if left == 0 else Sketch.Stamp.OPEN_POINT
-		Sketch.stamp(canvas, at, radius * (1.26 if left == 0 else 1.18), INK, ring)
+		Sketch.stamp(canvas, at, radius * (1.26 if left == 0 else 1.18), ink, ring)
 	else:
 		var weight := 2.8 if left == 0 else 3.0 + 0.7 * pulse
-		canvas.draw_circle(at, radius, INK, false, weight, true)
+		canvas.draw_circle(at, radius, ink, false, weight, true)
 	if active:
 		canvas.draw_circle(at, radius + 6.0, ACCENT, false, 1.7, true)
 	if left == 0:
@@ -500,7 +513,7 @@ static func point(canvas: CanvasItem, at: Vector2, slots: Array, active := false
 	var size: float = radius * SlotInk.SIZES[left - 1]
 	for i in left:
 		SlotInk.draw(canvas, at + centers[i] * radius, size, slots[i], maxf(slot_time, 0.0),
-			sketch, id.hash() + i)
+			sketch, id.hash() + i, ink)
 
 
 static func _label_button(text: Lettering, rect: Rect2, label: String, ink: Color) -> void:
